@@ -13,6 +13,7 @@ package net.hedinger.prototype.entities;
 public final class CreatureStats {
 
 	private int kills = 0;
+	private int children = 0;
 
 	/** Animals this body has killed while hunting: predation bites that took
 	 *  the last of a living animal's health. A plain combat bite or a
@@ -26,8 +27,21 @@ public final class CreatureStats {
 		kills++;
 	}
 
-	/** Puts back a saved count (see {@link NPC#restoreBody}). */
-	void restoreKills(int n) {
-		kills = Math.max(0, n);
+	/** Young this body has parented: each child born to it, by budding or as
+	 *  one of two mates. Counted when the child spawns, whether or not it
+	 *  lives; a warden reseed has no parent and counts for no one. */
+	public int children() {
+		return children;
+	}
+
+	/** Credits one child. */
+	public void recordChild() {
+		children++;
+	}
+
+	/** Puts back saved counts (see {@link NPC#restoreBody}). */
+	void restore(int kills, int children) {
+		this.kills = Math.max(0, kills);
+		this.children = Math.max(0, children);
 	}
 }

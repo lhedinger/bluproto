@@ -3465,6 +3465,12 @@ public abstract class NPC extends Entity {
 		if (child.getID() == NO_ID || child.getGenome() == null) {
 			return;
 		}
+		if (a != null) {
+			a.stats.recordChild();
+		}
+		if (b != null && b != a) {
+			b.stats.recordChild();
+		}
 		getWorld().recordBirth(child.getID(),
 				a != null ? a.getID() : NO_ID, b != null ? b.getID() : NO_ID,
 				child.generation(), Species.of(child.getGenome()).key());
@@ -3802,6 +3808,7 @@ public abstract class NPC extends Entity {
 		m.put("thirst", thirst);
 		m.put("cooldown", (double) reproCooldown);
 		m.put("kills", (double) stats.kills());
+		m.put("children", (double) stats.children());
 		if (isDead()) {
 			m.put("carcass", carcassMass);
 			m.put("freshFull", freshFull);
@@ -3841,7 +3848,8 @@ public abstract class NPC extends Entity {
 		hunger = m.getOrDefault("hunger", hunger);
 		thirst = m.getOrDefault("thirst", thirst);
 		reproCooldown = (int) Math.round(m.getOrDefault("cooldown", (double) reproCooldown));
-		stats.restoreKills((int) Math.round(m.getOrDefault("kills", (double) stats.kills())));
+		stats.restore((int) Math.round(m.getOrDefault("kills", (double) stats.kills())),
+				(int) Math.round(m.getOrDefault("children", (double) stats.children())));
 		double savedAge = m.getOrDefault("age", (double) age);
 		if (savedAge < 0) {
 			if (deathCause != null) {
