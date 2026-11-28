@@ -1,0 +1,20 @@
+/* The help pages' quick navigation: one bar at the top of every page of the
+ * reference -- /help, /help/genome, /help/body, /help/energy, /tiles and
+ * /help/design -- so any page is one tap from any other.
+ *
+ * Plain markup, no script: a <nav> with an aria-label, a list of links, and
+ * aria-current="page" on the page being read, which is how assistive
+ * technology announces "you are here" and what styles the current link. Each
+ * page carries the same list in its HTML (the server writes the same one into
+ * /tiles); TheHelpPagesShareOneQuickNav checks they agree.
+ *
+ * Not sticky: the in-page table of contents (#pagenav) is the one that stays
+ * put while a long page scrolls. Two sticky bars would take a phone's screen. */
+nav.helpnav { margin: 0 0 1rem; padding: 0 0 .5rem; border-bottom: 1px solid #1c212b; }
+nav.helpnav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap;
+                 gap: .3rem 1rem; font: 500 13px/1.6 system-ui, sans-serif; }
+nav.helpnav a { color: #7aa2f7; text-decoration: none; }
+nav.helpnav a:hover { text-decoration: underline; }
+nav.helpnav a:focus-visible { outline: 2px solid #7aa2f7; outline-offset: 2px; border-radius: 2px; }
+nav.helpnav a[aria-current="page"] { color: #d6b16a; text-decoration: underline;
+                                      text-underline-offset: 4px; text-decoration-thickness: 2px; }

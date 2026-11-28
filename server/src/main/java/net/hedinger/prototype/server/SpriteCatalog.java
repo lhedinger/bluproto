@@ -294,6 +294,31 @@ final class SpriteCatalog {
 	}
 
 	/**
+	 * The help pages' quick navigation, as this page carries it: the same list,
+	 * in the same order, that every client help page has in its HTML, with this
+	 * page marked current. client/src/helpnav.css is the client's copy of the
+	 * look; TheHelpPagesShareOneQuickNav holds the two lists together.
+	 */
+	static final String HELP_NAV = "<nav class=\"helpnav\" aria-label=\"Help\"><ul>"
+			+ "<li><a href=\"/\">world</a></li><li><a href=\"/help\">help</a></li>"
+			+ "<li><a href=\"/help/genome\">genome</a></li><li><a href=\"/help/body\">body</a></li>"
+			+ "<li><a href=\"/help/energy\">energy</a></li>"
+			+ "<li><a href=\"/tiles\" aria-current=\"page\">tiles</a></li>"
+			+ "<li><a href=\"/help/design\">design system</a></li></ul></nav>";
+
+	/** helpnav.css, for a page that does not load the client's sheets. The bar is
+	 *  not sticky: this page's own section nav is. */
+	private static final String HELP_NAV_CSS = "nav.helpnav{position:static;display:block;background:none;"
+			+ "backdrop-filter:none;margin:0 0 1rem;padding:0 0 .5rem;border-bottom:1px solid #2a2e36}"
+			+ "nav.helpnav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem 1rem;"
+			+ "font:500 13px/1.6 system-ui,sans-serif}"
+			+ "nav.helpnav a{color:#7aa2f7;text-decoration:none}"
+			+ "nav.helpnav a:hover{text-decoration:underline}"
+			+ "nav.helpnav a:focus-visible{outline:2px solid #7aa2f7;outline-offset:2px}"
+			+ "nav.helpnav a[aria-current=page]{color:#d6b16a;text-decoration:underline;"
+			+ "text-underline-offset:4px;text-decoration-thickness:2px}";
+
+	/**
 	 * The functional grouping of every tile type, in page order. This is the
 	 * catalog's table of contents AND its completeness gate: the method walks
 	 * the whole enum and throws if any type is missing or listed twice, so a
@@ -402,7 +427,9 @@ final class SpriteCatalog {
 				+ "figure img{width:96px;height:96px;image-rendering:pixelated;"
 				+ "border-radius:3px;background:#0d0e11}"
 				+ "figcaption{font-size:11px;color:#8b909a}"
+				+ HELP_NAV_CSS
 				+ "</style></head><body>"
+				+ HELP_NAV
 				+ "<h1>The tile catalog</h1>"
 				+ "<p class=note>Part of the world's documentation: <a href=\"/help\">"
 				+ "/help</a> covers the creatures, furniture and mechanics the web "

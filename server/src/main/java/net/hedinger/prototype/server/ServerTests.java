@@ -77,6 +77,7 @@ public final class ServerTests {
 		theChartIsSentTheBoundsActuallyEnforced();
 		theButtonCountsThePopulation();
 		lineageCensusIsTheSameWorldFiner();
+		theHelpPagesShareOneQuickNav();
 		theEnergyPageIsReadOffTheConstants();
 		lineageFlowsConserveEveryHead();
 		lineageFlowsTellBredFromReseeded();
@@ -2020,6 +2021,47 @@ public final class ServerTests {
 		broken.runner().stop();
 		check("a save that cannot be read is a fresh world, not a failed boot ("
 				+ broken.bootInfo().get("bootNote") + ")", "reset".equals(broken.bootInfo().get("boot")));
+	}
+
+	/**
+	 * Every page of the help reference carries the same quick navigation: one
+	 * {@code <nav aria-label="Help">} with the same links in the same order, and
+	 * {@code aria-current="page"} on its own link and no other. The client pages
+	 * carry it in their HTML and the server writes it into /tiles, so nothing but
+	 * this check keeps the copies from drifting apart.
+	 */
+	static void theHelpPagesShareOneQuickNav() {
+		java.util.Map<String, String> pages = new java.util.LinkedHashMap<>();
+		pages.put("/help", "client/help.html");
+		pages.put("/help/genome", "client/genome.html");
+		pages.put("/help/body", "client/body.html");
+		pages.put("/help/energy", "client/energy.html");
+		pages.put("/help/design", "client/design.html");
+		java.util.regex.Pattern navP = java.util.regex.Pattern.compile("<nav class=\"helpnav\" aria-label=\"Help\">.*?</nav>");
+		String reference = SpriteCatalog.HELP_NAV.replace(" aria-current=\"page\"", "");
+		check("the tiles page marks itself current", SpriteCatalog.HELP_NAV.contains("href=\"/tiles\" aria-current=\"page\""));
+		for (java.util.Map.Entry<String, String> e : pages.entrySet()) {
+			String html;
+			try {
+				html = java.nio.file.Files.readString(java.nio.file.Path.of(e.getValue()));
+			} catch (java.io.IOException ex) {
+				check(e.getValue() + " is readable", false);
+				continue;
+			}
+			java.util.regex.Matcher m = navP.matcher(html);
+			if (!m.find()) {
+				check(e.getKey() + " carries the quick nav", false);
+				continue;
+			}
+			String nav = m.group();
+			check(e.getKey() + " carries the same links as every other help page",
+					nav.replace(" aria-current=\"page\"", "").equals(reference));
+			check(e.getKey() + " marks itself, and only itself, as the current page",
+					nav.contains("href=\"" + e.getKey() + "\" aria-current=\"page\"")
+							&& nav.indexOf("aria-current") == nav.lastIndexOf("aria-current"));
+			check(e.getKey() + " links its stylesheet", html.contains("/src/helpnav.css"));
+			check("the quick nav names " + e.getKey(), reference.contains("href=\"" + e.getKey() + "\""));
+		}
 	}
 
 	/**
