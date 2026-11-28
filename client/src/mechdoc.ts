@@ -72,21 +72,23 @@ function mechSection(m: MechSection, into: HTMLElement): void {
   // without smuggling markup through the wire.
   for (const para of m.intro.split('\n\n')) into.append(el('p', para, 'note'));
 
-  const t = el('table', undefined, 'facts stack'); // stacks on a phone (docs.css)
-  const tb = el('tbody');
-  for (const r of m.rows) {
-    const tr = el('tr');
-    tr.append(el('th', r.label));
-    const v = el('td', r.value, 'v');
-    if (r.unit) {
-      v.append(document.createTextNode(' '));
-      v.append(el('span', r.unit, 'unit'));
+  // A list, not a table: each fact is its name and figure on one line and the
+  // reason under them, which reads the same on a phone as on a desk.
+  if (m.rows.length) {
+    const dl = el('dl', undefined, 'facts-list');
+    for (const r of m.rows) {
+      const item = el('div', undefined, 'fact');
+      const v = el('dd', r.value, 'v');
+      if (r.unit) {
+        v.append(document.createTextNode(' '));
+        v.append(el('span', r.unit, 'unit'));
+      }
+      item.append(el('dt', r.label), v);
+      if (r.note) item.append(el('dd', r.note, 'why'));
+      dl.append(item);
     }
-    tr.append(v, el('td', r.note, 'why'));
-    tb.append(tr);
+    into.append(dl);
   }
-  t.append(tb);
-  into.append(wide(t));
 
   if (m.table) into.append(worked(m.table));
   if (m.groups) for (const g of m.groups) into.append(channels(g));
@@ -111,30 +113,27 @@ export function channels(g: MechGroup): HTMLElement {
  *  paces the world can actually produce. This is where the model stops being a
  *  formula and starts being a claim about what living here is like. */
 export function worked(w: MechTable): HTMLElement {
-  const t = el('table', undefined, 'worked');
-  const head = el('tr');
-  for (const h of w.headers) head.append(el('th', h));
-  const th = el('thead');
-  th.append(head);
-  const tb = el('tbody');
-  for (const row of w.rows) {
-    const tr = el('tr');
-    for (const cell of row) tr.append(el('td', cell));
-    tb.append(tr);
-  }
-  t.append(th, tb);
-  const cap = el('figcaption', w.caption, 'tcap');
+  // One entry per row: the row's first cell as its heading, then each other
+  // column as "name: figure". A table of figures was wider than a phone.
   const box = el('div', undefined, 'tblock');
-  box.append(wide(t), cap);
+  box.append(el('p', w.caption, 'tcap'));
+  const ul = el('ul', undefined, 'worked-list');
+  for (const row of w.rows) {
+    const li = el('li');
+    const head = el('div', undefined, 'wh');
+    head.append(el('span', w.headers[0] ?? '', 'k'), document.createTextNode(' '), el('b', row[0] ?? ''));
+    li.append(head);
+    const rest = el('div', undefined, 'wr');
+    for (let i = 1; i < row.length; i++) {
+      const pair = el('span', undefined, 'wp');
+      pair.append(el('span', w.headers[i] ?? '', 'k'), document.createTextNode(' '), el('span', row[i], 'v'));
+      rest.append(pair);
+    }
+    li.append(rest);
+    ul.append(li);
+  }
+  box.append(ul);
   return box;
-}
-
-/** Wraps a table so a narrow phone scrolls the TABLE sideways rather than the
- *  page — the site is watched on a phone more often than not. */
-export function wide(t: HTMLElement): HTMLElement {
-  const d = el('div', undefined, 'scroll');
-  d.append(t);
-  return d;
 }
 
 /**
