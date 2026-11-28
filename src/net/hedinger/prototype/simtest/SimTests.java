@@ -14694,6 +14694,30 @@ public class SimTests {
 		}
 	}
 
+	/** The reference is one page per topic: every documented section belongs to
+	 *  exactly one group of the index, and every topic in the index has a section. */
+	static class TheReferenceIsOnePagePerTopic extends Scenario {
+		@Override
+		public void run() {
+			java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+			for (java.util.Map<String, Object> sec : net.hedinger.prototype.sim.Mechanics.allSections()) {
+				ids.add((String) sec.get("id"));
+			}
+			java.util.List<String> listed = new java.util.ArrayList<>();
+			for (String[][] g : net.hedinger.prototype.sim.Mechanics.TOPIC_GROUPS) {
+				listed.addAll(java.util.List.of(g[1]));
+			}
+			assertEquals("no topic is listed twice", listed.size(), new java.util.HashSet<>(listed).size());
+			assertTrue("every section is a topic in the index, and nothing else is: " + ids + " against " + listed,
+					new java.util.TreeSet<>(ids).equals(new java.util.TreeSet<>(listed)));
+			for (String id : listed) {
+				assertTrue("topic " + id + " has a page", net.hedinger.prototype.sim.Mechanics.topic(id) != null);
+			}
+			assertTrue("the index lists them", net.hedinger.prototype.sim.Mechanics.topicIndex().size()
+					== net.hedinger.prototype.sim.Mechanics.TOPIC_GROUPS.length);
+		}
+	}
+
 	static class TheBodyScanIsPaintedFromRamps extends Scenario {
 		@Override
 		public void run() {
@@ -23174,6 +23198,7 @@ public class SimTests {
 				new PerceptionIsOneGatherOnTheClock(),
 				new AHostMendsWhatOneRiderDrinks(),
 				new TheBodyScanIsPaintedFromRamps(),
+				new TheReferenceIsOnePagePerTopic(),
 				new LargeFloraStandsOnItsGround(),
 				new TheFloraIsPaintedFromRamps(),
 				new TheMovingWaterIsPaintedFromItsRamps(),

@@ -301,7 +301,6 @@ final class SpriteCatalog {
 	 */
 	static final String HELP_NAV = "<nav class=\"helpnav\" aria-label=\"Help\"><ul>"
 			+ "<li><a href=\"/\">world</a></li><li><a href=\"/help\">help</a></li>"
-			+ "<li><a href=\"/help/genome\">genome</a></li><li><a href=\"/help/body\">body</a></li>"
 			+ "<li><a href=\"/help/energy\">energy</a></li>"
 			+ "<li><a href=\"/tiles\" aria-current=\"page\">tiles</a></li>"
 			+ "<li><a href=\"/help/design\">design system</a></li></ul></nav>";

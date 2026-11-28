@@ -250,20 +250,25 @@ public final class ServerMain {
 					+ "server with <code>./gradlew :server:installDist</code>, which folds "
 					+ "the client in.</p>");
 		};
-		io.javalin.http.Handler clientCatalog = clientPage.apply("help.html");
-		app.get("/help", clientCatalog); // the one page: what a viewer sees
-		// The reference's two deep pages: what a lineage inherits, and what a body
-		// costs and forbids. Registered as exact paths, so they win over the
-		// /help/{file} asset route below; their data rides the *.json routes the
-		// same way the main page's mechanics do.
-		app.get("/help/genome", clientPage.apply("genome.html"));
-		app.get("/help/body", clientPage.apply("body.html"));
+		// The reference, one topic a page. /help is the index; a mechanics topic is
+		// /help/<id> (served by the /help/{file} route below, which knows the
+		// topics), an art topic /help/art/<id>. Exact paths win over {file}.
+		app.get("/help", clientPage.apply("help.html"));
+		app.get("/help/body", ctx -> ctx.redirect("/help")); // was one page; its topics have their own now
+		app.get("/help/art/{topic}", clientPage.apply("art.html"));
+		app.get("/help/index.json", ctx -> ctx.json(Mechanics.topicIndex()));
+		app.get("/help/topic/{id}", ctx -> {
+			Object t = Mechanics.topic(ctx.pathParam("id"));
+			if (t == null) {
+				ctx.status(404);
+				return;
+			}
+			ctx.json(t);
+		});
 		app.get("/help/energy", clientPage.apply("energy.html")); // the energy economy, in blocks
 		app.get("/help/design", clientPage.apply("design.html")); // Bulkhead: the UI kit and its playground
 		app.get("/edit", clientPage.apply("edit.html")); // the genome editor
 		app.get("/compare", clientPage.apply("compare.html")); // two genomes side by side
-		app.get("/help/genome.json", ctx -> ctx.json(Mechanics.genomePage()));
-		app.get("/help/body.json", ctx -> ctx.json(Mechanics.bodyPage()));
 		app.get("/help/energy.json", ctx -> ctx.json(Mechanics.energyPage()));
 		// It was /sprites while it was only a sprite catalog. It is growing into the
 		// place the world explains itself -- what a badge means, and in time what
@@ -275,11 +280,6 @@ public final class ServerMain {
 		// page stamps these through the same atlas path the live view uses, so what
 		// it shows is what a viewer sees rather than a second rendering of it.
 		app.get("/help/bodies.json", ctx -> ctx.json(SpriteCatalog.referenceBodies()));
-		// The world's rules, read off the running constants rather than transcribed:
-		// every figure is either a live constant or computed from live constants by
-		// the arithmetic the sim itself uses, so the documentation cannot say one
-		// thing while the simulation does another.
-		app.get("/help/mechanics.json", ctx -> ctx.json(Mechanics.sections()));
 		// The tile catalog: every ground type in the world — name, code, flags
 		// and variants — grouped by function, baked at boot by the same layer
 		// renderer that bakes the served map. A page of record like /help, but
@@ -312,8 +312,13 @@ public final class ServerMain {
 					.header("ETag", etag)
 					.result(bytes);
 		});
+		io.javalin.http.Handler topicPage = clientPage.apply("topic.html");
 		app.get("/help/{file}", ctx -> {
 			String name = ctx.pathParam("file");
+			if (Mechanics.topic(name) != null) {
+				topicPage.handle(ctx); // a mechanics topic: its page, not an asset
+				return;
+			}
 			byte[] bytes = name.matches("[A-Za-z0-9_-]+\\.(png|gif)") ? catalog.asset(name) : null;
 			if (bytes == null) {
 				ctx.status(404);

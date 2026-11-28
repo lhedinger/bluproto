@@ -1,5 +1,5 @@
-// The mechanics-reference renderer, shared by every documentation page (/help
-// and its /help/genome and /help/body subpages). The server hands each page a
+// The mechanics-reference renderer, shared by the topic pages (/help/<id>) and
+// the index. The server hands each page a
 // JSON list of sections — every figure in them read off the running
 // simulation's own constants — and this module turns one section into DOM.
 // One renderer for three pages, so the reference cannot drift apart visually
@@ -64,7 +64,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
-function mechSection(m: MechSection, into: HTMLElement): void {
+export function mechSection(m: MechSection, into: HTMLElement): void {
   const h = el('h2', m.title);
   h.id = m.id;
   into.append(h);

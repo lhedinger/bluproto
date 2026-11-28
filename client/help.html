@@ -5,48 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>bluproto — help</title>
   <link rel="stylesheet" href="/src/helpnav.css">
-  <!-- The shared skin — tones, headings, nav, tables — is src/docs.css, imported
-       by src/help.ts, the same sheet /help/genome and /help/body wear. Only what
-       is genuinely this page's lives here: the art galleries. -->
-  <style>
-    .grid { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
-    figure { margin: 0; text-align: center; }
-    img, canvas { image-rendering: pixelated; background: #14161a; border: 1px solid #262b36;
-                  border-radius: 4px; display: block; margin: 0 auto; }
-    figcaption { color: #8b93a3; font-size: 12px; margin-top: 4px; }
-    figcaption b { color: #b9c2d0; font-weight: 600; }
-    /* A phone is the common case, so nothing may push the PAGE sideways: wide art
-       shrinks to fit and wide tables scroll inside their own box (see .scroll). */
-    .pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px;
-            border: 1px solid #1c212b; border-radius: 6px; box-sizing: border-box;
-            max-width: 100%; }
-    figure { max-width: 100%; }
-    img, canvas { max-width: 100%; height: auto; }
-    h2.part { font-size: 1.15rem; color: #e6ebf2; border-bottom: 2px solid #3a4560;
-              margin-top: 3rem; letter-spacing: .02em; }
-  </style>
 </head>
 <body>
-  <nav class="helpnav" aria-label="Help"><ul><li><a href="/">world</a></li><li><a href="/help" aria-current="page">help</a></li><li><a href="/help/genome">genome</a></li><li><a href="/help/body">body</a></li><li><a href="/help/energy">energy</a></li><li><a href="/tiles">tiles</a></li><li><a href="/help/design">design system</a></li></ul></nav>
+  <nav class="helpnav" aria-label="Help"><ul><li><a href="/">world</a></li><li><a href="/help" aria-current="page">help</a></li><li><a href="/help/energy">energy</a></li><li><a href="/tiles">tiles</a></li><li><a href="/help/design">design system</a></li></ul></nav>
   <h1>help</h1>
-  <p class="note" id="intro">How the world looks and, in time, how it works. Everything drawn
-  here is drawn by the <b>web client's own code</b>, driven by scripted state — the same
-  drawing this browser puts on the live viewer, reading the same server-baked atlases — so
-  what is on this page is what a viewer actually sees rather than a second rendering that
-  resembles it. A picture baked down some other path would only be a picture of what the art
-  ought to be.
-  Ground itself is catalogued separately: <a href="/tiles">/tiles</a> lists every tile type
-  — names, flags, variants, and the rules of how tiles fit together — baked by the server,
-  because for ground the bake is the live rendering. The rules run deeper on two pages of
-  their own: <a href="/help/genome">/help/genome</a> covers everything a lineage inherits —
-  genes, clades, minds, senses and acts — and <a href="/help/body">/help/body</a> the
-  body's books and the hard limits no mind can override.</p>
-  <nav class="nav" id="pagenav">
-    <button type="button" id="navtoggle" aria-expanded="false"
-      aria-controls="navlinks">contents</button>
-    <div class="links" id="navlinks"><span id="nav-mech"></span><span id="nav-art"></span></div>
-  </nav>
+  <p class="note">How the world works and how it is drawn, one topic a page. Every
+  figure is read off the running simulation's constants.</p>
   <div id="root"></div>
-  <script type="module" src="/src/help.ts"></script>
+  <script type="module" src="/src/helpindex.ts"></script>
 </body>
 </html>

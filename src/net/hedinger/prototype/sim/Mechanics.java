@@ -30,7 +30,7 @@ import net.hedinger.prototype.simtest.TestNPC;
  * to describe relationships ("burn grows with mass^0.75") rather than values
  * ("a size-12 creature burns 0.0007"). Values live in the tables.
  *
- * <p>Served as JSON at {@code /help/mechanics.json} and rendered by the help
+ * <p>Served as JSON one topic at a time ({@code /help/topic/<id>}) and rendered by the help
  * page.
  */
 public final class Mechanics {
@@ -325,6 +325,62 @@ public final class Mechanics {
 		out.addAll(bodyPage());
 		out.addAll(genomePage());
 		return out;
+	}
+
+	/**
+	 * The reference by topic: one page per section, grouped by area for the
+	 * index at /help. Each group lists its topics in reading order; every
+	 * section belongs to exactly one group (TheReferenceIsOnePagePerTopic).
+	 */
+	public static final String[][][] TOPIC_GROUPS = {
+			{ { "The body" }, { "mass", "food", "metabolism", "glycogen", "movement", "needs", "growth",
+					"breeding", "carrying", "constraints" } },
+			{ { "The mind" }, { "minds", "senses", "acts", "intents" } },
+			{ { "Heredity" }, { "genome", "dispositions", "heredity", "clades" } },
+			{ { "The world" }, { "time", "climate", "hearing", "pheromones" } },
+	};
+
+	/** One topic's section, or null when there is no such topic. */
+	public static Map<String, Object> topic(String id) {
+		for (Map<String, Object> s : allSections()) {
+			if (s.get("id").equals(id)) {
+				return s;
+			}
+		}
+		return null;
+	}
+
+	/** The index: each group's title and its topics' ids, titles and first
+	 *  sentence, in reading order. */
+	public static List<Map<String, Object>> topicIndex() {
+		Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
+		for (Map<String, Object> s : allSections()) {
+			byId.put((String) s.get("id"), s);
+		}
+		List<Map<String, Object>> out = new ArrayList<>();
+		for (String[][] g : TOPIC_GROUPS) {
+			Map<String, Object> group = new LinkedHashMap<>();
+			group.put("title", g[0][0]);
+			List<Map<String, String>> topics = new ArrayList<>();
+			for (String id : g[1]) {
+				Map<String, Object> s = byId.get(id);
+				if (s == null) {
+					throw new IllegalStateException("no section " + id);
+				}
+				topics.add(Map.of("id", id, "title", (String) s.get("title"),
+						"summary", firstSentence((String) s.get("intro"))));
+			}
+			group.put("topics", topics);
+			out.add(group);
+		}
+		return out;
+	}
+
+	/** The first sentence of a text, for an index line. */
+	static String firstSentence(String text) {
+		int end = text.indexOf(". ");
+		String first = end < 0 ? text : text.substring(0, end + 1);
+		return first.split("\n\n")[0].trim();
 	}
 
 	// --- the sections ---------------------------------------------------------
