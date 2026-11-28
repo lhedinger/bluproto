@@ -812,9 +812,14 @@ public abstract class NPC extends Entity {
 	/** Whether the womb is fertilised: young on the way. */
 	protected boolean wombFertile = false;
 	/** The share of each tick's digestion a fertilised womb takes, ahead of
-	 *  glycogen and fat. */
+	 *  glycogen and fat. Measured on the demo world (seeds 7, 3, 11, 100k
+	 *  ticks): at a half, grazer births fell to a third of what they were
+	 *  before the womb and the steward restocked the herd twice as often; at
+	 *  all of it, the herd bred as before but a pregnant hunter's glycogen
+	 *  never refilled, kills halved and hunter starvation tripled. Three
+	 *  quarters leaves a pregnant body a quarter for its glycogen. */
 	@Unit("of digestion")
-	public static double WOMB_SHARE = 0.5;
+	public static double WOMB_SHARE = 0.75;
 
 	/** The energy in the womb. */
 	public double womb() {
