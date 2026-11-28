@@ -100,7 +100,7 @@ void (async () => {
   scale.append(el('span', undefined, 'one'));
   const words = el('span');
   words.append(el('b', `1 block ≈ ${page.blockEnergy} energy`),
-    document.createTextNode(` ≈ ${page.blockDays} days of a resting body's burn. Amounts are rounded to whole blocks, or a part of one when less. Hollow blocks are room in a store.`));
+    document.createTextNode(` ≈ ${page.blockDays} days of a resting body's burn. Amounts round to whole blocks; less than one shows as part of a block. A hollow block is empty room in a store.`));
   scale.append(words);
   root.append(scale);
   const legend = el('div', undefined, 'elegend');

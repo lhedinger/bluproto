@@ -166,8 +166,8 @@ const DOOR_RGB: Record<string, number> = {
 };
 
 const furniture = section('Furniture & items',
-  'The exact drawing code the live viewer runs, driven by scripted state over a flat '
-  + 'ground tone. Doors cycle closed → open → closed; the switches press and release.');
+  'The live viewer\'s own drawing code over a flat ground tone. Doors open and close; '
+  + 'switches press and release.');
 
 for (const flavour of ['timber', 'stone', 'grate', 'hedge', 'blast']) {
   const S = 64;
@@ -257,16 +257,9 @@ function loadCanvas(src: string): Promise<HTMLCanvasElement | null> {
 // ---- the steward's drone -------------------------------------------------
 
 const droneSec = section("The steward's drone",
-  'The one body in the world that is machinery rather than an organism, so it is an '
-  + 'authored pixel stamp instead of a procedural creature \u2014 and it is painted like plant '
-  + 'equipment: the facility\u2019s own safety yellow for the hull, the hazard checker its '
-  + 'ground markings use for the plates, chassis iron for the pylons and the hull\u2019s sunk '
-  + 'edge, and one red warning lamp. Every one of those colours was already in the world. '
-  + 'Java\u2019s DronePainter stamps the same two silhouettes through the same rule \u2014 a '
-  + 'cardinal and a diagonal drawn by hand, the other six headings exact 90\u00b0 lattice '
-  + 'rotations of them. Material and light compose: the stamp says what a cell is made of, '
-  + 'the run says which way it faces the sun, and the light goes on after the rotation so no '
-  + 'heading carries its highlight around the compass.');
+  'The one machine body: a hand-drawn stamp in the facility\u2019s colours, safety yellow '
+  + 'with hazard-checker plates and one red lamp. Two headings are drawn by hand; the other six '
+  + 'are rotations of them, lit after the turn so the light always comes from one side.');
 
 {
   const S = 96;
@@ -284,7 +277,7 @@ const droneSec = section("The steward's drone",
   // the tile grid, not by the body radius, so this is what the drone actually
   // looks like as the viewer scrolls out — and where it stops being legible.
   const W = 900;
-  pair(droneSec, 'across the zoom range (tile size 16\u2026120px)', W, 150, (g) => {
+  pair(droneSec, 'tile size 16 to 120 px', W, 150, (g) => {
     g.fillStyle = DECK;
     g.fillRect(0, 0, W, 150);
     let x = 60;
@@ -308,12 +301,8 @@ const droneSec = section("The steward's drone",
 // ---- the facility loader --------------------------------------------------
 
 const loaderSec = section('The facility loader',
-  'The building\u2019s other machine, and the same livery: safety yellow hull, the hazard '
-  + 'checker on its cab, one red lamp. Where the drone flies, this one walks \u2014 so it is '
-  + 'dragged by the ground it crosses, and it casts its shadow at ONE art-pixel where the '
-  + 'drone casts at eight. Put the two rows side by side and that gap of air is the whole '
-  + 'difference between a body that hangs and a body that stands. Seventeen art-pixels to the '
-  + 'drone\u2019s thirteen, being a size-20 body against a size-16 one at the same scale.');
+  'The facility\u2019s walking machine, in the drone\u2019s colours. Its shadow falls one '
+  + 'art-pixel below it, the drone\u2019s eight: that gap is the difference between standing and flying.');
 
 {
   const S = 104;
@@ -328,7 +317,7 @@ const loaderSec = section('The facility loader',
   // The comparison that earns its place: the same heading, both machines, one
   // above the other. Nothing in either source says "one of these floats".
   const S = 128;
-  pair(loaderSec, 'loader and drone, same heading, same scale', 4 * S, S * 2.1, (g, t) => {
+  pair(loaderSec, 'loader and drone at one scale', 4 * S, S * 2.1, (g, t) => {
     g.fillStyle = DECK;
     g.fillRect(0, 0, 4 * S, S * 2.1);
     const dir = Math.floor(t * 1.2) % 8;
@@ -344,7 +333,7 @@ const loaderSec = section('The facility loader',
 
 {
   const W = 900;
-  pair(loaderSec, 'across the zoom range (tile size 16\u2026120px)', W, 160, (g) => {
+  pair(loaderSec, 'tile size 16 to 120 px', W, 160, (g) => {
     g.fillStyle = DECK;
     g.fillRect(0, 0, W, 160);
     let x = 60;
@@ -356,25 +345,15 @@ const loaderSec = section('The facility loader',
 }
 
 const conceal = section('Concealment',
-  'A body in cover is part-hidden by the tile\'s own re-stamped bake pixels — the '
-  + 'clustered canopy mask, stalk-exact reeds, the duct\'s ribbed lid — built by the '
-  + 'same veilTile/ductLidTile code the live view runs, over the server\'s ground bake.');
+  'A body in cover is part-hidden by the tile\'s own pixels, stamped again over it: '
+  + 'canopy, reeds, the duct lid, sedge.');
 
 // ---- vegetation sprites ---------------------------------------------------
 
 const vegSec = section('Vegetation sprites',
-  'One-tile vegetation drawn OVER the floor: five growth stages per kind — stage 1 is '
-  + 'what depletion leaves (trampled remnants), stage 5 fully grown — four variants '
-  + 'each, transparent so the same sprite reads on any ground. Painted at art '
-  + 'resolution by the exported drawVegetationTile the world will stamp with. '
-  + 'The stage is measured on an absolute scale, so a tile’s fertility is a '
-  + 'ceiling on it: half-fertile ground fully regrown stops around stage 3 and '
-  + 'never wears the tall tufts, matching the sward baked underneath it. '
-  + 'Fern, wildflowers, heather and moss are the meadow’s one crop drawn as four '
-  + 'plants — which one a tile grows is set by the ground’s moisture at worldgen, '
-  + 'fern in the damp, heather on the dry margin, moss on rocky grit — and they '
-  + 'feed a grazer exactly as grass does. Stage 1, what grazing leaves, is the '
-  + 'same trampled remains for all of them: a plant only shows once it regrows.');
+  'One-tile plants over the floor: five growth stages and four variants, transparent so '
+  + 'they show on any ground. Stage 1 is what grazing leaves; poor ground stops growth at a '
+  + 'lower stage.');
 
 for (const kind of VEG_KINDS) {
   const S = 44, PAD = 6;
@@ -394,7 +373,7 @@ for (const kind of VEG_KINDS) {
           PAD + (st - 1) * (S + PAD), PAD + v * (S + PAD), S, S);
       }
     }
-  }), `<b>${kind}</b> — stages 1..${VEG_STAGES} × ${VEG_VARIANTS} variants`, vegSec);
+  }), `<b>${kind}</b>: ${VEG_STAGES} stages × ${VEG_VARIANTS} variants`, vegSec);
   // The same sprites over two different grounds, cycling through growth: the
   // transparency promise, demonstrated. For the mushroom the right-hand ground
   // is the REAL fungus bed bake rather than a flat tone — the mat and the caps
@@ -403,8 +382,8 @@ for (const kind of VEG_KINDS) {
   // substrate. That is the check the bed was redrawn to pass.
   const D = 176, T = D / 4;
   const bed = kind === 'mushroom' ? await loadCanvas('/help/fungus_bed_ground.png') : null;
-  pair(vegSec, bed ? `${kind} growing on flat tone and on its own bed`
-      : `${kind} growing on two grounds`, D * 2 + 12, D, (g, t) => {
+  pair(vegSec, bed ? `${kind} on flat tone and on its bed`
+      : `${kind} on two grounds`, D * 2 + 12, D, (g, t) => {
     const stage = 1 + Math.floor((t % 7.5) / 1.5);
     // Each plant over the ground it actually stands on: grass and mushroom on
     // soil, the cactus on sand, moss on the grit of rocky grassland. A cactus
@@ -434,48 +413,28 @@ for (const kind of VEG_KINDS) {
 // ---- web-only bakes: living body, corpse ---------------------------------
 
 const waters = section('Water glints',
-  'Light moving on a surface, which a bake cannot carry: the live view twinkles each '
-  + 'water its own way — the shallows densest and quickest, open water sparser, a bog '
-  + 'pool rare and slow, mire rarer — from the same glintsFor/drawGlints code, over the '
-  + 'server\'s ground bake. Phase runs on the simulation tick.');
+  'Light on water, which a bake cannot hold. Each water twinkles its own way: shallows '
+  + 'densest and quickest, mire the rarest.');
 
 const moving = section('Moving water',
-  'The rivers, moving: one reach of each speed from the world running now, drawn by the '
-  + 'live flow layer over that world\'s own bake. The drift is the bake\'s water pixels carried '
-  + 'downstream (two copies half a tile apart, ordered-dithered so the loop never jumps), the '
-  + 'dashes ride lanes fastest away from the banks, and rapids and cascades break white in the '
-  + 'shallows ramp. Every river rises at a spring, a sunk eye the water wells out of in slow rings; '
-  + 'where a gorge swallows a river it pours over a lip into the drop and lands in a '
-  + 'plunge pool on the cave floor below, and a river that rises on a table runs to its edge, falls off the '
-  + 'cliff, down its face and into a pool at the foot, and on across the plain. Flow is stored by the river carver, never guessed. Run here at 33 ticks a '
-  + 'second, since the page follows no world clock.');
+  'One reach of each kind from the running world, drawn by the live flow layer over its '
+  + 'own bake. A river rises at a spring and falls over a lip into a plunge pool below.');
 
 const floraSec = section('Large flora',
-  'Trees and big shrubs, from the world running now: each kind where it actually grew, drawn by the '
-  + 'live flora layer over that world\'s own bake, then its four faces -- two hand-placed layouts, each '
-  + 'mirrored, and the four stages it grows through, each its own smaller arrangement of the same '
-  + 'stamps rather than the grown plant scaled down. Every plant is authored parts lit in the tile '
-  + 'vegetation\'s grammar: no outline, a five-step ramp off the ground\'s own with the meadow\'s blade-tip '
-  + 'highlight as its crest, a crown closed into one mass lit crest-body-underside with only its front '
-  + 'clumps\' crests kept, tiers and leaves lit part by part with the crevice in the ramp\'s deep, and a '
-  + 'heavier shadow a pixel south. Broadleaf on meadow, oak and monstera in the thicket, conifers on rock, acacias on sand, '
-  + 'monstera on the wet margins, the flytrap in the bog; drawn over the creatures, at the veil\'s '
-  + 'translucency while one is under the crown.');
+  'Trees and big shrubs from the running world: each kind where it grew, its two layouts '
+  + 'and their mirrors, and its four growth stages. A crown goes translucent while a body is under it.');
 
 const bakes = section('Atlas bakes',
-  'What the viewer itself makes of a creature\'s server-baked sprite atlas: the living '
-  + 'stamp and the drained corpse bake (colour stripped, body kept). '
-  + 'The atlas comes from a phenotype alive in this world right now.');
+  'What the viewer makes of a live creature\'s server-baked atlas: the tinted living '
+  + 'stamp, the corpse and its rot.');
 
 /** The live sprite, once the stream and the atlas endpoint have produced one.
  *  Null until then; every canvas that can do without it simply does. */
 let liveAtlas: HTMLCanvasElement | null = null;
 
 const expressions = section('Expressions — what each badge says',
-  'The action badge hovering over a creature, exactly as the live view draws it, with '
-  + 'the behaviour it flags. Only notable acts earn a badge — wandering, resting and '
-  + 'herding show nothing — and badges fade out as you zoom away, so the map view '
-  + 'stays clean. Shapes and colours mirror the Java scenario renderer\'s.');
+  'The badge over a creature for each notable act. Wandering and resting show none, and '
+  + 'badges fade as you zoom out.');
 
 // The expressions gallery: each badge over a body, composed exactly as the live
 // loop composes it (glyph at two body-radii above, sized to the body), so the
@@ -494,12 +453,12 @@ const EXPR: Array<[number, string, string]> = [
   [ACT_ATTACK, 'attack', 'striking at a target'],
   [ACT_HUNT, 'hunt', 'locked onto prey'],
   [ACT_FLEE, 'flee', 'running from a threat'],
-  [ACT_GRAZE, 'graze', 'foraging vegetation'],
+  [ACT_GRAZE, 'graze', 'eating plants'],
   [ACT_MATE, 'mate', 'courting a partner'],
   [ACT_AFFILIATE, 'affiliate', 'bonding with a packmate'],
-  [ACT_CARRY, 'carry', 'hauling another creature — a captive, or cargo'],
-  [ACT_RIDE, 'ride', 'aboard a host by its own choice: carried, not carrying'],
-  [ACT_NEST, 'nest', 'homing to its nest'],
+  [ACT_CARRY, 'carry', 'hauling another creature'],
+  [ACT_RIDE, 'ride', 'riding a host'],
+  [ACT_NEST, 'nest', 'going to its nest'],
 ];
 for (const [act, name, meaning] of EXPR) {
   const W = 150, H = 195, bx = W / 2, by = 125;
@@ -562,9 +521,8 @@ for (const [act, name, meaning] of EXPR) {
   if (!atlas) {
     const note = document.createElement('p');
     note.className = 'note';
-    note.textContent = 'No creature phenotype arrived from the world stream, so the '
-      + 'atlas-stamped entries below are unavailable. Everything drawn without one '
-      + 'still renders.';
+    note.textContent = 'No creature came from the world stream, so the atlas entries '
+      + 'are missing.';
     bakes.append(note);
   }
   const D = 192;
@@ -577,9 +535,9 @@ for (const [act, name, meaning] of EXPR) {
     g.drawImage(src, anim * CELL, dir * CELL, CELL, CELL, 0, 0, D, D);
   });
   if (atlas && tinted) {
-  figure(stamp(atlas), '<b>neutral shape bake</b> (mid-grey ramp, one sheet per shape)', bakes);
-  figure(stamp(tinted), '<b>living stamp</b> (re-tinted with the creature\'s rgb)', bakes);
-  figure(stamp(corpseFor(pheno, atlas)), '<b>corpse bake</b> (drained, transparent)', bakes);
+  figure(stamp(atlas), '<b>shape bake</b> (grey)', bakes);
+  figure(stamp(tinted), '<b>living stamp</b> (tinted)', bakes);
+  figure(stamp(corpseFor(pheno, atlas)), '<b>corpse</b>', bakes);
   // The rot, stage by stage. A corpse lasts as long as the animal took to grow
   // up -- most of a minute for a big one -- so decay is a thing you watch, not a
   // single image, and the catalog of record should show all of it.
@@ -599,7 +557,7 @@ for (const [act, name, meaning] of EXPR) {
     g.imageSmoothingEnabled = false;
     g.drawImage(src, anim * M, dir * M, M, M, 0, 0, D, D);
   });
-  figure(mipStamp(atlasMipFor(tk, tinted)), '<b>far-zoom mip</b> (quarter cell)', bakes);
+  figure(mipStamp(atlasMipFor(tk, tinted)), '<b>far-zoom mip</b>', bakes);
   figure(mipStamp(corpseMipFor(pheno, atlas)), '<b>corpse mip</b>', bakes);
   } // end of the entries that need a live atlas
 
@@ -686,14 +644,14 @@ for (const [act, name, meaning] of EXPR) {
     };
     await reach(sz, 'slow river', f => (f & 3) === 1 && !(f & 192));
     await reach(sz, 'brook', f => (f & 3) === 2 && !(f & 192));
-    await reach(sz, 'spring: where a river rises', f => (f & 192) === 192);
+    await reach(sz, 'spring', f => (f & 192) === 192);
     await reach(sz, 'rapids', f => (f & 3) === 3 && !(f & 32) && !(f & 192));
     await reach(sz, 'cascade step', f => (f & 32) !== 0 && !(f & 192));
-    await reach(sz, 'waterfall: the lip, from above', f => (f & 192) === 64);
-    await reach(sz - 1, 'waterfall: the plunge pool, a storey down', f => (f & 192) === 128 && (f & 32) !== 0);
-    await reach(sz + 1, 'spring: rising on a table', f => (f & 192) === 192);
-    await reach(sz + 1, 'table river: off the edge, from above', f => (f & 192) === 64 && ((f >> 2) & 7) === 2);
-    await reach(sz, 'table river: down the face, from its foot', f => (f & 192) === 128 && (f & 32) !== 0 && (f & 3) === 1 && ((f >> 2) & 7) === 2);
+    await reach(sz, 'waterfall lip', f => (f & 192) === 64);
+    await reach(sz - 1, 'plunge pool, one level down', f => (f & 192) === 128 && (f & 32) !== 0);
+    await reach(sz + 1, 'spring on a table', f => (f & 192) === 192);
+    await reach(sz + 1, 'table river at the edge', f => (f & 192) === 64 && ((f >> 2) & 7) === 2);
+    await reach(sz, 'table river down the cliff', f => (f & 192) === 128 && (f & 32) !== 0 && (f & 3) === 1 && ((f >> 2) & 7) === 2);
 
     // Large flora: each kind where it grew, the live layer over the live bake.
     const fj = await fetch(`/api/world/flora/${sz}`).then(r => (r.ok ? r.json() : null)).catch(() => null) as { plants: FloraRow[] } | null;
@@ -725,7 +683,7 @@ for (const [act, name, meaning] of EXPR) {
         });
         // its four faces on the same ground, and the veil a body under it brings
         const fx = (one[1] / ART - x0) * ART * px, fy = (one[2] / ART - y0) * ART * px;
-        pair(floraSec, FLORA_KINDS[k] + ': two layouts, mirrored; the last veiled', DC * 2, DC / 2, (g) => {
+        pair(floraSec, FLORA_KINDS[k] + ': layouts, mirrored, then veiled', DC * 2, DC / 2, (g) => {
           g.imageSmoothingEnabled = false;
           g.fillStyle = '#14161f'; g.fillRect(0, 0, DC * 2, DC / 2);
           const faces: Array<[number, boolean, number]> = [[0, false, 1], [0, true, 1], [1, false, 1], [1, true, 1], [0, false, VEIL_ALPHA]];
@@ -808,10 +766,8 @@ for (const [act, name, meaning] of EXPR) {
 
 {
   const overlay = section('Viewer overlay language',
-    'Not world art: the rings and markers the viewer floats over creatures to say how '
-    + 'the camera and inspector relate to them (the action badges have their own '
-    + 'expressions gallery above). Smooth strokes are allowed here by design — '
-    + 'ART-STYLE.md keeps the overlay language apart from the world\'s pixel grammar.');
+    'The rings and markers the viewer puts over creatures. They are not world art, so '
+    + 'smooth strokes are allowed.');
   const S = 56;
   const RINGS = ['grabbed', 'carrying', 'follow', 'selected'] as const;
   figure(liveCanvas(RINGS.length * S * 1.5, S * 1.5, (g, t) => {
@@ -831,7 +787,7 @@ for (const [act, name, meaning] of EXPR) {
     drawCarryLink(g, S, y, 3 * S, y, S);
     drawPlaceholder(g, S, y, S * 0.2, t, '#5a8ab9');
     drawPlaceholder(g, 3 * S, y, S * 0.2, -t, '#b95a8a');
-  }), 'pre-atlas placeholders with a carry tether', overlay);
+  }), 'placeholders and a carry tether', overlay);
   figure(liveCanvas(6 * S, S * 1.5, (g) => {
     g.fillStyle = GRASS;
     g.fillRect(0, 0, 6 * S, S * 1.5);
@@ -843,8 +799,8 @@ for (const [act, name, meaning] of EXPR) {
     drawDot(g, S * 2.6, y, d * 6, '#5a8ab9', false);
     drawDot(g, S * 3.9, y, d * 6, '#b95a8a', false);
     drawDot(g, S * 5.2, y, d * 6, '', true);
-  }), `map-view dots — below ${DOT_LOD_SCALE} px/tile zoom every body draws as `
-    + 'a block (live · live · corpse; actual size, then 6×)', overlay);
+  }), `map-view dots, below ${DOT_LOD_SCALE} px/tile: `
+    + 'live · live · corpse, actual size then 6×', overlay);
 }
 
 // ---- what the server bakes, and where to see it --------------------------
@@ -861,12 +817,8 @@ interface RefBody { group: string; label: string; pheno: number; worn: boolean; 
 // sated, then one grazer through a day. Drawn by the live painter, so what is
 // shown here is what a viewer is shown there.
 const scans = section('Body scan',
-  'A creature\'s cross-section as the inspector shows it: the gut, the fat band, the '
-  + 'glycogen tank, the water and the womb, each a gauge of the body\'s books, on the plan its '
-  + 'trophic role wears. A grazer is mostly gut; a hunter has a small gut and the '
-  + 'biggest tank; a scavenger has the feelers it finds carrion by; a parasite has a '
-  + 'proboscis, hooks under the belly and no water of its own. Every mark is a cell, '
-  + 'and the glow is one bright edge and one dim halo, never a blur.');
+  'A creature\'s cross-section as the inspector shows it. Gut, fat, glycogen, water and '
+  + 'womb are each a gauge, on the plan of the creature\'s trophic role.');
 for (const [role, plan] of Object.entries(PLANS)) {
   figure(bodyScanCanvas(plan, SATED, 96, 48, 3, true), `${role}, sated`, scans);
 }
@@ -880,14 +832,11 @@ const day: [string, BodyState][] = [
 for (const [name, st] of day) {
   figure(bodyScanCanvas(PLANS.herbivore, st, 96, 48, 3, true), `a grazer, ${name}`, scans);
 }
-figure(bodyScanCanvas(PLANS.predator, SATED, 48, 24, 3, false), 'the card thumbnail: 48×24 cells, no callouts', scans);
+figure(bodyScanCanvas(PLANS.predator, SATED, 48, 24, 3, false), 'card thumbnail, 48×24', scans);
 
 const plans = section('Body plans',
-  'Every outline the organism renderer can express, drawn from one genome with the '
-  + 'trophic markings stripped off, so the only thing differing between them is the '
-  + 'body. A creature\'s plan follows what its genome eats and there are four trophic '
-  + 'levels, so two of these are worn by nothing — they are here because a reference '
-  + 'to the space should show the whole space, not a census of what happens to be alive.');
+  'Every body plan the renderer can draw, on one genome without trophic marks. No '
+  + 'creature wears the plans marked unworn.');
 // Eight bodies a clade, not counting colour, each an OUTLINE difference: a
 // longer or broader body, horns, hooks, a waist, a forked tail. Marks and leg
 // counts existed before this and did not read at the size a creature is
@@ -896,23 +845,17 @@ const plans = section('Body plans',
 // the body differs.
 const variantSections: Record<string, HTMLElement> = {};
 for (const [clade, blurb] of [
-  ['herbivore', 'The grazer\'s ellipse, and what an ellipse can become.'],
-  ['predator', 'The hunter\'s pincers: an oval behind two claws — longer, broader, slimmer, fanged, snouted.'],
-  ['scavenger', 'The segmented body, in more or fewer segments and with the mass moved about.'],
-  ['parasite', 'The comma: a round head and a tapering tail — ringed, spiked, hooked, oval, flat, twin-tailed.'],
+  ['herbivore', 'The grazer\'s ellipse and its variants.'],
+  ['predator', 'An oval behind two claws: longer, broader, slimmer, fanged, snouted.'],
+  ['scavenger', 'The segmented body, with more or fewer segments.'],
+  ['parasite', 'A round head and a tapering tail: ringed, spiked, hooked, oval, flat, twin-tailed.'],
 ]) {
   variantSections[clade] = section(`${clade[0].toUpperCase()}${clade.slice(1)} bodies`,
-    `${blurb} The third marker gene picks which of these a lineage wears, so a species `
-    + 'keeps its body the way it keeps its colour. Drawn at the middle art radius; the '
-    + 'smallest bodies carry the same outline with less room for it.');
+    `${blurb} A marker gene picks which one a lineage wears.`);
 }
 const samples = section('Creatures',
-  'Hand-picked points in the genome space, wearing their trophic markings: a hunter '
-  + 'holds two claws ahead, strides on the long pair and carries a tail, a scavenger is the segmented body with '
-  + 'the feelers it finds its food by, a parasite is the comma that rides a '
-  + 'bigger body and eats it slowly, anything airborne keeps a single pair of limbs. '
-  + 'Fixed points rather than live phenotypes, so this stays a reference while the world '
-  + 'evolves away from it.');
+  'Fixed sample genomes with their trophic marks: claws on a hunter, feelers on a '
+  + 'scavenger, the comma shape on a parasite. They do not change as the world evolves.');
 
 /** One body, spun through its facings with the idle gait — the live view's own
  *  stamp, waiting on the same atlas fetch the world waits on. */
@@ -954,14 +897,11 @@ void (async () => {
 })();
 
 const rest = section('Server-baked art',
-  'Ground chunks and creature bodies are baked on the server for the web view too — '
-  + 'chunk PNGs and ProcCreature atlases — so they have a single source of truth rather '
-  + 'than a second implementation here.');
+  'The server bakes ground chunks and creature atlases, and the entries above draw them.');
 {
   const p = document.createElement('p');
   p.className = 'note';
-  p.innerHTML = 'The full set of ground swatches is served under <code>/help/'
-    + 'ground_*.png</code>; the creature atlases under <code>/api/world/atlas/&lt;pheno&gt;'
-    + '.png</code>. Both are fetched straight into the entries above.';
+  p.innerHTML = 'Ground swatches are at <code>/help/ground_*.png</code>, creature atlases '
+    + 'at <code>/api/world/atlas/&lt;pheno&gt;.png</code>.';
   rest.append(p);
 }

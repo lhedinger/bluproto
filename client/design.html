@@ -133,13 +133,13 @@ table.ref td:first-child { white-space: nowrap; }
     <h1>BULKHEAD <small>evarium viewer · design system v0.1</small></h1>
     <nav aria-label="Sections"><a href="#foundations">Foundations</a><a href="#components">Components</a><a href="#layout">Layout &amp; breakpoints</a><a href="#playground">Playground</a></nav>
   </div>
-  <p class="intro">The viewer's chrome built from the facility's own materials: bulkhead steel for surfaces, signal red for the action that commits, indicator lamps for state, hazard yellow for anything that destroys. Controls are furniture. Buttons are plates that sink when pressed, toggles are lamps, sliders ride a rail. Every edge is a 2&nbsp;px bevel on the art-pixel lattice with the corners left open, and nothing is rounded or blurred.</p>
+  <p class="intro">The viewer's controls, made from the facility's materials: steel for surfaces, signal red for the action that commits, lamps for state, hazard yellow for anything that destroys. Buttons are plates that sink when pressed, toggles are lamps, sliders ride a rail. Every edge is a 2&nbsp;px bevel with open corners. Nothing is rounded or blurred.</p>
 
   <!-- ============================================================ FOUNDATIONS -->
   <section class="band" id="foundations">
     <h2>Foundations <span>colour, type, bevel, spacing</span></h2>
     <h3 class="sub">Colour</h3>
-    <p>Every colour is an existing ramp or signal colour from ART-STYLE.md. The amber pair is derived from hazard yellow the sanctioned way, ×0.65 down and ×1.18 up, as the drone's hull is.</p>
+    <p>Every colour comes from ART-STYLE.md. The amber pair is hazard yellow ×0.65 and ×1.18, as on the drone's hull.</p>
     <div class="swatches" id="swatches"></div>
 
     <h3 class="sub">Type</h3>
@@ -151,7 +151,7 @@ table.ref td:first-child { white-space: nowrap; }
       <div class="ts"><span>label · Plex Mono 11 caps</span><div class="bh"><span class="bh-label">sense radius · tiles</span></div></div>
       <div class="ts"><span>readout · Silkscreen 12</span><div class="bh"><span class="bh-readout">0.80</span></div></div>
     </div>
-    <p class="wnote">Rule: Silkscreen never below 11&nbsp;px and never for running text. Labels under 12&nbsp;px set in Plex Mono capitals instead; that was the legibility problem in the first draft.</p>
+    <p class="wnote">Rule: Silkscreen never below 11&nbsp;px and never for running text. Labels under 12&nbsp;px use Plex Mono capitals.</p>
 
     <h3 class="sub">Bevel grammar</h3>
     <div class="grammar bh">
@@ -176,7 +176,7 @@ table.ref td:first-child { white-space: nowrap; }
   <!-- ============================================================ COMPONENTS -->
   <section class="band" id="components">
     <h2>Components <span>every state, live</span></h2>
-    <p>Each specimen is the real markup. Press, drag and type. The class names are the system: <code>bh-btn</code>, <code>bh-switch</code>, <code>bh-slider</code> and so on, all scoped under <code>.bh</code>.</p>
+    <p>Each specimen is the real markup: press, drag and type. The class names are the system (<code>bh-btn</code>, <code>bh-switch</code>, <code>bh-slider</code> and others), all under <code>.bh</code>.</p>
     <div class="gallery">
 
       <div class="spec"><div class="cap"><b>Button</b><span>bh-btn</span></div><div class="box bh">
@@ -190,12 +190,12 @@ table.ref td:first-child { white-space: nowrap; }
         <div class="row" data-stepper data-levels="4" data-surface="1" data-at="1"><div class="bh-level" role="group" aria-label="level">
           <div class="bh-updown"><button class="bh-btn" data-dz="1" aria-label="up a level"><i class="bh-arrow"></i></button><button class="bh-btn" data-dz="-1" aria-label="down a level"><i class="bh-arrow bh-arrow--down"></i></button></div>
           <span class="bh-level-name" aria-live="polite">level 0</span></div></div>
-        <p class="bh-hint" style="margin:0">Up over down, beside the floor's name. Each plate disables at its end of the stack instead of wrapping.</p>
+        <p class="bh-hint" style="margin:0">Up over down, beside the floor's name. A plate disables at its end of the stack.</p>
       </div></div>
 
       <div class="spec"><div class="cap"><b>Floor rail</b><span>bh-rail</span></div><div class="box bh world" style="justify-items:end">
         <nav class="bh-rail" aria-label="floors" data-rail data-levels="6" data-surface="2" data-at="2"><span class="bh-rail-cap" aria-hidden="true">floor</span></nav>
-        <p class="bh-hint" style="margin:0;justify-self:stretch">The phone's level control, on the right edge under the thumb. Every floor is a plate, highest at the top; one press reaches any of them. The lamp marks where you are, the tick marks the surface.</p>
+        <p class="bh-hint" style="margin:0;justify-self:stretch">The phone's level control, on the right edge under the thumb. Each floor is a plate, highest at the top. The lamp marks your floor, the tick marks the surface.</p>
       </div></div>
 
       <div class="spec"><div class="cap"><b>Switch · Check · Radio</b><span>bh-switch · bh-check</span></div><div class="box bh">
@@ -284,7 +284,7 @@ table.ref td:first-child { white-space: nowrap; }
   <!-- ============================================================ LAYOUT -->
   <section class="band" id="layout">
     <h2>Layout &amp; breakpoints <span>the viewer at three widths</span></h2>
-    <p>Breakpoints are widths of the viewer root, so everything in the viewer switches together, and the mock below switches when you change its width. Panels keep the viewer's four anchors from the panels skill: card, menu, half and full. On a phone the corner panels become sheets from the bottom edge, controls take the 30&nbsp;px touch height (24&nbsp;px small), and dialogues dock to the bottom.</p>
+    <p>Breakpoints are widths of the viewer root, so the whole viewer switches at once. Change the mock's width below to see it. Panels use four anchors: card, menu, half and full. On a phone, corner panels become bottom sheets, controls are 30&nbsp;px tall (24&nbsp;px small) and dialogues dock to the bottom.</p>
     <div class="tablewrap"><table class="ref">
       <thead><tr><th>Width</th><th>Range</th><th>Panels</th><th>Controls</th></tr></thead>
       <tbody>
