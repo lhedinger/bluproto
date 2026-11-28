@@ -77,6 +77,7 @@ public final class ServerTests {
 		theChartIsSentTheBoundsActuallyEnforced();
 		theButtonCountsThePopulation();
 		lineageCensusIsTheSameWorldFiner();
+		theEnergyPageIsReadOffTheConstants();
 		lineageFlowsConserveEveryHead();
 		lineageFlowsTellBredFromReseeded();
 		theLowMapIsTheLevelInOnePicture();
@@ -2019,6 +2020,36 @@ public final class ServerTests {
 		broken.runner().stop();
 		check("a save that cannot be read is a fresh world, not a failed boot ("
 				+ broken.bootInfo().get("bootNote") + ")", "reset".equals(broken.bootInfo().get("boot")));
+	}
+
+	/**
+	 * The energy page's figures are the simulation's: one block is three days of
+	 * a resting reference body's burn, a gut-fill of grass is the gut over what
+	 * grass gives up, and the meat a kill leaves is the lean energy of the body.
+	 */
+	@SuppressWarnings("unchecked")
+	static void theEnergyPageIsReadOffTheConstants() {
+		java.util.Map<String, Object> page = net.hedinger.prototype.sim.Mechanics.energyPage();
+		double block = Double.parseDouble((String) page.get("blockEnergy"));
+		net.hedinger.prototype.entities.Genome ref = new net.hedinger.prototype.entities.Genome();
+		ref.size = net.hedinger.prototype.entities.NPC.REF_SIZE;
+		double perDay = net.hedinger.prototype.entities.NPC.restingBurn(ref, 1.0)
+				* net.hedinger.prototype.entities.NPC.days(1.0);
+		check("a block is three days of a resting body's burn (" + block + ")",
+				Math.abs(block - 3 * perDay) < 0.01);
+		java.util.List<java.util.Map<String, Object>> steps = (java.util.List<java.util.Map<String, Object>>) page.get("steps");
+		check("the page has its five steps", steps.size() == 5);
+		java.util.Map<String, Object> grass = ((java.util.List<java.util.Map<String, Object>>) steps.get(0).get("rows")).get(0);
+		double grassE = Double.parseDouble((String) grass.get("energy"));
+		check("a gut-fill of grass is the gut over what grass gives up (" + grassE + ")",
+				Math.abs(grassE - net.hedinger.prototype.entities.NPC.GUT_PER_MASS
+						/ net.hedinger.prototype.entities.NPC.PLANT_ASSIMILATION) < 0.06);
+		java.util.Map<String, Object> kept = ((java.util.List<java.util.Map<String, Object>>) steps.get(2).get("rows")).get(1);
+		check("the meat a body keeps is its lean energy",
+				Math.abs(Double.parseDouble((String) kept.get("energy")) - net.hedinger.prototype.entities.NPC.LEAN_DENSITY) < 0.06);
+		check("blocks round to whole ones from one up, tenths below",
+				net.hedinger.prototype.sim.Mechanics.blocks(14.4, 3.0) == 5.0
+						&& net.hedinger.prototype.sim.Mechanics.blocks(1.0, 3.0) == 0.3);
 	}
 
 	private static void check(String what, boolean ok) {

@@ -146,6 +146,160 @@ public final class Mechanics {
 	}
 
 	/**
+	 * The {@code /help/energy} page: where the energy in the world goes, from
+	 * grass through a grazer's gut and stores to the hunters, scavengers and
+	 * parasites that live on it, for a reference body. Every amount is computed
+	 * here from the constants the simulation runs on, and handed to the client
+	 * as energy and as blocks: one block is {@link #ENERGY_BLOCK_DAYS} days of a
+	 * resting reference body's burn, a unit for the eye and not the
+	 * simulation's own.
+	 */
+	public static Map<String, Object> energyPage() {
+		Genome ref = new Genome();
+		ref.size = NPC.REF_SIZE;
+		double m = 1.0; // the reference body's mass
+		double perDay = NPC.restingBurn(ref, m) * NPC.days(1.0);
+		double block = ENERGY_BLOCK_DAYS * perDay;
+		double lean = NPC.LEAN_DENSITY * m;
+		double build = lean * NPC.SYNTHESIS_COST;
+		double gut = NPC.GUT_PER_MASS * m;
+		double grass = gut / NPC.PLANT_ASSIMILATION;
+		double glycogen = NPC.GLYCOGEN_PER_MASS * m;
+		double fat = NPC.FAT_CAP * m * NPC.FAT_DENSITY;
+		double young = NPC.birthMass(NPC.REF_SIZE, ref.birthSize) * NPC.LEAN_DENSITY * NPC.SYNTHESIS_COST;
+		double endow = ref.reproCostFraction * glycogen;
+		double fresh = NPC.FRESH_SHARE * lean;
+		double scav = (1 - NPC.FRESH_SHARE) * NPC.SCAVENGER_SHARE * lean;
+		double point = lean / TestNPC.FULL_BODY_HEALTH;
+		double drunk = point * TestNPC.PARA_BITE * NPC.days(1.0) / (double) TestNPC.PARA_BITE_PERIOD;
+		double whole = point * TestNPC.FULL_BODY_HEALTH;
+
+		List<Map<String, Object>> steps = new ArrayList<>();
+		steps.add(step("eat", "A grazer eats grass",
+				"One gut-fill. Grass gives up only " + pct(NPC.PLANT_ASSIMILATION) + " of its energy; the "
+				+ "rest passes through and fertilises the ground where the grazer fed.",
+				eRow("Grass eaten", grass, block, null, part("grass", grass)),
+				eRow("Into the gut", gut, block, null, part("gut", gut)),
+				eRow("Dung", grass - gut, block, "back to the soil", part("dung", grass - gut))));
+		steps.add(step("stores", "Digestion fills the stores",
+				"The gut empties into the body. A fertilised womb takes " + pct(NPC.WOMB_SHARE)
+				+ " of it first; the rest goes to glycogen, the action budget, and then to fat, the "
+				+ "long store. Hollow blocks are what each store can hold.",
+				eRow("Gut", gut, block, "holds", hollow("gut", gut)),
+				eRow("Glycogen", glycogen, block, "holds", hollow("glycogen", glycogen)),
+				eRow("Fat", fat, block, "holds, at most", hollow("fat", fat)),
+				eRow("Womb, one young", young + endow, block, "its body, then its starting energy",
+						part("womb", young), part("glycogen", endow)),
+				eRow("Living, three days", ENERGY_BLOCK_DAYS * perDay, block, "at rest; moving costs more",
+						part("lost", ENERGY_BLOCK_DAYS * perDay))));
+		steps.add(step("build", "Building a body",
+				"Tissue costs more to build than it holds: " + round(NPC.SYNTHESIS_COST, 2)
+				+ " times its energy, the rest lost as heat.",
+				eRow("Paid to grow the body", build, block, null, part("meat", lean), part("lost", build - lean)),
+				eRow("Kept as meat", lean, block, null, part("meat", lean))));
+		steps.add(step("kill", "A kill feeds hunters and scavengers",
+				"A lean grazer's meat splits three ways. Fat on the body, when there is any, goes "
+				+ "half to the fresh meat and half to the scavengers' share.",
+				eRow("Fresh meat, to the hunter", fresh, block, null, part("meat", fresh)),
+				eRow("The hunter absorbs", fresh * NPC.FLESH_ASSIMILATION, block,
+						pct(NPC.FLESH_ASSIMILATION) + " of it", part("meat", fresh * NPC.FLESH_ASSIMILATION)),
+				eRow("The scavengers' share", scav, block, null, part("rot", scav)),
+				eRow("Rots away", lean - fresh - scav, block, null, part("lost", lean - fresh - scav)),
+				eRow("A fat grazer adds", fat, block, "at most, half to each",
+						part("meat", fat / 2), part("rot", fat / 2))));
+		steps.add(step("drink", "Parasites drink a living host",
+				"A parasite riding a grazer drinks a point of its health every "
+				+ round(TestNPC.PARA_BITE_PERIOD / (double) NPC.days(1.0) * 24, 1) + " hours. Each point "
+				+ "is a hundredth of the host's meat, and the parasite keeps "
+				+ pct(TestNPC.PARASITE_ASSIMILATION) + " of it. The host mends at the same price, out "
+				+ "of its glycogen.",
+				eRow("Taken from the host, a day", drunk, block, null, part("parasite", drunk)),
+				eRow("Kept by the parasite, a day", drunk * TestNPC.PARASITE_ASSIMILATION, block, null,
+						part("parasite", drunk * TestNPC.PARASITE_ASSIMILATION)),
+				eRow("A whole host's health", whole, block, "kept by the parasite, then egested",
+						part("parasite", whole * TestNPC.PARASITE_ASSIMILATION),
+						part("lost", whole * (1 - TestNPC.PARASITE_ASSIMILATION)))));
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("blockEnergy", round(block, 2));
+		out.put("blockDays", ENERGY_BLOCK_DAYS);
+		out.put("steps", steps);
+		List<Map<String, String>> src = new ArrayList<>();
+		src.add(Map.of("name", "PLANT_DENSITY", "value", num(NPC.PLANT_DENSITY) + " per unit of grass"));
+		src.add(Map.of("name", "PLANT_ASSIMILATION", "value", pct(NPC.PLANT_ASSIMILATION)));
+		src.add(Map.of("name", "LEAN_DENSITY", "value", round(NPC.LEAN_DENSITY, 2) + " per mass"));
+		src.add(Map.of("name", "FLESH_ASSIMILATION", "value", pct(NPC.FLESH_ASSIMILATION)));
+		src.add(Map.of("name", "FAT_DENSITY", "value", round(NPC.FAT_DENSITY, 2) + " per mass"));
+		src.add(Map.of("name", "SYNTHESIS_COST", "value", "×" + round(NPC.SYNTHESIS_COST, 2)));
+		src.add(Map.of("name", "GUT_PER_MASS", "value", num(NPC.GUT_PER_MASS)));
+		src.add(Map.of("name", "GLYCOGEN_PER_MASS", "value", num(NPC.GLYCOGEN_PER_MASS)));
+		src.add(Map.of("name", "FAT_CAP", "value", pct(NPC.FAT_CAP) + " of lean mass"));
+		src.add(Map.of("name", "WOMB_SHARE", "value", pct(NPC.WOMB_SHARE) + " of digestion"));
+		src.add(Map.of("name", "FRESH_SHARE", "value", pct(NPC.FRESH_SHARE)));
+		src.add(Map.of("name", "SCAVENGER_SHARE", "value", pct(NPC.SCAVENGER_SHARE) + " of the rest"));
+		src.add(Map.of("name", "PARASITE_ASSIMILATION", "value", pct(TestNPC.PARASITE_ASSIMILATION)));
+		src.add(Map.of("name", "resting burn", "value", round(perDay, 2) + " a day, reference body"));
+		out.put("sources", src);
+		return out;
+	}
+
+	/** One block, in days of a resting reference body's burn. */
+	public static final int ENERGY_BLOCK_DAYS = 3;
+
+	private static Map<String, Object> step(String id, String title, String note, Map<String, Object>... rows) {
+		Map<String, Object> s = new LinkedHashMap<>();
+		s.put("id", id);
+		s.put("title", title);
+		s.put("note", note);
+		s.put("rows", List.of(rows));
+		return s;
+	}
+
+	/** A row: its label, its energy, and its parts in blocks. */
+	private static Map<String, Object> eRow(String label, double energy, double block, String sub,
+			Object[]... parts) {
+		Map<String, Object> r = new LinkedHashMap<>();
+		r.put("label", label);
+		r.put("energy", round(energy, 1));
+		if (sub != null) {
+			r.put("sub", sub);
+		}
+		// Rounded along the row, not part by part: each part gets the blocks the
+		// running total gains, so the parts always add up to the row's own total.
+		// Rounded one by one, the 42.9 a body costs to grow showed 11 + 4 = 15
+		// blocks for what is 14.
+		List<Map<String, Object>> ps = new ArrayList<>();
+		double cum = 0;
+		for (Object[] p : parts) {
+			Map<String, Object> q = new LinkedHashMap<>();
+			q.put("kind", p[0]);
+			double before = blocks(cum, block);
+			cum += (double) p[1];
+			q.put("blocks", Math.round((blocks(cum, block) - before) * 10) / 10.0);
+			if ((boolean) p[2]) {
+				q.put("hollow", true);
+			}
+			ps.add(q);
+		}
+		r.put("parts", ps);
+		return r;
+	}
+
+	private static Object[] part(String kind, double energy) {
+		return new Object[] { kind, energy, false };
+	}
+
+	private static Object[] hollow(String kind, double energy) {
+		return new Object[] { kind, energy, true };
+	}
+
+	/** Energy as blocks: whole blocks from one up, a tenth of one below it. */
+	public static double blocks(double energy, double block) {
+		double b = energy / block;
+		return b >= 1 ? Math.round(b) : Math.round(b * 10) / 10.0;
+	}
+
+	/**
 	 * The {@code /help/genome} page: everything a lineage inherits — the trait
 	 * vector, its appetites and temperament, how heredity mixes it, the four
 	 * authored clades with their built-in reflexes, and the mind contract
