@@ -1000,8 +1000,8 @@ public final class Mechanics {
 						"Out of " + num(Brain.DEFAULT_STEPS_PER_TICK) + " per tick."),
 				row("Sign", "toward, or directly away", "",
 						"One slot gives both the chase and the flight."),
-				row("Speed", "still the mind's to choose", "",
-						"An intent says where, never how hard."),
+				row("Speed", "the pace gene", "",
+						"An intent says where; the body walks at its pace and runs only to flee or chase."),
 				row("Bands", "centred on the constant pool", "",
 						"So a mutation that nudges a value usually keeps the same want."));
 		// Derived by asking the real decoder what each value a mind can actually
@@ -1394,8 +1394,9 @@ public final class Mechanics {
 		rows(s,
 				row("Steering", "≤ " + num(TestNPC.MAX_TURN), "radians/tick",
 						"However hard A_TURN is held; an intent's auto-steer has the same cap."),
-				row("Speed", "throttle × the genome's top speed", "",
-						"Never past the engine's " + num(net.hedinger.prototype.engine.Entity.MAX_STEP)
+				row("Speed", "pace × the genome's top speed", "",
+						"Full speed only to flee or chase. Never past the engine's "
+						+ num(net.hedinger.prototype.engine.Entity.MAX_STEP)
 						+ " tiles/tick step limit; a step into a wall moves nothing."),
 				row("Reach", num(TestNPC.ATTACK_REACH), "tiles beyond touching",
 						"Bites, grabs and latches need contact range."),
@@ -1408,9 +1409,8 @@ public final class Mechanics {
 				row("Grab and ride", "smaller only / larger only", "",
 						"A captor must be larger than its captive; a rider must be smaller than its "
 						+ "carrier. Nothing carries while carried."),
-				row("Fertility", "all four books, not one", "",
-						"Energy above the breeding line, both needs low, and sound health. A starving "
-						+ "body does not court, however hard A_MATE is held."),
+				row("Fertility", "grown, womb empty", "",
+						"Age is the only gate. A pregnant body cannot be fertilised again until it gives birth."),
 				row("Attention", num(TestNPC.TRACK_MIN) + " – " + num(TestNPC.TRACK_MAX),
 						"targets",
 						"One tracked thing per " + num(TestNPC.TRACK_PER_INSTR)
