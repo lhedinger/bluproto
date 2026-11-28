@@ -70,32 +70,24 @@ public final class Mechanics {
 
 	private static Map<String, Object> climate() {
 		Map<String, Object> s = section("climate", "Light, temperature and humidity",
-				"Three slow fields lie over every tile, read off the finished ground and nothing "
-				+ "else: no noise layer beside the terrain, no band across the map, because two "
-				+ "descriptions of one landscape disagree somewhere and every disagreement needs "
-				+ "a tile to paper over. Light falls from the sky onto whatever is open to it, "
-				+ "drops through holes and ramp mouths onto the floor below, and fades along a "
-				+ "passage, losing more to cover; rock takes none. The ground holds one "
-				+ "Mediterranean temperature -- the world is not wide enough for a latitude -- "
-				+ "cooler a storey up, the region's mean below ground, and vents and the "
-				+ "facility's plant warm or chill the air around them. Water wets the air near "
-				+ "it over a floor's own dry baseline, and then the sun and the heat take their "
-				+ "share, so shade is moister than open ground at the same distance from a pond. "
-				+ "With no day and no season these are still until a tile is written, and nothing "
-				+ "in a body reads them yet: what they will do to a creature is a multiplier on "
-				+ "its need clocks, and lands once a creature can sense them.");
+				"Three fields lie over every tile, computed from the ground alone. Light falls "
+				+ "from the open sky, drops through holes and ramp mouths to the floor below, and "
+				+ "fades along passages and through cover; rock stops it. Temperature is one "
+				+ "Mediterranean mean, cooler up and steady below ground, with vents and the "
+				+ "facility's plant as local sources. Humidity rises near water, and sun and heat "
+				+ "dry it, so shade is moister than open ground. There is no day or season: a "
+				+ "field changes only when its tile does.");
 		rows(s,
 				row("Full sun", num(net.hedinger.prototype.engine.Climate.LIGHT_SKY), "light",
 						"Open ground under the sky."),
 				row("Light, per tile of air", num(net.hedinger.prototype.engine.Climate.LIGHT_FALLOFF), "x",
-						"What survives one step along a passage underground."),
+						"Kept per step along a passage underground."),
 				row("Light, entering cover", num(net.hedinger.prototype.engine.Climate.LIGHT_THROUGH_COVER), "x",
-						"On top of the step: thicket, reeds and tall grass dim it without stopping it, "
-						+ "and a canopy under the sky lets this much of the sun through, so a thicket is shade."),
+						"Extra loss in thicket, reeds and tall grass, and under a canopy, so a thicket is shade."),
 				row("A lit grating", num(net.hedinger.prototype.engine.Climate.LIGHT_GRATE), "light",
 						"The facility's own small source."),
 				row("The ground", num(net.hedinger.prototype.engine.Climate.TEMP_SURFACE), "deg C",
-						"A Mediterranean mean; with no sun it is the ground's temperature everywhere."),
+						"The same everywhere on the surface."),
 				row("Per storey above", num(net.hedinger.prototype.engine.Climate.TEMP_LAPSE), "deg C", ""),
 				row("Below ground", num(net.hedinger.prototype.engine.Climate.TEMP_UNDERGROUND), "deg C",
 						"The rock holds the region's mean."),
@@ -107,12 +99,12 @@ public final class Mechanics {
 				row("The coolant run", "-" + num(net.hedinger.prototype.engine.Climate.COOLANT_CHILL), "deg C",
 						"At the pipe."),
 				row("Warmth, per tile of air", num(net.hedinger.prototype.engine.Climate.TEMP_FALLOFF), "x",
-						"The strongest source reaching a tile counts: two vents side by side are a vent."),
+						"Only the strongest source at a tile counts; sources do not add."),
 				row("Dry ground", num(net.hedinger.prototype.engine.Climate.HUMID_SURFACE), "humidity",
 						"The surface far from water."),
 				row("A cave", num(net.hedinger.prototype.engine.Climate.HUMID_CAVE), "humidity",
-						"Sealed rock holds its moisture; " + num(net.hedinger.prototype.engine.Climate.HUMID_DEPTH)
-						+ " more per storey deeper."),
+						"Plus " + num(net.hedinger.prototype.engine.Climate.HUMID_DEPTH)
+						+ " per storey deeper."),
 				row("Open water", num(net.hedinger.prototype.engine.Climate.HUMID_WATER), "humidity",
 						"Shallows " + num(net.hedinger.prototype.engine.Climate.HUMID_SHALLOWS) + ", reeds "
 						+ num(net.hedinger.prototype.engine.Climate.HUMID_REEDS) + ", mud "
@@ -121,7 +113,7 @@ public final class Mechanics {
 				row("What full sun takes", pct(net.hedinger.prototype.engine.Climate.HUMID_SUN_DRY), "of humidity",
 						"Shade keeps it."),
 				row("What each degree of heat takes", pct(net.hedinger.prototype.engine.Climate.HUMID_HEAT_DRY),
-						"of humidity per deg C", "Above the ground's own; each degree below gives as much back."));
+						"of humidity per deg C", "Above the ground's temperature; each degree below adds as much."));
 		return s;
 	}
 
@@ -387,11 +379,9 @@ public final class Mechanics {
 
 	private static Map<String, Object> time() {
 		Map<String, Object> s = section("time", "Time",
-				"The world runs on ticks, not seconds. Every rate below is per tick, because a "
-				+ "tick is the unit the simulation actually steps in — seconds are a convenience "
-				+ "for the reader and are derived, never stored. The sim is deterministic: the "
-				+ "same seed and the same command log replay the same world, tick for tick, "
-				+ "which is only true because nothing in it is priced in wall-clock time.");
+				"The world runs on ticks. Every rate in this reference is per tick; seconds are "
+				+ "derived for the reader and never stored. Nothing uses wall-clock time, so the "
+				+ "same seed and command log replay the same world exactly.");
 		rows(s,
 				row("Tick rate", num(TPS), "ticks/s", "The simulation's step."),
 				row("A second", num(TPS), "ticks", ""),
@@ -1061,29 +1051,21 @@ public final class Mechanics {
 		double trailLife = Math.log(PheromoneCloud.MIN_STRENGTH / (TestNPC.NEST_DEPOSIT * 0.25))
 				/ Math.log(PheromoneCloud.DECAY);
 		Map<String, Object> s = section("pheromones", "Pheromones",
-				"The world's one form of writing. A creature can lay a smell where it stands, "
-				+ "and any creature standing there later can read how strong it is — that is "
-				+ "the whole channel. It carries no message and names no author, so anything it "
-				+ "comes to mean is a convention a population arrives at rather than a protocol "
-				+ "anyone designed.\n\n"
-				+ "A deposit is a soft cloud with a centre, not a marked tile: strength falls "
-				+ "off smoothly to nothing at the edge, and the radius grows with the "
-				+ "logarithm of strength, so piling more on a spot makes the smell sharper "
-				+ "faster than it makes it wider. A deposit near an existing cloud reinforces "
-				+ "it instead of starting a rival, which is what keeps a well-used nest one "
-				+ "coherent smell rather than a scattered ring of them.\n\n"
-				+ "It evaporates a fixed fraction every tick. That is the important part: a "
-				+ "trail nobody walks fades, so what persists is only what is still being "
-				+ "used. Memory the world keeps for you, on the condition that you keep paying "
-				+ "for it.");
+				"A creature can lay a smell where it stands, and any creature there later can "
+				+ "read its strength. The smell carries no message and no author, so its meaning "
+				+ "is whatever a population makes of it.\n\n"
+				+ "A deposit is a soft cloud that fades to nothing at its edge. Its radius grows "
+				+ "with the log of strength, and a deposit near a cloud adds to it, so a busy nest "
+				+ "stays one smell. Each tick a fixed fraction evaporates, so only a trail in use "
+				+ "persists.");
 		rows(s,
 				row("Kept per tick", pct(PheromoneCloud.DECAY), "",
 						"Half gone in " + num(Math.round(halfLife)) + " ticks ("
 						+ round(halfLife / TPS, 1) + " s)."),
 				row("Gone below", num(PheromoneCloud.MIN_STRENGTH), "strength",
-						"The cloud is removed entirely."),
+						"The cloud is removed."),
 				row("Merges within", num(PheromoneCloud.MERGE_RADIUS), "tiles",
-						"Nearby deposits reinforce rather than multiply."),
+						"A deposit this close adds to the cloud."),
 				row("Radius", num(PheromoneCloud.BASE_RADIUS) + " → "
 						+ num(PheromoneCloud.MAX_RADIUS), "tiles",
 						"Grows with log strength, then stops."),
@@ -1094,33 +1076,20 @@ public final class Mechanics {
 						"Lasts ~" + num(Math.round(nestLife)) + " ticks ("
 						+ round(nestLife / TPS, 1) + " s) — a landmark, not a trail."),
 				row("Smelled from", num(TestNPC.NEST_SENSE_R), "tiles",
-						"When a nester homes to breed. Smell ignores facing."));
+						"How far a nester homes in to breed. Smell ignores facing."));
 		return s;
 	}
 
 	private static Map<String, Object> hearing() {
 		Map<String, Object> s = section("hearing", "Hearing",
-				"Sight is stopped by walls and gated by which way a creature faces. Smell "
-				+ "hangs where it was left and says nothing about when. Hearing is the third "
-				+ "thing: it reaches through terrain, ignores facing entirely, and carries a "
-				+ "moment — it tells a creature that something happened, roughly where, and "
-				+ "that it happened just now.\n\n"
-				+ "Exactly one thing in the world makes a noise: a bite landing. The scream "
-				+ "comes from the quarry rather than the hunter and carries in proportion to "
-				+ "how big the quarry is, so violence announces itself, and the loudest events "
-				+ "are the ones most worth walking toward — a big kill leaves a big carcass. "
-				+ "The scream also says WHAT happened: a bite the quarry survived is a FIGHT "
-				+ "— violence in progress, a warning — and the killing one is a KILL, which "
-				+ "means a carcass now exists where the scream was. What any lineage does "
-				+ "with that is not decided here. The same channel is a warning to whatever "
-				+ "else is prey and a dinner bell to whatever eats the dead, and which of "
-				+ "those a population becomes is for selection to settle.\n\n"
-				+ "A sound is broadcast once and is then gone. It is not a field that lingers "
-				+ "like a smell, and the channel falls silent by itself — otherwise a creature "
-				+ "would steer forever toward a shriek from five minutes ago. Recency is "
-				+ "deliberately NOT folded into the loudness: that would conflate \"close\" "
-				+ "with \"just now\" and leave a mind unable to tell a distant scream from a "
-				+ "stale one.");
+				"Hearing passes through walls, ignores facing, and tells a creature that "
+				+ "something happened just now, and roughly where.\n\n"
+				+ "The only sound is a bite landing. The quarry screams, and the scream carries in "
+				+ "proportion to the quarry's mass, so a big kill is heard far. A bite the quarry "
+				+ "survives is a fight; the killing bite is a kill, and marks a fresh carcass. "
+				+ "Whether a lineage flees or comes to eat is for selection to settle.\n\n"
+				+ "A sound is sent once and then goes silent after a fixed time. Loudness gives "
+				+ "distance only, not age, so a mind can tell a far scream from an old one.");
 		rows(s,
 				row("Made by", "a bite landing", "",
 						"The only sound in the eco simulation."),
@@ -1128,12 +1097,11 @@ public final class Mechanics {
 						"tiles", "A reference-mass body: " + round(TestNPC.KILL_LOUDNESS, 1)
 						+ " tiles."),
 				row("Travel time", num(Sound.TRAVEL_TICKS), "ticks",
-						round(Sound.TRAVEL_TICKS / TPS, 2) + " s between the event and hearing "
-						+ "it."),
+						round(Sound.TRAVEL_TICKS / TPS, 2) + " s from the bite to the ear."),
 				row("Stays audible", num(TestNPC.EARSHOT_MEMORY), "ticks",
 						round(TestNPC.EARSHOT_MEMORY / TPS, 1) + " s, then silence."),
 				row("Blocked by walls", "no", "",
-						"The one distance sense terrain does not stop."),
+						"The one distance sense that terrain does not stop."),
 				row("Gated by facing", "no", "", "You hear behind you."));
 		return s;
 	}
@@ -1179,287 +1147,239 @@ public final class Mechanics {
 	private static Map<String, Object> genes() {
 		Genome def = new Genome();
 		Map<String, Object> s = section("genome", "The genome",
-				"Everything a lineage is travels in one heritable vector: the body's stats, a "
-				+ "recognition barcode, a handful of temperament weights, the clade, and — for "
-				+ "the evolving cohort — the mind's program itself. A creature never edits its "
-				+ "own genome; it is written once at birth, from the parents' copies, and read "
-				+ "for the rest of that body's life. The body is what the genome buys: every "
-				+ "gene below is expressed through physics that scales with it, so a bigger "
-				+ "size gene is not a free win — it is a bigger store AND a bigger bill.\n\n"
-				+ "The bounds are part of the contract. Multiplicative drift random-walks to "
-				+ "extremes over a long world, so the magnitudes are clamped where readability "
-				+ "or the engine demands it — and a clamped gene is still honest: the fastest "
-				+ "body a genome can express stays inside the engine's own step ceiling, so "
-				+ "the inspector never advertises a speed the world would throw away.");
+				"A lineage is one heritable vector: body stats, a colour barcode, temperament "
+				+ "weights, the clade and the mind's program. It is written once at birth from the "
+				+ "parents' copies and never changes. Every gene acts through physics, so no gene "
+				+ "is free: a bigger body is a bigger store and a bigger bill. Magnitudes have "
+				+ "bounds, so drift cannot run to extremes.");
 		rows(s,
 				row("Size", num(Genome.SIZE_MIN) + " – " + num(Genome.SIZE_MAX), "px radius",
 						"The master gene: mass, glycogen, burn, meal worth, childhood and corpse "
-						+ "span all scale from it."),
+						+ "time all scale from it."),
 				row("Top speed", "0 – " + num(Genome.SPEED_MAX), "tiles/tick",
-						"Clamped under the engine's half-tile step; movement bills its square."),
+						"Kept under the engine's half-tile step; movement costs its square."),
 				row("Turn rate", "≥ 1", "",
-						"How sharply the body can steer; default " + num(def.turnRate) + "."),
+						"How sharply the body steers; default " + num(def.turnRate) + "."),
 				row("Sight", num(def.losRange) + " tiles, "
 						+ round(Math.toDegrees(def.losFov), 0) + "°", "default",
-						"Both heritable. The minded cohort's bodies are built with "
-						+ "all-round vision, so for them the FOV gene is currently latent."),
+						"Range and field of view are heritable. Minded bodies see all round, so "
+						+ "the field-of-view gene has no effect on them."),
 				row("Metabolic efficiency", "genome ÷ " + num(NPC.META_REF), "",
 						"A multiplier on every burn; 1.0 is an average body."),
 				row("Max age", num(def.maxAge) + " default", "ticks",
-						"Old age is a death nothing can dodge; heritable and drifting."),
+						"Death by old age; heritable."),
 				row("Flying", "inherited, never mutated", "",
-						"Locomotion is a fact about a lineage; evolvable flight is future work."),
+						"A fixed fact of the lineage."),
 				row("Markers", num(Genome.MARKER_DIMS) + ", grey at founding", "red, green, blue",
-						"The body's colour, and the barcode it is known by: similarity in colour "
-						+ "is kinship and mate choice. Every founder starts grey (0.5 each); at "
-						+ "a birth each channel moves with the lineage's mutation rate, by up to "
-						+ num(net.hedinger.prototype.entities.GeneSchema.NUDGE_STEP) + ", so a "
-						+ "colour is a lineage's distance from where it began."),
+						"The body's colour: close colours mean kin and possible mates. Founders "
+						+ "start at 0.5 each; at a birth each channel moves by up to "
+						+ num(net.hedinger.prototype.entities.GeneSchema.NUDGE_STEP)
+						+ " with the lineage's mutation rate, so colour shows drift from the founder."),
 				row("Drinks at", num(def.drainRate) + " host hp/tick", "",
-						"A parasite's pace, latent in anything that does not ride. Faster buys "
-						+ "nothing once its gut is full, and costs it the host it is riding."),
+						"A parasite's feeding pace; no effect on other clades. Faster gives "
+						+ "nothing once the gut is full and kills the host sooner."),
 				row("Builds young at", pct(def.birthSize) + " of the adult body", "",
-						"The third life-history gene: what a child costs in fat, and how much "
-						+ "of its life it spends small. Dear-and-quickly-grown against "
-						+ "cheap-and-long-vulnerable."),
+						"Sets what a child costs and how long it stays small: dear and "
+						+ "fast-grown, or cheap and long vulnerable."),
 				row("Sexuality", "0 – 1, sexual at " + num(0.5) + "+", "",
-						"Continuous so a lineage can drift across the boundary; a sexual body "
-						+ "courts and waits, an asexual one buds alone."),
+						"Continuous, so a lineage can drift across the line. A sexual body courts; "
+						+ "an asexual one buds alone."),
 				row("Brain", "up to " + num(Brain.MAX_LEN) + " instructions", "",
-						"The mind's program rides in the genome and evolves with it; a genome "
-						+ "without one drives a scripted body instead."),
+						"The mind's program evolves with the genome; without one the body runs "
+						+ "a script."),
 				row("Breeds above", pct(def.reproFraction) + " of glycogen", "",
-						"Read by the scripted scenario animals only: a womb is fertilised at "
-						+ "any grown age."),
+						"Used only by scripted scenario animals; a womb is fertilised at any "
+						+ "grown age."),
 				row("Spends per child", pct(def.reproCostFraction) + " of glycogen", "",
-						"Each young's endowment, held in the womb with its body: "
-						+ "cheap-and-many vs dear-and-few."),
+						"Each young's endowment, held in the womb: cheap and many, or dear "
+						+ "and few."),
 				row("Mutation rate", "± " + num(def.mutationRate) + " per gene",
 						num(Genome.MUT_FLOOR) + " – " + num(Genome.MUT_MAX),
-						"Evolvability, itself heritable — meta-evolution. In a steady world selection "
-						+ "only ever pushes it down, so the floor decides it: set where a lineage can "
-						+ "settle without fossilising and a forager's program still survives its births."),
+						"Heritable. In a steady world selection pushes it down, so it usually "
+						+ "sits at the floor."),
 				row("Forage instinct", "0 – 1", "",
-						"A born-in drive to seek food, seeded into a newborn's steering; the "
-						+ "mind overrides it once it decides, so a random-brained founder still "
-						+ "has a working instinct to build on."),
+						"An inborn pull toward food in a newborn's steering, until the mind "
+						+ "decides. It gives a random-brained founder a start."),
 				row("Search cast", "0 – π", "radians",
-						"How wide a body's exploring sweeps: the cone, either side of its "
-						+ "facing, that the next step of a search is drawn from. Narrow runs "
-						+ "straight lines, wide wanders; a mind can override it per step."),
+						"Half-width of the cone each search step is drawn from: narrow runs "
+						+ "straight, wide wanders. A mind can override it."),
 				row("Comfort optimum", num(Genome.THERMAL_OPT_MIN) + " – " + num(Genome.THERMAL_OPT_MAX), "°C",
-						"The air this lineage is built for. Founders draw "
+						"The air the lineage suits. Founders draw "
 						+ num(Genome.THERMAL_OPT_LO) + " – " + num(Genome.THERMAL_OPT_HI)
-						+ ", around the surface's own " + num(net.hedinger.prototype.engine.Climate.TEMP_SURFACE)
+						+ ", around the surface's " + num(net.hedinger.prototype.engine.Climate.TEMP_SURFACE)
 						+ "; the warmth sense reads 0 here."),
 				row("Comfort band", num(Genome.THERMAL_BAND_LO) + " – " + num(Genome.THERMAL_BAND_HI) + " at seeding", "°C",
-						"Half-width of the band around the optimum inside which the air costs "
-						+ "nothing. Beyond it the cold burn, the heat thirst and an ectotherm's "
-						+ "slowing all scale with the gap, so a wide band is tolerance and a "
-						+ "narrow one is a specialist."),
+						"Half-width around the optimum where the air costs nothing. Past it, cold "
+						+ "burn, heat thirst and an ectotherm's slowing grow with the gap."),
 				row("Warm-blooded", "0 – 1", "",
-						"How much of its own warmth a body makes. At 1 it holds full pace in any "
-						+ "air and pays the cold burn below its band; at 0 it pays nothing for "
-						+ "cold but is as slow as the air is far from its band."),
+						"At 1 the body keeps full pace in any air and pays a cold burn below its "
+						+ "band. At 0 it pays no cold burn but slows as the air leaves its band."),
 				row("Coat", "0 – 1", "",
-						"Insulation: scales the cold burn down by (1 − coat) and the heat thirst "
-						+ "up by (1 + coat). A trade with no free setting, priced by the air the "
-						+ "body stands in and nothing else."),
+						"Insulation: cold burn × (1 − coat), heat thirst × (1 + coat). No "
+						+ "setting is free."),
 				row("Night eye", num(Genome.NIGHT_EYE_MIN) + " – " + num(Genome.NIGHT_EYE_MAX), "of the sky",
-						"How much light the eye needs: the light at which it keeps half its sight. "
-						+ "Founders draw " + num(Genome.NIGHT_EYE_LO) + " – " + num(Genome.NIGHT_EYE_HI)
-						+ "; the default is the high end, a day creature. Sight in any light is the "
-						+ "range gene times L (1 + dark) / (L + dark), whole in full sun for every eye, "
-						+ "nothing in the pitch dark. Priced in the perception burn by the sight it "
-						+ "keeps in the shade, so a night eye pays everywhere and earns only where "
-						+ "the light is low."));
+						"The light at which the eye keeps half its sight. Founders draw "
+						+ num(Genome.NIGHT_EYE_LO) + " – " + num(Genome.NIGHT_EYE_HI)
+						+ "; the default is the high end, a day creature. Sight = range × "
+						+ "L (1 + dark) / (L + dark): full in sun, none in pitch dark. Its price is "
+						+ "in the perception burn, so a night eye pays everywhere and gains only in "
+						+ "low light."));
 		return s;
 	}
 
 	private static Map<String, Object> dispositions() {
 		Map<String, Object> s = section("dispositions", "Appetites and temperament",
-				"A second family of genes that are not body parts: weights that shape how the "
-				+ "built-in machinery values the world. They matter because not every decision "
-				+ "is the mind's — food is scored, targets are held, mates are judged by shared "
-				+ "code in the body, and these genes are that code's dials. The two appetite "
-				+ "genes are live for every clade, and predatory is live for the hunter and the "
-				+ "parasite; the other three social drives steer only the older scripted "
-				+ "reaction model, so in today's all-minded live world they are carried but "
-				+ "not consulted — heritage the brain took over.\n\n"
-				+ "Both appetites default to values that were measured, not chosen: greed's "
-				+ "range gives selection something to act on from the first generation, and "
-				+ "determination's default is the number the scavenger's carrion path was "
-				+ "tuned into before the gene took the constant's job.");
+				"Genes that are not body parts: dials on the body's built-in code that scores "
+				+ "food, holds targets and judges mates. Greed and determination act in every "
+				+ "clade, and predatory in the hunter and the parasite. Xenophobia's flee weight, "
+				+ "gregariousness and boldness steer only the old scripted reaction model, so "
+				+ "minded bodies carry them unused.");
 		rows(s,
 				row("greed", "0 – " + num(Genome.GREED_MAX), "value exponent",
-						"How much a BIG prize outranks a near one when food is scored value "
-						+ "over distance — 0 takes whatever is handy, above 1 holds out. A hunter's "
-						+ "quarry is not weighed by it; for a hunter it sets the reach: "
-						+ "quarry up to 0.5 + greed times its own size, capped at "
-						+ num(TestNPC.PRED_PREY_RATIO_CAP) + "×. It also sets when a meal starts: "
-						+ "a body forages and eats from the moment its gut is "
+						"How much a big prize outranks a near one when food is scored value over "
+						+ "distance: 0 takes what is near, above 1 holds out. For a hunter it sets "
+						+ "reach instead: quarry up to 0.5 + greed times its own size, capped at "
+						+ num(TestNPC.PRED_PREY_RATIO_CAP) + "×. It also sets when a meal starts: a "
+						+ "body eats from the moment its gut is "
 						+ pct(TestNPC.STARVE_HUNGER) + " × (1 − greed ÷ " + num(Genome.GREED_MAX)
-						+ ") empty until it is full, so 0 waits until starving and gorges, and "
-						+ num(Genome.GREED_MAX) + " never stops snacking."),
+						+ ") empty until full, so 0 waits until starving and "
+						+ num(Genome.GREED_MAX) + " always snacks."),
 				row("determination", "1 – " + num(Genome.DETERMINATION_MAX), "× incumbent",
-						"How much better a rival target must score before the held one is "
-						+ "dropped. Read by the scavenger; a hunter keeps its quarry until it eats "
-						+ "it, loses it or lets go, a grazer commits by "
-						+ "clock (" + num(TestNPC.FORAGE_SCAN_PERIOD) + "-tick scans) and a "
-						+ "parasite by grip, so neither reads a bar."),
+						"How much better a rival target must score before the body drops the "
+						+ "held one. Only the scavenger uses it: a hunter keeps its quarry until it "
+						+ "eats, loses or lets go of it, a grazer rescans every "
+						+ num(TestNPC.FORAGE_SCAN_PERIOD) + " ticks, and a parasite holds by grip."),
 				row("patience", num(Genome.PATIENCE_MIN) + " – " + num(Genome.PATIENCE_MAX), "ticks",
-						"How long a hunter keeps after a quarry with no bite landed before "
-						+ "it lets go; the animal it gave up on is off its menu for as long "
-						+ "again, so the next look finds something else."),
+						"How long a hunter chases with no bite before it lets go. It then ignores "
+						+ "that animal for as long again."),
 				row("Mate reach", num(Genome.MATE_REACH) + " ÷ (1 + 2 × xenophobia)", "colour distance",
-						"How close a partner's colour must be before courtship, both ways: "
-						+ "what makes species real, because drifted colours stop clearing it. "
-						+ "The more xenophobic, the closer."),
+						"How close a partner's colour must be, both ways, for courtship. Drifted "
+						+ "colours stop clearing it, and that is what makes species."),
 				row("predatory", "0 – 1", "",
-						"The gain on a mind's prey channel, and a parasite's standard for a "
-						+ "host. Which quarry a hunter takes no longer reads it: a living body "
-						+ "is wanted while the hunter is feeding and not at all between meals."),
+						"The gain on a mind's prey channel, and a parasite's standard for a host. "
+						+ "A hunter's choice of quarry does not use it: it wants prey only while "
+						+ "feeding."),
 				row("xenophobia", "≥ 0", "",
-						"Flee-the-bigger weight of the scripted reaction model; inert for a "
-						+ "minded body, whose brain decides."),
+						"Also the scripted model's flee-the-bigger weight; unused by a minded body."),
 				row("gregariousness / boldness", "≥ 0", "",
-						"The flocking pull and the flee damper of the same model — same "
-						+ "status: inherited, mutating, and awaiting a reader again."));
+						"The scripted model's flocking pull and flee damper; inherited and "
+						+ "mutating, but unused."));
 		return s;
 	}
 
 	private static Map<String, Object> heredity() {
 		Map<String, Object> s = section("heredity", "Heredity",
-				"Two ways to be born, one mutation model. An asexual child is a copy of its "
-				+ "parent with every gene jittered; a sexual child takes each gene from one "
-				+ "parent or the other (a coin per gene), then jitters the result. Magnitude "
-				+ "genes drift multiplicatively — a step proportional to where they are — while "
-				+ "bounded traits drift additively, so a lineage parked at a boundary can "
-				+ "always walk back off it. Minds cross over as programs: an unequal two-point "
-				+ "splice of the parents' instruction lists, so brains grow and shrink under "
-				+ "selection rather than being fixed-size.\n\n"
-				+ "The clade is the exception to all of it: inherited, never mutated, and "
-				+ "unambiguous in a pair because clades cannot interbreed. Species are what "
-				+ "emerge inside a clade as markers drift apart; clades themselves are "
-				+ "authored, and nothing in the world can make a new one.");
+				"An asexual child copies its parent; a sexual child takes each gene from one "
+				+ "parent or the other. Then every gene mutates. Magnitudes drift by a step "
+				+ "proportional to their value, and bounded traits by a fixed step, so a trait at "
+				+ "a bound can move back. Brains cross over by an unequal two-point splice, so "
+				+ "program length can change.\n\n"
+				+ "The clade never mutates, and clades cannot interbreed. Species form inside a "
+				+ "clade as colours drift apart; no new clade can form.");
 		rows(s,
 				row("Mutation", "± " + num(new Genome().mutationRate), "per gene, at birth",
-						"A per-lineage gene now — evolvability itself is under selection. "
-						+ "The reference lineage's rate; the same for both ways of being born "
-						+ "and for the brain's instruction fields."),
+						"The reference lineage's rate; it is itself a heritable gene. It is the "
+						+ "same for both modes of birth and for brain instructions."),
 				row("Crossover", "a coin per gene", "",
-						"Sexual only. Assortative mating (by colour) keeps the mixing "
-						+ "within a lineage, which is what lets species form."),
+						"Sexual only. Mates are chosen by colour, so mixing stays within a "
+						+ "lineage and species can form."),
 				row("Brain inheritance", "copy, or two-point splice", "",
-						"Asexual copies and mutates; sexual splices a slice of one parent's "
-						+ "program into the other's, length drifting freely up to "
-						+ num(Brain.MAX_LEN) + "."),
+						"Asexual copies; sexual splices a slice of one parent's program into the "
+						+ "other's. Length can drift up to " + num(Brain.MAX_LEN) + "."),
 				row("Clade", "inherited, never mutated", "",
-						"A grazer's grandchildren never wake up eating carrion: diet is "
-						+ "authored, species are emergent."),
+						"Diet is fixed by design; species emerge."),
 				row("A newborn's books", "exactly what its parents paid", "",
-						"Glycogen, birth meal and meat-priced body sum to the parents' spend — "
-						+ "see the breeding section on the body page."));
+						"Glycogen, birth meal and the body priced as meat sum to the parents' spend; see breeding "
+						+ "on the body page."));
 		return s;
 	}
 
 	private static Map<String, Object> clades() {
 		Map<String, Object> s = section("clades", "The four clades",
-				"The one authored axis in an otherwise emergent world. A clade decides what a "
-				+ "body can digest, who it can breed with, and what silhouette it wears — and "
-				+ "nothing else: within a clade, every trait above is free to drift. Each clade "
-				+ "also carries a small set of built-in reflexes, listed here because they are "
-				+ "exactly the things a mind does NOT decide. The pattern behind all four: the "
-				+ "forage sense is re-aimed at whatever that clade's food IS, and arriving at "
-				+ "it performs the clade's one terminal act — so the same starter brain that "
-				+ "merely forages can make any of the four livings, and selection chooses the "
-				+ "policy, not the plumbing.");
+				"The clade is the one designed axis. It sets what a body can digest, who it can "
+				+ "breed with and its silhouette; every other trait drifts. Each clade aims the "
+				+ "forage sense at its own food and does its one act on arrival, so one starter "
+				+ "brain can make any of the four livings. The reflexes below are what a mind "
+				+ "does not decide.");
 		rows(s,
 				row("Clades", num(Genome.Clade.values().length), "",
-						"Herbivore, predator, scavenger, parasite — frozen wire codes, so "
+						"Herbivore, predator, scavenger, parasite. The wire codes are frozen, so "
 						+ "saved genomes keep their meaning."),
 				row("Interbreeding", "never", "",
-						"The mate barrier is absolute; markers only speciate within."),
+						"Species form only within a clade."),
 				row("Recognition", "by body plan", "",
-						"Each clade wears its own silhouette, and minds read the "
-						+ "same-kind-or-not channel off it."));
+						"Each clade has its own silhouette; a mind's same-kind channel reads it."));
 		groups(s,
 				group("herbivore — grazes the living substrate",
 						item("diet", "Vegetation underfoot: " + num(TestNPC.GRAZE_DEMAND)
-								+ " units/tick at mass 1, scaled by body mass and bounded by "
-								+ "gut room — a sated body strips no ground."),
+								+ " units/tick at mass 1, scaled by mass and limited by gut "
+								+ "room, so a sated body does not graze."),
 						item("forage sense", "The richest patch in sight, scored density over "
-								+ "distance and re-chosen every "
-								+ num(TestNPC.FORAGE_SCAN_PERIOD) + " ticks — commitment by "
-								+ "clock rather than by bar."),
-						item("on arrival", "Grazes. The one clade whose terminal act works on "
-								+ "ground rather than on a body."),
-						item("defence", "Nothing built in beyond the senses: threat channels, "
-								+ "whiskers and the herd gradient are there to be read, and "
-								+ "running is a policy minds evolve.")),
+								+ "distance and rechosen every "
+								+ num(TestNPC.FORAGE_SCAN_PERIOD) + " ticks."),
+						item("on arrival", "Grazes: the one act on ground, not on a body."),
+						item("defence", "None built in. Threat channels, whiskers and the herd "
+								+ "gradient are there to read; running is a policy minds evolve.")),
 				group("predator — kills what it eats",
-						item("diet", "Living bodies up to half a body more than its greed times "
-								+ "its own size (a default hunter reaches 1.5×), never past "
-								+ num(TestNPC.PRED_PREY_RATIO_CAP) + "×; the meal is the meat arithmetic — "
+						item("diet", "Living bodies up to 0.5 + greed times its own size (1.5× "
+								+ "by default), never past "
+								+ num(TestNPC.PRED_PREY_RATIO_CAP) + "×. The meal is "
 								+ num(TestNPC.LEAN_DENSITY) + " × the prey's mass, paid out "
 								+ "bite by bite."),
 						item("the bite", num(TestNPC.PRED_DAMAGE) + " hp every "
-								+ num(TestNPC.PRED_BITE_PERIOD) + " ticks: a kill is ten "
-								+ "seconds of staying in reach, and every bite screams — the "
-								+ "quarry's scream, sized by the quarry's mass."),
-						item("the hunt", "One committed quarry, scored value over effort and "
-								+ "held until something clears its score × determination; a "
-								+ "chase pinned for " + num(TestNPC.HUNT_GIVEUP_TICKS)
-								+ " ticks is abandoned, and one that has run the lineage's patience "
-								+ "without a bite is let go."),
+								+ num(TestNPC.PRED_BITE_PERIOD) + " ticks, so a kill takes ten "
+								+ "seconds in reach. Every bite makes the quarry scream, as loud "
+								+ "as the quarry is big."),
+						item("the hunt", "One quarry, scored value over effort, kept until a "
+								+ "rival beats its score × determination. A chase stuck for "
+								+ num(TestNPC.HUNT_GIVEUP_TICKS)
+								+ " ticks ends, and so does one past the lineage's patience "
+								+ "with no bite."),
 						item("appetite gates", "Hunts above " + num(TestNPC.PRED_HUNT_HUNGER)
-								+ " hunger, stops killing below " + num(TestNPC.PRED_FULL_HUNGER)
-								+ " (a full gut wastes the prey), and only above "
-								+ num(TestNPC.STARVE_HUNGER) + " will it eat its own kind."),
-						item("taboos", "Parasites are never food (too small, too foul), rivals "
-								+ "only in desperation, machines never."),
-						item("no founding floor", "A hunter is whatever size its genome says. A "
-								+ "small one has a small menu, and whether that is a living is "
-								+ "the lineage's to find out, not a constant's."),
-						item("never grazes", "Its mouth works on prey alone — grass would be "
-								+ "a second income the niche was never priced around.")),
+								+ " hunger and stops killing below " + num(TestNPC.PRED_FULL_HUNGER)
+								+ ", since a full gut wastes the prey. Eats its own kind only above "
+								+ num(TestNPC.STARVE_HUNGER) + "."),
+						item("taboos", "Never parasites or machines; rivals only in "
+								+ "desperation."),
+						item("no founding floor", "A hunter is the size its genome says. A small "
+								+ "one has a small menu, and selection decides if that is a living."),
+						item("never grazes", "It eats prey only; grass would be a second "
+								+ "income the niche is not priced for.")),
 				group("scavenger — eats what is already dead",
 						item("diet", "Carrion only: " + pct(TestNPC.CARRION_BITE)
 								+ " of a body per tick, from " + num(TestNPC.CARRION_REACH)
-								+ " tiles beyond touching. It has no way to kill — a living "
-								+ "body is not food to it."),
+								+ " tiles beyond touching. It cannot kill, and a living body is "
+								+ "not food to it."),
 						item("forage sense", "The best carcass smelled within "
-								+ num(TestNPC.CARRION_SCENT_R) + " tiles — scent, so it works "
-								+ "through walls and dark, rescanned every tick because "
-								+ "another scavenger can eat a find out from under it."),
+								+ num(TestNPC.CARRION_SCENT_R) + " tiles. Scent works through "
+								+ "walls and dark, and it rescans every tick because a rival can "
+								+ "eat the find first."),
 						item("the ranging trade", "Travel costs it " + pct(TestNPC.SCAVENGER_TRAVEL)
 								+ " of an ordinary body's bill, and steward-seeded founders "
-								+ "stride " + num(TestNPC.SCAVENGER_STRIDE) + "× faster — "
-								+ "covering ground is its whole living."),
-						item("on arrival", "Bites the carcass. Meat is meat: a found body is "
-								+ "worth exactly what a killed one is.")),
+								+ "stride " + num(TestNPC.SCAVENGER_STRIDE) + "× faster: its "
+								+ "living is covering ground."),
+						item("on arrival", "Bites the carcass. A found body is worth exactly "
+								+ "what a killed one is.")),
 				group("parasite — drinks a living body",
 						item("diet", "Rides a bigger living body and takes "
 								+ num(TestNPC.PARA_BITE) + " hp every "
 								+ num(TestNPC.PARA_BITE_PERIOD) + " ticks, digesting that "
-								+ "share of the host's carcass value — the slowest way to eat "
-								+ "an animal, and the only one that works far above its own "
-								+ "weight. It can neither graze nor scavenge."),
+								+ "share of the host's carcass value. It is the slowest way to "
+								+ "eat, and the only one that works on hosts far bigger than "
+								+ "itself. It cannot graze or scavenge."),
 						item("host sense", "Warm bodies bigger than itself within "
-								+ num(TestNPC.HOST_SENSE_R) + " tiles, scent-like, hunters "
-								+ "excepted: a predator is never a host. Its forage channel "
-								+ "points at the nearest, and riding one reads "
-								+ "\"you are on it\"."),
+								+ num(TestNPC.HOST_SENSE_R) + " tiles, by scent; a predator is "
+								+ "never a host. Its forage channel points at the nearest, and "
+								+ "reads \"on it\" while riding."),
 						item("on arrival", "Latches. The grip holds while the forage intent "
-								+ "does, so a mind that switches to water climbs off — and a "
-								+ "host that dies under it is let go: it drinks lives, not "
-								+ "corpses."),
+								+ "does, so a mind that turns to water climbs off. A host that "
+								+ "dies is let go."),
 						item("size ceiling", "Capped at " + num(TestNPC.PARASITE_MAX_SIZE_PX)
-								+ " px: smaller than every plausible host, which is also what "
-								+ "makes its grip hard to buck."),
-						item("immunities", "Predators ignore it entirely and parasites never "
-								+ "stack on parasites; its checks are the host bucking, and "
-								+ "its own four books.")));
+								+ " px: smaller than any likely host, which makes it hard to "
+								+ "buck off."),
+						item("immunities", "Predators ignore it and parasites never ride "
+								+ "parasites. Its limits are the host bucking and its own four "
+								+ "books.")));
 		return s;
 	}
 
