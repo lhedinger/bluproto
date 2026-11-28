@@ -2033,10 +2033,12 @@ public final class ServerTests {
 	static void theHelpPagesShareOneQuickNav() {
 		java.util.Map<String, String> pages = new java.util.LinkedHashMap<>();
 		pages.put("/help", "client/help.html");
-		pages.put("/help/genome", "client/genome.html");
-		pages.put("/help/body", "client/body.html");
 		pages.put("/help/energy", "client/energy.html");
 		pages.put("/help/design", "client/design.html");
+		// The two templates every topic page is served from: they carry the bar
+		// with nothing current, and a breadcrumb that marks the topic instead.
+		pages.put("topic", "client/topic.html");
+		pages.put("art", "client/art.html");
 		java.util.regex.Pattern navP = java.util.regex.Pattern.compile("<nav class=\"helpnav\" aria-label=\"Help\">.*?</nav>");
 		String reference = SpriteCatalog.HELP_NAV.replace(" aria-current=\"page\"", "");
 		check("the tiles page marks itself current", SpriteCatalog.HELP_NAV.contains("href=\"/tiles\" aria-current=\"page\""));
@@ -2056,10 +2058,15 @@ public final class ServerTests {
 			String nav = m.group();
 			check(e.getKey() + " carries the same links as every other help page",
 					nav.replace(" aria-current=\"page\"", "").equals(reference));
+			check(e.getKey() + " links its stylesheet", html.contains("/src/helpnav.css"));
+			if (!e.getKey().startsWith("/")) {
+				check("the " + e.getKey() + " template marks no page current in the bar", !nav.contains("aria-current"));
+				check("and carries a breadcrumb", html.contains("aria-label=\"Breadcrumb\""));
+				continue;
+			}
 			check(e.getKey() + " marks itself, and only itself, as the current page",
 					nav.contains("href=\"" + e.getKey() + "\" aria-current=\"page\"")
 							&& nav.indexOf("aria-current") == nav.lastIndexOf("aria-current"));
-			check(e.getKey() + " links its stylesheet", html.contains("/src/helpnav.css"));
 			check("the quick nav names " + e.getKey(), reference.contains("href=\"" + e.getKey() + "\""));
 		}
 	}

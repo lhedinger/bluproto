@@ -19,9 +19,9 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        help: 'help.html', // the client half of /help
-        genome: 'genome.html', // /help/genome — the heritable reference
-        body: 'body.html', // /help/body — the body's books and hard limits
+        help: 'help.html', // /help — the index of the reference
+        topic: 'topic.html', // /help/<topic> — one mechanics topic a page
+        art: 'art.html', // /help/art/<topic> — one art topic a page
         energy: 'energy.html', // /help/energy — the energy economy, in blocks
         edit: 'edit.html', // /edit — the genome editor
         compare: 'compare.html', // /compare — two genomes side by side

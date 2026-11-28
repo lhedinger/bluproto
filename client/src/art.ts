@@ -27,18 +27,25 @@ import {
 } from './render';
 import { flowLayers } from './flow';
 import { FLORA_KINDS, FLORA_STAGES, floraInView, floraSprite, setFlora, type FloraRow } from './flora';
-import { el, renderMechPage, syncNavPad } from './mechdoc';
+import { ART_TOPICS, artTopicOf } from './artTopics';
 import { PLANS, SATED, bodyScanCanvas, type BodyState } from './bodyScan';
 
 const root = document.getElementById('root')!;
-// The page has two halves. Mechanics come first — a viewer who wants to know why
-// a creature just starved is better served by the energy model than by a sprite
-// sheet — so its host div is parked in the DOM before any art section appends
-// itself to `root`, and filled in once the server has answered.
-const mechRoot = document.createElement('div');
-root.append(mechRoot);
 const artRoot = document.createElement('div');
 root.append(artRoot);
+
+// The page shows one art topic, named by the last part of its path
+// (/help/art/<id>). Every gallery below is still built, but only the topic's
+// own sections are put on the page.
+const topicId = location.pathname.replace(/\/+$/, '').split('/').pop() ?? '';
+const topic = ART_TOPICS.find(t => t.id === topicId);
+{
+  const h1 = document.getElementById('title');
+  if (h1) h1.textContent = topic ? topic.title : 'No such art topic';
+  const crumb = document.getElementById('crumb-here');
+  if (crumb) crumb.textContent = topic ? topic.title : topicId;
+  if (topic) document.title = `bluproto — ${topic.title.toLowerCase()}`;
+}
 
 const GRASS = '#3f7a38'; // flat stand-in for the baked ground the viewer has
 const DECK = '#4a5058'; // ditto, for the underground base's steel plate
@@ -65,34 +72,21 @@ function ent(partial: Partial<EntityState>): EntityState {
   };
 }
 
-/** Files a section into the sticky page nav — the art half and the async
- *  mechanics half each own a grouping span, so the nav keeps page order no
- *  matter which half finishes building first. */
-function navLink(title: string, id: string, group: 'nav-mech' | 'nav-art'): void {
-  const host = document.getElementById(group);
-  if (!host) return;
-  const a = document.createElement('a');
-  a.href = `#${id}`;
-  a.textContent = title;
-  host.append(a);
-  syncNavPad();
-}
-
 function slug(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 function section(title: string, note: string): HTMLDivElement {
+  const mine = artTopicOf(title).id === topicId;
   const h = document.createElement('h2');
   h.textContent = title;
   h.id = `art-${slug(title)}`;
-  navLink(title, h.id, 'nav-art');
   const p = document.createElement('p');
   p.className = 'note';
   p.textContent = note;
   const grid = document.createElement('div');
   grid.className = 'grid';
-  artRoot.append(h, p, grid);
+  if (mine) artRoot.append(h, p, grid);
   return grid;
 }
 
@@ -971,36 +965,3 @@ const rest = section('Server-baked art',
     + '.png</code>. Both are fetched straight into the entries above.';
   rest.append(p);
 }
-
-// ---- how the world works -------------------------------------------------
-// The other half of the page, and the reason it stopped being called a sprite
-// catalog. Same principle as the art above, applied to the rules: none of these
-// numbers are written here. The server reads them off the running constants —
-// or computes them with the arithmetic the simulation itself uses — and hands
-// them over, so a tuning change moves this page with it instead of quietly
-// leaving it behind. Only the prose is authored, and it is deliberately written
-// about relationships rather than values for exactly that reason.
-
-void (async () => {
-  // The world-level rules (time, food, sound, smell). The body's books live on
-  // /help/body and everything heritable on /help/genome — same renderer, own
-  // pages, linked from the masthead — so this page keeps only what is neither
-  // a single body's economics nor a lineage's inheritance.
-  const head = el('h2', 'How the world works', 'part');
-  const lead = el('p', undefined, 'note');
-  lead.innerHTML = 'Every figure below is read off the <b>running simulation\'s own '
-    + 'constants</b>, or worked out from them by the same arithmetic the simulation '
-    + 'uses — nothing on this page is transcribed. A page that divides glycogen by '
-    + 'the burn rate cannot be wrong about how long a creature lasts; a page that '
-    + 'states the answer can, and would never say so. The deeper halves of the '
-    + 'reference have pages of their own: <a href="/help/genome">the genome</a> — '
-    + 'genes, clades, minds, senses and acts — and <a href="/help/body">the body</a> '
-    + '— glycogen stores, burns, prices and the hard limits no mind can override.';
-  const secs = await renderMechPage('/help/mechanics.json', mechRoot, 'nav-mech');
-  if (secs.length) {
-    mechRoot.prepend(head, lead);
-    syncNavPad();
-    // The art half gets its own banner, now that it is no longer the whole page.
-    artRoot.prepend(el('h2', 'How the world looks', 'part'));
-  }
-})();
