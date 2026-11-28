@@ -776,311 +776,240 @@ public final class Mechanics {
 
 	private static Map<String, Object> senses() {
 		Map<String, Object> s = section("senses", "What a creature can sense",
-				"A mind never touches the world. Between the two sits a fixed contract: the "
-				+ "body fills a vector of numbers from what it can perceive, the mind reads "
-				+ "that and writes back a vector of intent, and nothing else passes between "
-				+ "them. That seam is why any decision method at all — an evolved program, a "
-				+ "neural net, a hand-written controller — is interchangeable, and why a policy "
-				+ "that works in one body works in another.\n\n"
-				+ "Every channel is egocentric and bounded. Bearings are relative to the way "
-				+ "the creature is facing, distances arrive as proximity (1 when you are on top "
-				+ "of it, falling toward 0 as it recedes) rather than raw tiles, and magnitudes "
-				+ "are squashed into roughly −1..1. A mind therefore reads \"something big, "
-				+ "slightly to my left, close\" in exactly the same numbers whether it is a "
-				+ "sprat or a leviathan — which is what lets one evolved policy survive a "
-				+ "lineage growing.");
+				"A mind never touches the world. The body fills a vector of numbers from what "
+				+ "it perceives, and the mind reads it and writes back a vector of intent.\n\n"
+				+ "Every channel is egocentric and bounded: bearings are relative to the "
+				+ "heading, distances arrive as proximity, and magnitudes sit in about −1..1. "
+				+ "So one policy reads the same numbers in a small body and in a large one.");
 		rows(s,
 				row("Channels", num(AgentIO.NUM_SENSORS), "", "All filled every tick."),
 				row("Sight range", num(new Genome().losRange), "tiles",
-						"A gene; it mutates, so lineages evolve keener or dimmer eyes. In dim light "
-						+ "the eye keeps only part of it, by the night-eye gene; in the pitch dark "
-						+ "none, and a body goes by sound and scent."),
+						"A heritable gene. Dim light keeps only part of it, by the night-eye "
+						+ "gene; pitch dark keeps none, and the body goes by sound and scent."),
 				row("Field of view", round(Math.toDegrees(new Genome().losFov), 0) + "°", "",
-						"Also a gene. Sight is facing-gated; smell is not."),
+						"Also a gene. Sight depends on facing; smell does not."),
 				row("Kin recognition", num(Genome.MARKER_DIMS) + " heritable markers", "",
 						"Similarity, not species: 1 is identical, 0 maximally distant."),
 				row("Bearings", "−1..1", "of π",
-						"Relative to the heading, so 0 is dead ahead."),
+						"Relative to the heading, so 0 is straight ahead."),
 				row("Distances", "1 ÷ (1 + tiles)", "",
-						"Proximity, not range: near things are loud, far ones fade."));
+						"Near things read high; far things fade toward 0."));
 		groups(s,
 				group("Its own condition",
-						sense(AgentIO.S_GLYCOGEN, "How full the action budget is, against THIS "
-								+ "body's own capacity — what it can currently DO, which is a "
-								+ "different fact from how hungry it is."),
-						sense(AgentIO.S_HEALTH, "How hurt it is. A wounded creature can behave "
-								+ "differently from a whole one."),
-						sense(AgentIO.S_HUNGER, "How empty it is, 0 sated to 1 starving — the "
-								+ "need for food, sibling of thirst and distinct from energy."),
+						sense(AgentIO.S_GLYCOGEN, "How full the action budget is, against this "
+								+ "body's own capacity. This is what it can do now, not how "
+								+ "hungry it is."),
+						sense(AgentIO.S_HEALTH, "How hurt it is, so a wounded creature can act "
+								+ "differently."),
+						sense(AgentIO.S_HUNGER, "How empty it is, 0 sated to 1 starving. Distinct "
+								+ "from energy."),
 						sense(AgentIO.S_THIRST, "How dry it is, 0 slaked to 1 parched."),
 						sense(AgentIO.S_CARRIED, "+1 held captive, −1 riding willingly, 0 free."),
-						sense(AgentIO.S_ON_TILE, "Whether the ground underfoot has the property "
-								+ "the tile actuator names: 1 or 0. The question the forage "
-								+ "channel asks of the ground in sight, asked of the ground "
-								+ "underfoot -- am I in cover, am I in the mud, is there food "
-								+ "here worth eating. Every clade has it."),
-						sense(AgentIO.S_LIGHT, "Light on the tile underfoot, 0 dark to 1 full sun, "
-								+ "read off the climate field. The first of three climate senses, "
-								+ "which land before the climate costs anything: a pressure a "
-								+ "creature cannot perceive only kills it at random."),
+						sense(AgentIO.S_ON_TILE, "1 if the ground underfoot has the property the "
+								+ "tile actuator names, else 0: in cover, in mud, on food. "
+								+ "Every clade has it."),
+						sense(AgentIO.S_LIGHT, "Light on the tile underfoot, 0 dark to 1 full "
+								+ "sun, from the climate field."),
 						sense(AgentIO.S_HUMID, "Humidity on the tile underfoot, 0 bone dry to 1 "
 								+ "the air over water."),
-						sense(AgentIO.S_WARMTH, "Warmth on the tile as comfort: its temperature "
-								+ "against the lineage's own band, -1..1. 0 is the air the body is "
-								+ "built for, -1 the cold edge of its band and everything colder, +1 "
-								+ "the hot edge and hotter. Degrees are no use to a mind; \"too cold "
-								+ "for me here\" is."),
-						sense(AgentIO.S_RIDDEN, "What rides it: the weight of its voluntary riders "
-								+ "— a parasite, a hitchhiker — as a share of its own size, 0 for "
-								+ "nothing, clamped at 1. A captive it holds is not a rider. The one "
-								+ "channel that tells a host a parasite is on it, so it can buck when "
-								+ "ridden rather than never or always."),
-						sense(AgentIO.S_CLOCK, "A slow oscillator from tick and identity. The "
-								+ "world is deterministic and a mind draws no dice, so this is "
-								+ "where rhythm and wandering have to come from."),
+						sense(AgentIO.S_WARMTH, "Temperature on the tile against the lineage's "
+								+ "own band, −1..1. 0 is the air the body is built for; −1 is "
+								+ "the cold edge of the band or colder, +1 the hot edge or "
+								+ "hotter."),
+						sense(AgentIO.S_RIDDEN, "The weight of its voluntary riders (a "
+								+ "parasite, a hitchhiker) as a share of its own size, 0 to 1. "
+								+ "A captive it holds does not count. This tells a host when "
+								+ "to buck."),
+						sense(AgentIO.S_CLOCK, "A slow oscillator from tick and identity. A "
+								+ "mind draws no dice, so rhythm and wandering come from here."),
 						sense(AgentIO.S_BIAS, "A constant 1.0, so a policy can build its own "
-								+ "thresholds out of arithmetic.")),
+								+ "thresholds.")),
 				group("The ground underfoot",
-						sense(AgentIO.S_FOOD, "Vegetation on the tile it is standing on."),
-						sense(AgentIO.S_PHERO, "Pheromone concentration where it stands — see "
-								+ "the section below."),
+						sense(AgentIO.S_FOOD, "Vegetation on the tile it stands on."),
+						sense(AgentIO.S_PHERO, "Pheromone strength where it stands; see the "
+								+ "section below."),
 						sense(AgentIO.S_BLOCKED, "Whether the tile straight ahead is solid."),
 						sense(AgentIO.S_WHISKER_L, "Whether the tile 45° to the left is solid."),
-						sense(AgentIO.S_WHISKER_R, "The same to the right. The pair is what lets "
-								+ "a mind tell which way AROUND an obstacle is clear, rather "
-								+ "than merely that it is stuck."),
-						sense(AgentIO.S_HAZARD_AHEAD, "Whether stepping forward means drowning "
-								+ "or falling — for anything that cannot fly.")),
+						sense(AgentIO.S_WHISKER_R, "The same to the right. The pair shows which "
+								+ "way around an obstacle is clear."),
+						sense(AgentIO.S_HAZARD_AHEAD, "Whether a step forward means drowning or "
+								+ "falling, for a body that cannot fly.")),
 				group("Other creatures",
 						sense(AgentIO.S_NEAR_PROX, "How close the nearest perceived neighbour "
 								+ "is."),
 						sense(AgentIO.S_NEAR_BEARING, "Which way that neighbour lies."),
-						sense(AgentIO.S_NEAR_SIM, "How like itself that neighbour is — kin or "
-								+ "stranger. Continuous, and the SPECIES axis: it separates "
-								+ "lineages within a clade, not one clade from another."),
-						sense(AgentIO.S_NEAR_CLADE, "Whether that neighbour is the same KIND of "
-								+ "animal at all: +1 same clade, −1 different, 0 if nothing is "
-								+ "perceived. Categorical where similarity is continuous — a "
-								+ "grazer and a hunter can sit close in marker space and are "
-								+ "still not the same sort of creature. Each clade wears its own "
-								+ "body plan, so this is something a creature can genuinely "
-								+ "see."),
+						sense(AgentIO.S_NEAR_SIM, "How like itself that neighbour is, from "
+								+ "stranger to kin. This is the species axis: it separates "
+								+ "lineages within a clade."),
+						sense(AgentIO.S_NEAR_CLADE, "+1 if that neighbour is the same clade, −1 "
+								+ "if not, 0 if nothing is perceived. Each clade has its own "
+								+ "body plan, so a creature can see this."),
 						sense(AgentIO.S_NEAR_SIZEADV, "Whether it outweighs that neighbour, and "
 								+ "by how much."),
-						sense(AgentIO.S_PREY_PROX, "The nearest SMALLER creature, at full sight "
-								+ "range rather than the short facing-gated neighbour set — a "
-								+ "hunter has to be able to lock on from far enough off to run "
-								+ "its quarry down. A living one: a carcass is forage, not prey, "
-								+ "since it does not run and is not worth a sprint."),
+						sense(AgentIO.S_PREY_PROX, "The nearest smaller living creature, at full "
+								+ "sight range, so a hunter can lock on from far off. A carcass "
+								+ "is forage, not prey."),
 						sense(AgentIO.S_PREY_BEARING, "Which way that quarry lies."),
-						sense(AgentIO.S_THREAT_PROX, "The nearest body that would BITE this one, "
-								+ "at full range: a hunter that would take it as quarry, by that "
-								+ "hunter's own quarry rule — the size ceiling, its own clade only "
-								+ "while starving. One rule for every clade. The flee channel; it "
-								+ "used to mean the nearest larger creature, which is now "
-								+ "bigger_prox."),
+						sense(AgentIO.S_THREAT_PROX, "The nearest body that would bite this one, "
+								+ "at full range: a hunter that takes it as quarry by that "
+								+ "hunter's own rule (the size ceiling; its own clade only while "
+								+ "starving)."),
 						sense(AgentIO.S_THREAT_BEARING, "Which way the threat lies."),
-						sense(AgentIO.S_BIGGER_PROX, "The nearest LARGER creature — above the line "
-								+ "where a neighbour stops being food. A fact about size, not danger: "
-								+ "the grazer's old \"a bigger thing may be a hunter\" heuristic and "
-								+ "the hitch-hiker's lift are read from here, and whether size means "
-								+ "danger is the mind's to decide."),
+						sense(AgentIO.S_BIGGER_PROX, "The nearest creature too large to be food. "
+								+ "A fact about size, not danger; the mind decides what size "
+								+ "means."),
 						sense(AgentIO.S_BIGGER_BEARING, "Which way that larger creature lies."),
 						sense(AgentIO.S_KIN_PROX, "How close the weighted centre of nearby kin "
-								+ "is — the difference between \"my kind are off that way\" and "
-								+ "\"I am in the middle of them\"."),
+								+ "is: \"my kind are over there\" against \"I am among them\"."),
 						sense(AgentIO.S_KIN_BEARING, "Which way that centre lies. Herding, "
-								+ "flocking and packing all emerge from this one gradient rather "
-								+ "than from any rule about groups."),
-						sense(AgentIO.S_SOUND_PROX, "How close the last thing it HEARD was. "
-								+ "Hearing is neither facing-gated nor stopped by terrain, so a "
-								+ "scream from behind a wall arrives exactly as one from open "
-								+ "ground — which is the whole reason it is worth having "
-								+ "alongside sight."),
-						sense(AgentIO.S_SOUND_BEARING, "Which way that sound came from. Both "
-								+ "channels report an EVENT rather than a thing, and fall silent "
-								+ "on their own once it stops ringing — nothing keeps making the "
-								+ "noise, so a mind that means to act on it has to act now."),
-						sense(AgentIO.S_SOUND_FWD, "The same direction as body-frame "
-								+ "coordinates: how much of the way to the sound is straight "
-								+ "ahead (+1) or behind (−1)."),
-						sense(AgentIO.S_SOUND_SIDE, "And how much is off to the side — "
-								+ "positive to the right, matching a positive turn. A linear "
-								+ "program cannot unwrap an angle, so \"turn toward the "
-								+ "scream\" is a single multiply from this channel to the "
-								+ "steering actuator: the cheapest homing reflex evolution "
-								+ "could find."),
-						sense(AgentIO.S_SOUND_KIND, "WHAT it heard, as a signed hint: +1 a "
-								+ "kill — a carcass now exists where the scream was — and −1 "
-								+ "a bite the quarry survived: violence still in progress. "
-								+ "Dinner bell and warning ride one channel, and which sign a "
-								+ "lineage walks toward is for selection to settle."),
-						sense(AgentIO.S_SOUND_CLADE, "WHOSE voice it was, by clade: +1 its "
-								+ "own kind, −1 another, 0 for a sound no body made. A scream "
-								+ "is the quarry's, so this is what tells a grazer one of its "
-								+ "own went down rather than some other hunter's meal."),
+								+ "flocking and packing all come from this one gradient."),
+						sense(AgentIO.S_SOUND_PROX, "How close the last sound it heard was. "
+								+ "Hearing ignores facing and walls."),
+						sense(AgentIO.S_SOUND_BEARING, "Which way that sound came from. Sound "
+								+ "channels report an event and go silent when it fades, so a "
+								+ "mind must act on them at once."),
+						sense(AgentIO.S_SOUND_FWD, "The direction to the sound in the body's "
+								+ "frame: +1 straight ahead, −1 behind."),
+						sense(AgentIO.S_SOUND_SIDE, "How much of that direction is to the side: "
+								+ "positive to the right, negative to the left."),
+						sense(AgentIO.S_SOUND_KIND, "What it heard: +1 a kill (a carcass now "
+								+ "lies there), −1 a bite the quarry survived (a fight in "
+								+ "progress). Selection decides which sign a lineage walks "
+								+ "toward."),
+						sense(AgentIO.S_SOUND_CLADE, "Whose voice it was: +1 its own clade, −1 "
+								+ "another, 0 a sound no body made. A scream is the quarry's, so "
+								+ "this tells a grazer that one of its own went down."),
 						sense(AgentIO.S_SOUND_KIN, "How close the voice's markers are to its "
-								+ "own, 1 identical down to 0 — the species axis within a "
-								+ "clade, the ear's version of what sight reads as "
-								+ "similarity. Not gated on clade: a stranger wearing near "
-								+ "markers reads high here and −1 above, and telling the two "
-								+ "apart is the mind's job."),
-						sense(AgentIO.S_SOUND_CALL, "WHICH call it heard, when the sound "
-								+ "was one: the type over " + AgentIO.CALL_TYPES + ", so the "
-								+ "calls read 0.25, 0.5, 0.75 and 1. 0 for a scream, which "
-								+ "says what it is on the kind channel instead.")),
+								+ "own, 1 identical down to 0: the species axis within a clade. "
+								+ "It ignores clade, so a stranger with near markers reads high."),
+						sense(AgentIO.S_SOUND_CALL, "Which call it heard: the call type over "
+								+ AgentIO.CALL_TYPES + ", so 0.25, 0.5, 0.75 or 1. 0 for a "
+								+ "scream, which the kind channel describes.")),
 				group("Places worth going",
 						sense(AgentIO.S_FORAGE_PROX, "The best patch of ground in sight, scored "
-								+ "by how rich it is against how far off. Unlike the tile "
-								+ "underfoot this is a PLACE, so it is a gradient to climb "
-								+ "rather than a wall to walk into. Diet re-aims the channel: "
-								+ "for a scavenger it is the best carcass, for a parasite the "
-								+ "nearest living body big enough to ride."),
+								+ "by richness against distance: a place to climb toward. Diet "
+								+ "changes the target: a scavenger sees the best carcass, a "
+								+ "parasite the nearest living body big enough to ride."),
 						sense(AgentIO.S_FORAGE_BEARING, "Which way that patch lies."),
-						sense(AgentIO.S_WATER_PROX, "The nearest drinkable shore. Terrain rather "
-								+ "than an entity: the body reads the map, the mind reads this."),
+						sense(AgentIO.S_WATER_PROX, "The nearest drinkable shore, read from the "
+								+ "map."),
 						sense(AgentIO.S_WATER_BEARING, "Which way the shore lies."),
 						sense(AgentIO.S_WAYPOINT_PROX, "How far off the one remembered place "
 								+ "is."),
-						sense(AgentIO.S_WAYPOINT_BEARING, "Which way it lies. This pair plus one "
-								+ "act is the whole of spatial memory."),
-						sense(AgentIO.S_ITEM_PROX, "The nearest inanimate object — a separate "
-								+ "sense from the living-neighbour channels."),
+						sense(AgentIO.S_WAYPOINT_BEARING, "Which way it lies. This pair and the "
+								+ "mark act are all of spatial memory."),
+						sense(AgentIO.S_ITEM_PROX, "The nearest inanimate object, apart from the "
+								+ "creature channels."),
 						sense(AgentIO.S_ITEM_BEARING, "Which way that object lies."),
 						sense(AgentIO.S_ITEM_KIND, "What it is: +1 edible, −1 dangerous, 0 "
 								+ "neither."),
-						sense(AgentIO.S_FIXTURE_PROX, "The nearest thing that can be operated — "
-								+ "a button on its pedestal. Furniture never enters the creature "
-								+ "channels, so this is its one window into a mind."),
+						sense(AgentIO.S_FIXTURE_PROX, "The nearest thing it can operate, such as "
+								+ "a button. Furniture appears only here, never in the "
+								+ "creature channels."),
 						sense(AgentIO.S_FIXTURE_BEARING, "Which way the fixture lies.")),
 				group("Whether it is working",
-						sense(AgentIO.S_INTENT, "How the standing intent is going: idle, "
-								+ "impossible, under way, or a pulse the tick the act actually "
-								+ "landed. The only channel that tells a mind whether what it "
-								+ "wanted happened — without it, a creature can infer success "
-								+ "only from its glycogen drifting upward, several thoughts too "
-								+ "late."),
+						sense(AgentIO.S_INTENT, "How the standing intent goes: idle, "
+								+ "impossible, under way, or a pulse on the tick the act lands. "
+								+ "The only direct signal that what the mind wanted happened."),
 						sense(AgentIO.S_DEPOSIT, "How the last spray went, on the same four "
-								+ "values: a pulse the tick a puff was laid, under way while the "
-								+ "actuator is held between puffs, impossible when collapsed, "
-								+ "idle when nothing was asked."),
-						sense(AgentIO.S_WOMB, "The womb: -1 while it is empty, and from "
-								+ "fertilisation how full it is of what the young need, 0 to 1. "
-								+ "A birth empties it back to -1. No seed reads it.")));
+								+ "values: a pulse when a puff is laid, under way while held "
+								+ "between puffs, impossible when collapsed, idle when not "
+								+ "asked."),
+						sense(AgentIO.S_WOMB, "−1 while the womb is empty; from fertilisation, "
+								+ "how full it is of what the young need, 0 to 1. A birth sets "
+								+ "it back to −1.")));
 		return s;
 	}
 
 	private static Map<String, Object> acts() {
 		Map<String, Object> s = section("acts", "What a creature can do",
-				"The other half of the contract, and much the shorter half. Everything a "
-				+ "creature does in the world it does by writing one of these numbers.\n\n"
-				+ "They are <em>intent</em>, not commands: the body still has final say. Asking "
-				+ "to walk into a wall moves nothing, and asking to bite something out of reach "
-				+ "bites nothing. Most of them are gates rather than dials — anything above 0.5 "
-				+ "means yes — which keeps them reachable by a mutation that merely nudges a "
-				+ "number.\n\n"
-				+ "Two slots are retired and inert, and deliberately not deleted. A mind stores "
-				+ "raw slot numbers, so removing one would renumber the rest and silently change "
-				+ "the meaning of every genome ever saved. One of the two was quietly given a "
-				+ "second job instead.");
+				"Everything a creature does, it does by writing one of these numbers. They are "
+				+ "intent, not commands: the body has the final say, so asking to walk into a "
+				+ "wall moves nothing. Most are gates, where anything above 0.5 means yes.\n\n"
+				+ "No slot is ever deleted. A mind stores raw slot numbers, so removing one "
+				+ "would change the meaning of every saved genome.");
 		rows(s,
 				row("Slots", num(AgentIO.NUM_ACT), "", "Read back every tick."),
 				row("Gates", "anything above 0.5", "",
 						"Eat, attack, mate, grab, ride, mark, interact."),
-				row("Dials", "−1..1 or 0..1", "", "Turn and throttle."),
+				row("Dials", "−1..1 or 0..1", "", "Struggle and loudness."),
 				row("Retired", "2", "slots",
-						"Kept so old genomes keep meaning what they meant."));
+						"Sprint and vertical, now reused as tile and prey."));
 		groups(s,
 				group("Moving",
-						act(AgentIO.A_TURN, "Read no longer: the body steers itself, to a target "
-								+ "it can see, along its search walk and to a mate."),
-						act(AgentIO.A_THROTTLE, "Walk on along the heading when no goal is named. "
-								+ "How fast is not the mind's: a body walks at its pace gene, and "
-								+ "runs flat out only to flee a threat or chase living quarry."),
-						act(AgentIO.A_SEEK, "Name a KIND OF THING to head for and the body "
-								+ "steers there by itself — see the next section."),
-						act(AgentIO.A_TILE, "Name a PROPERTY of ground to look for: edible, "
-								+ "hiding, slow going, water, solid, dangerous; and, on the "
-								+ "negative side of the pool, the climate of the ground -- shade "
-								+ "(light under half of full sun), damp (humidity of half or "
-								+ "more), warm and cool (a degree or more than the tile underfoot, "
-								+ "so seeking either climbs the temperature field) -- read off the "
-								+ "fields rather than the tile. Which of those is worth wanting is "
-								+ "left for selection to discover.")),
+						act(AgentIO.A_TURN, "Not read: the body steers itself, to a target it "
+								+ "sees, along its search walk and to a mate."),
+						act(AgentIO.A_THROTTLE, "Above 0.02, walk on along the heading when no "
+								+ "goal is named. The pace gene sets the speed; the body runs "
+								+ "flat out only to flee a threat or chase living quarry."),
+						act(AgentIO.A_SEEK, "Name a kind of thing to head for, and the body "
+								+ "steers there itself; see the next section."),
+						act(AgentIO.A_TILE, "Name a property of ground to look for: edible, "
+								+ "hiding, slow going, water, solid or dangerous. Negative "
+								+ "values name climate, read from the fields: shade (under half "
+								+ "of full sun), damp (half humidity or more), and warm or cool "
+								+ "(a degree or more off the tile underfoot, so either climbs "
+								+ "the temperature field).")),
 				group("Feeding",
-						act(AgentIO.A_EAT, "Graze the tile underfoot. Meat is not taken this "
-								+ "way — a carcass is bitten, over many ticks.")),
+						act(AgentIO.A_EAT, "Graze the tile underfoot. A carcass is not eaten "
+								+ "this way; it is bitten over many ticks.")),
 				group("Fighting, and hanging on",
 						act(AgentIO.A_ATTACK, "Bite the nearest neighbour."),
-						act(AgentIO.A_GRAB, "Seize a smaller neighbour and haul it. Holding "
-								+ "costs energy every tick, so a captor must eventually eat its "
-								+ "captive or let go."),
-						act(AgentIO.A_ATTACH, "Latch onto a LARGER neighbour and ride it — "
-								+ "voluntary, and cheaper than walking."),
-						act(AgentIO.A_STRUGGLE, "Resist. Which resistance depends on which end "
-								+ "you are: a captive makes itself costlier to carry, a carrier "
-								+ "tries to buck its riders off.")),
+						act(AgentIO.A_PREY, "Which quarry to hunt: 0 the nearest (the "
+								+ "default), 0.25 the biggest meal, 0.5 the weakest, 1 or more "
+								+ "the easiest meal per bite. The greed gene sets how much size "
+								+ "counts."),
+						act(AgentIO.A_GRAB, "Seize a smaller neighbour and carry it. Holding "
+								+ "costs energy every tick, so a captor must eat its captive or "
+								+ "let go."),
+						act(AgentIO.A_ATTACH, "Latch onto a larger neighbour and ride it. This "
+								+ "is voluntary, and cheaper than walking."),
+						act(AgentIO.A_STRUGGLE, "Resist, 0 to 1. A captive makes itself costlier "
+								+ "to carry; a carrier tries to throw its riders off.")),
 				group("Breeding and signalling",
 						act(AgentIO.A_MATE, "Pair with a compatible neighbour."),
-						act(AgentIO.A_DEPOSIT, "Lay a puff of pheromone where it stands — the world's "
-								+ "one form of writing, and the only thing one creature leaves "
-								+ "behind for another to read. One puff per "
+						act(AgentIO.A_DEPOSIT, "Lay a puff of pheromone where it stands: the only "
+								+ "mark one creature leaves for another. One puff per "
 								+ TestNPC.SPRAY_PERIOD + " ticks, however long it is held.")),
 				group("Memory, and things",
-						act(AgentIO.A_MARK, "Remember this spot, or forget it. One waypoint, "
-								+ "held in the body — a mind could not do arithmetic on a "
-								+ "coordinate anyway, having neither divide nor atan2."),
-						act(AgentIO.A_INTERACT, "Operate whatever fixture it is standing at. "
-								+ "Standing on a button does nothing by itself; pressing it is a "
-								+ "choice, which is the entire point."),
-						act(AgentIO.A_CALL, "Make a sound, in its own voice: the call "
-								+ "carries its clade and markers as every sound a body makes "
-								+ "does, and the magnitude names which of "
-								+ AgentIO.CALL_TYPES + " calls — 0.25, 0.5, 1 and 2 or "
-								+ "more; below 0.175 is silence. What a call means is not "
-								+ "decided: four signals, and the lineages that make and "
-								+ "hear them settle the rest. How loud is the loudness "
-								+ "slot's to say. A held call sounds once every "
-								+ TestNPC.CALL_PERIOD + " ticks, a collapsed body cannot "
-								+ "call, and the caller does not hear itself. Hunters hear "
-								+ "it too."),
-						act(AgentIO.A_LOUDNESS, "How loud a call is, 0 to 1, read when it "
-								+ "is made. A whisper carries " + num(TestNPC.CALL_MIN_REACH)
-								+ " tiles whatever the body; the loudest call "
+						act(AgentIO.A_MARK, "Above 0.5, remember this spot as the one waypoint; "
+								+ "below −0.5, forget it. The body holds the coordinate, since a "
+								+ "mind has no divide or atan2 to use one."),
+						act(AgentIO.A_INTERACT, "Operate the fixture it stands at. Standing on a "
+								+ "button does nothing; pressing it is a choice."),
+						act(AgentIO.A_CALL, "Make a sound in its own voice, which carries its "
+								+ "clade and markers. The magnitude names one of "
+								+ AgentIO.CALL_TYPES + " calls: 0.25, 0.5, 1, and 2 or more; "
+								+ "below 0.175 is silence. Lineages settle what each call "
+								+ "means. A held call sounds once every " + TestNPC.CALL_PERIOD
+								+ " ticks; a collapsed body cannot call, the caller does not "
+								+ "hear itself, and hunters hear it too."),
+						act(AgentIO.A_LOUDNESS, "How loud a call is, 0 to 1. A whisper carries "
+								+ num(TestNPC.CALL_MIN_REACH) + " tiles; the loudest call "
 								+ num(TestNPC.CALL_REACH) + " tiles per unit of lean mass. "
-								+ "Loudness is also the price, a share of the glycogen store "
-								+ "rising with its square: " + pct(TestNPC.CALL_COST_WHISPER)
-								+ " for a whisper, " + pct(TestNPC.callCost(0.5))
-								+ " at half, " + pct(TestNPC.CALL_COST_LOUD) + " for the "
-								+ "loudest. A mind that never writes here whispers.")),
-				group("Retired, and inert",
-						act(AgentIO.A_VERTICAL, "There is no vertical intent to express: a ramp "
-								+ "is floor that spans two levels, so you change level by "
-								+ "walking, and a hole is gravity rather than a route.")));
+								+ "It costs a share of the glycogen store that rises with its "
+								+ "square: " + pct(TestNPC.CALL_COST_WHISPER) + " for a "
+								+ "whisper, " + pct(TestNPC.callCost(0.5)) + " at half, "
+								+ pct(TestNPC.CALL_COST_LOUD) + " for the loudest. A mind that "
+								+ "never writes here whispers.")));
 		return s;
 	}
 
 	private static Map<String, Object> intents() {
 		Map<String, Object> s = section("intents", "Wanting things",
-				"A mind gets two instructions per tick, so steering to something by hand — read "
-				+ "the bearing, compare, turn, repeat — costs more thought than a creature has. "
-				+ "An intent collapses that into a single write: name a kind of thing, and while "
-				+ "it is in sight the body steers there itself. The sign flips it, so fleeing "
-				+ "and chasing cost exactly the same one instruction.\n\n"
-				+ "Where arriving has one obvious thing to do, the body does it: heading for a "
-				+ "patch grazes, heading for prey bites what comes into reach, heading for an "
-				+ "object takes it. Goals with no unambiguous act — kin, a threat, a remembered "
-				+ "place — stay pure steering, and running away never attacks: fleeing something "
-				+ "is not a reason to bite it.\n\n"
-				+ "Naming something the body cannot currently find does not leave it planted; it "
-				+ "starts searching. Wanting what you cannot see is a reason to go looking. And "
-				+ "the body supplies a direction, never a route — walls remain the mind's "
-				+ "problem, which is what the whiskers are for.");
+				"A mind runs only " + num(Brain.DEFAULT_STEPS_PER_TICK) + " instructions per "
+				+ "tick, too few to steer by hand. An intent is one write: name a kind of "
+				+ "thing, and while it is in sight the body steers to it, or away from it if "
+				+ "the value is negative.\n\n"
+				+ "On arrival the body does the obvious act: it grazes a patch, bites prey, "
+				+ "takes an object, presses a fixture. Kin, a threat and the waypoint get "
+				+ "steering only, and fleeing never attacks. A target out of sight starts a "
+				+ "search; walls stay the mind's problem.");
 		rows(s,
 				row("Cost of an intent", "1", "instruction",
-						"Against a budget of one per tick."),
+						"Out of " + num(Brain.DEFAULT_STEPS_PER_TICK) + " per tick."),
 				row("Sign", "toward, or directly away", "",
-						"One slot buys both the chase and the flight."),
+						"One slot gives both the chase and the flight."),
 				row("Speed", "still the mind's to choose", "",
 						"An intent says where, never how hard."),
 				row("Bands", "centred on the constant pool", "",
@@ -1094,21 +1023,19 @@ public final class Mechanics {
 					TILE_NAMES[AgentIO.tileWanted(v)],
 					ARRIVAL[AgentIO.seekTarget(v)]));
 		}
-		table(s, "What each value a mind can emit actually means, asked of the decoder itself. "
-				+ "The two columns read the same number differently — one names what to head "
-				+ "for, the other what ground to look for — and the rarest want sits past every "
-				+ "value in the pool, so naming it costs an extra step of arithmetic.",
+		table(s, "What each value a mind can emit means, asked of the decoder. One column "
+				+ "reads it as a thing to head for, the other as ground to look for. The rarest "
+				+ "want lies past every pool value, so naming it takes an extra step.",
 				List.of("Value", "Head for", "Ground wanted", "On arrival"), t);
 		groups(s,
 				group("How it is going (the feedback channel)",
 						item("idle", "No intent set; the mind is steering by hand."),
-						item("impossible", "The guards failed — nothing of that kind is in "
-								+ "reach of the senses."),
+						item("impossible", "Nothing of that kind is within reach of the "
+								+ "senses."),
 						item("under way", "In sight, and closing."),
-						item("landed", "The act fired THIS tick. A pulse, not a "
-								+ "completion flag: grazing succeeds on every tick spent on "
-								+ "grass. \"The bite landed\" is reportable; \"the kill "
-								+ "finished\" is not.")));
+						item("landed", "The act fired this tick. A pulse, not a completion "
+								+ "flag: grazing lands on every tick on grass, and a bite "
+								+ "lands, but no signal says a kill is finished.")));
 		return s;
 	}
 
@@ -1213,52 +1140,37 @@ public final class Mechanics {
 
 	private static Map<String, Object> minds() {
 		Map<String, Object> s = section("minds", "Minds",
-				"Behind the sensor and actuator vectors sits whatever decides. In this world "
-				+ "that is usually a tiny evolved program: a list of instructions the genome "
-				+ "carries, inherited and mutated exactly like body size.\n\n"
-				+ "It has no invalid programs. Every operand is masked into range as it "
-				+ "executes, so a mutation can rewrite any field of any instruction and the "
-				+ "result still runs — which is what keeps the search landscape smooth enough "
-				+ "for evolution to climb at all. A language that could crash would spend most "
-				+ "of its mutations producing corpses.\n\n"
-				+ "The budget is two instructions per tick. Thinking is therefore genuinely "
-				+ "scarce, and a longer program is a slower thought rather than a cleverer "
-				+ "one — which is the pressure that makes a single-instruction intent worth "
-				+ "having, and the reason a reflex beats a deliberation. Registers persist "
-				+ "between ticks, so they are the creature's memory; a newborn starts with an "
-				+ "empty bank, so siblings with identical code still diverge as soon as their "
-				+ "histories do.\n\n"
-				+ "There are TWO decision substrates behind the identical sensor/actuator "
-				+ "seam. The sparse LGP program above is one; the other is a fixed-topology "
-				+ "neural network — a dense continuous policy that reads the whole sensor "
-				+ "vector and writes the whole actuator vector in one forward pass every "
-				+ "tick, its weights heritable exactly like the program is. A genome carries "
-				+ "at most one. For now the world seeds programs only: a network drives every "
-				+ "actuator by arithmetic and cannot be read in the inspector, so the cohort "
-				+ "being watched is the one being seeded. The network stays in the code, and "
-				+ "a genome injected with one still runs.");
+				"A mind is usually a tiny evolved program: a list of instructions in the "
+				+ "genome, inherited and mutated like body size. Every operand is masked into "
+				+ "range, so every mutation still runs.\n\n"
+				+ "It runs " + num(Brain.DEFAULT_STEPS_PER_TICK) + " instructions per tick, so "
+				+ "a longer program is a slower thought, not a smarter one. Registers persist "
+				+ "between ticks as memory and start empty at birth.\n\n"
+				+ "A neural network can sit behind the same seam instead. The world seeds only "
+				+ "programs for now, because the inspector cannot read a network; an injected "
+				+ "network still runs.");
 		rows(s,
 				row("Substrates", "2", "",
-						"An LGP program or an MLP network, interchangeable behind the seam; the "
-						+ "world seeds only programs for now."),
+						"An LGP program or an MLP network, behind the same seam; the world "
+						+ "seeds only programs."),
 				row("Program", "up to " + num(Brain.MAX_LEN), "instructions",
-						"The LGP mind: heritable, and mutable in length as well as content."),
+						"Heritable; mutation changes its length as well as its content."),
 				row("Executed", num(Brain.DEFAULT_STEPS_PER_TICK), "instruction/tick",
-						"Program length is thinking TIME, not thinking power."),
+						"Program length is thinking time, not thinking power."),
 				row("Registers", num(Brain.NUM_REG), "",
 						"Persist across ticks; this is the memory."),
 				row("Opcodes", num(Brain.NUM_OPS), "", String.join(", ", Brain.OP_NAMES)),
 				row("Constant pool", num(Brain.CONST.length), "values", pool()),
 				row("Network", AgentIO.NUM_SENSORS + "→"
 						+ net.hedinger.prototype.entities.MlpBrain.HIDDEN + "→" + AgentIO.NUM_ACT,
-						"MLP", "The other substrate: one hidden layer, tanh, linear out; "
-						+ "weights heritable and mutated like any magnitude."),
+						"MLP", "One hidden layer, tanh, linear output; weights heritable and "
+						+ "mutated like any magnitude."),
 				row("Invalid minds", "none", "",
-						"LGP operands are masked and every network is a valid policy, so every "
-						+ "mutation of either runs."),
+						"Operands are masked and every network is valid, so every mutation "
+						+ "runs."),
 				row("Randomness", "none", "",
-						"A mind draws no dice: the world is deterministic, and a seed plus a "
-						+ "command log replays it exactly."));
+						"The world is deterministic: a seed and a command log replay it "
+						+ "exactly."));
 		return s;
 	}
 
