@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>bluproto — help</title>
+  <link rel="stylesheet" href="/src/helpnav.css">
   <!-- The shared skin — tones, headings, nav, tables — is src/docs.css, imported
        by src/help.ts, the same sheet /help/genome and /help/body wear. Only what
        is genuinely this page's lives here: the art galleries. -->
@@ -26,6 +27,7 @@
   </style>
 </head>
 <body>
+  <nav class="helpnav" aria-label="Help"><ul><li><a href="/">world</a></li><li><a href="/help" aria-current="page">help</a></li><li><a href="/help/genome">genome</a></li><li><a href="/help/body">body</a></li><li><a href="/help/energy">energy</a></li><li><a href="/tiles">tiles</a></li><li><a href="/help/design">design system</a></li></ul></nav>
   <h1>help</h1>
   <p class="note" id="intro">How the world looks and, in time, how it works. Everything drawn
   here is drawn by the <b>web client's own code</b>, driven by scripted state — the same
@@ -42,9 +44,7 @@
   <nav class="nav" id="pagenav">
     <button type="button" id="navtoggle" aria-expanded="false"
       aria-controls="navlinks">contents</button>
-    <div class="links" id="navlinks"><span id="nav-mech"></span><span id="nav-art"></span><a
-      class="ext" href="/help/genome">the genome →</a><a class="ext" href="/help/body">the
-      body →</a><a class="ext" href="/tiles">the tile catalog →</a><a class="ext" href="/help/design">the design system →</a></div>
+    <div class="links" id="navlinks"><span id="nav-mech"></span><span id="nav-art"></span></div>
   </nav>
   <div id="root"></div>
   <script type="module" src="/src/help.ts"></script>

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bulkhead · the viewer's design system</title>
   <link rel="stylesheet" href="/src/bulkhead.css">
+  <link rel="stylesheet" href="/src/helpnav.css">
   <style>
 :root { --page: #0f1115; --rule: #252a33; }
 
@@ -127,9 +128,10 @@ table.ref td:first-child { white-space: nowrap; }
 
 
 <div class="wrap bh-root">
+  <nav class="helpnav" aria-label="Help"><ul><li><a href="/">world</a></li><li><a href="/help">help</a></li><li><a href="/help/genome">genome</a></li><li><a href="/help/body">body</a></li><li><a href="/help/energy">energy</a></li><li><a href="/tiles">tiles</a></li><li><a href="/help/design" aria-current="page">design system</a></li></ul></nav>
   <div class="top">
     <h1>BULKHEAD <small>evarium viewer · design system v0.1</small></h1>
-    <nav aria-label="Sections"><a href="/help">← help</a><a href="#foundations">Foundations</a><a href="#components">Components</a><a href="#layout">Layout &amp; breakpoints</a><a href="#playground">Playground</a></nav>
+    <nav aria-label="Sections"><a href="#foundations">Foundations</a><a href="#components">Components</a><a href="#layout">Layout &amp; breakpoints</a><a href="#playground">Playground</a></nav>
   </div>
   <p class="intro">The viewer's chrome built from the facility's own materials: bulkhead steel for surfaces, signal red for the action that commits, indicator lamps for state, hazard yellow for anything that destroys. Controls are furniture. Buttons are plates that sink when pressed, toggles are lamps, sliders ride a rail. Every edge is a 2&nbsp;px bevel on the art-pixel lattice with the corners left open, and nothing is rounded or blurred.</p>
 
