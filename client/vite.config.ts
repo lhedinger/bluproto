@@ -22,6 +22,7 @@ export default defineConfig({
         help: 'help.html', // the client half of /help
         genome: 'genome.html', // /help/genome — the heritable reference
         body: 'body.html', // /help/body — the body's books and hard limits
+        energy: 'energy.html', // /help/energy — the energy economy, in blocks
         edit: 'edit.html', // /edit — the genome editor
         compare: 'compare.html', // /compare — two genomes side by side
         design: 'design.html', // /help/design — Bulkhead, the viewer's design system

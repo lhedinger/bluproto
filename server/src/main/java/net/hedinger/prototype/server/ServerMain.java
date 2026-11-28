@@ -258,11 +258,13 @@ public final class ServerMain {
 		// same way the main page's mechanics do.
 		app.get("/help/genome", clientPage.apply("genome.html"));
 		app.get("/help/body", clientPage.apply("body.html"));
+		app.get("/help/energy", clientPage.apply("energy.html")); // the energy economy, in blocks
 		app.get("/help/design", clientPage.apply("design.html")); // Bulkhead: the UI kit and its playground
 		app.get("/edit", clientPage.apply("edit.html")); // the genome editor
 		app.get("/compare", clientPage.apply("compare.html")); // two genomes side by side
 		app.get("/help/genome.json", ctx -> ctx.json(Mechanics.genomePage()));
 		app.get("/help/body.json", ctx -> ctx.json(Mechanics.bodyPage()));
+		app.get("/help/energy.json", ctx -> ctx.json(Mechanics.energyPage()));
 		// It was /sprites while it was only a sprite catalog. It is growing into the
 		// place the world explains itself -- what a badge means, and in time what
 		// metabolism costs and where energy comes from -- and a URL that says
