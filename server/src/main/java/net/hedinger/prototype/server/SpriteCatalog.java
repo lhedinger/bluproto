@@ -430,24 +430,18 @@ final class SpriteCatalog {
 				+ "</style></head><body>"
 				+ HELP_NAV
 				+ "<h1>The tile catalog</h1>"
-				+ "<p class=note>Part of the world's documentation: <a href=\"/help\">"
-				+ "/help</a> covers the creatures, furniture and mechanics the web "
-				+ "client draws live; this page covers the ground it all stands on.</p>"
-				+ "<p class=note>Every ground type in the world, baked by the same layer "
-				+ "renderer that bakes the map a viewer sees. Each entry names the tile "
-				+ "(its display name, its code name, and its wire value), lists the flags "
-				+ "the engine derives from it, and shows its variants — fertility ends "
-				+ "for the ground that grows, the shapes an autotiled run can take, and "
-				+ "a lone fixture on the floor it lives on. A see-through swatch means "
-				+ "exactly what it means on the map: you are looking into an opening, "
-				+ "and the live client shows the level below through it.</p>"
+				+ "<p class=note>Every ground type in the world, baked by the same renderer "
+				+ "as the map. Each entry gives the tile's name, code name and wire value, "
+				+ "its flags and its variants. A see-through swatch is an opening: the live "
+				+ "client shows the level below through it. Creatures, furniture and "
+				+ "mechanics are in <a href=\"/help\">help</a>.</p>"
 				+ "<nav>" + nav + "</nav>"
 				+ "<p class=note><b>Flags.</b> <i>walkable</i>: a body can stand here. "
 				+ "<i>solid</i>: it cannot. <i>see-through</i>: solid to a body, open to "
 				+ "the eye. <i>blocks sight</i>: cover or mass in the line of sight. "
 				+ "<i>drops</i>: an unsupported body falls to the level below. "
-				+ "<i>water</i>: open to flyers, closed to walkers. <i>slows</i>: drag on "
-				+ "whatever crosses (factor at reference body size). <i>wounds</i>: "
+				+ "<i>water</i>: open to flyers, closed to walkers. <i>slows</i>: drag "
+				+ "on a reference-size body. <i>wounds</i>: "
 				+ "standing here costs health. <i>grows</i>: hosts regrowing vegetation. "
 				+ "<i>small bodies only</i>: a clearance gate, not a wall.</p>"
 				+ tileRules()
@@ -792,13 +786,9 @@ final class SpriteCatalog {
 
 		// ---- one mass, and the seam between materials ----
 		out.append("<p class=note><b>Same type, one mass.</b> Wall tiles of one "
-				+ "material autotile into a single mass: corners round off, rims "
-				+ "silhouette the outline, and the lighting pass adds the raised "
-				+ "read — a lit brow where the mass opens north, a carved face band "
-				+ "where it fronts open ground to the south, a cornice and base "
-				+ "shadow all round. Two different wall materials never merge: the "
-				+ "boundary between them is a real seam, because a concrete pour "
-				+ "against living rock IS a seam.</p><div class=vrow>");
+				+ "material join into one mass, with rounded corners, a lit brow to "
+				+ "the north and a carved face to the south. Two materials never "
+				+ "merge: they meet at a seam.</p><div class=vrow>");
 		StringBuilder demo = new StringBuilder();
 		{
 			World w = stage(8, 8);
@@ -824,16 +814,11 @@ final class SpriteCatalog {
 
 		// ---- ramps ----
 		out.append("<p class=note><b>A ramp is floor that spans two levels.</b> "
-				+ "The tile carries which way its high side faces; a body that "
-				+ "walks off the top comes out one level up, off the foot one level "
-				+ "down, and the change lands at the tile edge — crossing the ramp "
-				+ "itself is ordinary walking. An up ramp is ONE MASS with the rock "
-				+ "it climbs into: no cliff face is drawn across its head, because "
-				+ "the head is where the climb arrives, level with the rock. The "
-				+ "worlds join their floors with a four-tile stairwell idiom: a "
-				+ "hole to fall through, a descending ramp beside it so the fall "
-				+ "is not the only way, a landing below, and a climbing ramp back "
-				+ "up. Both floors of one stairwell, side by side:</p><div class=vrow>");
+				+ "A body that walks off its top goes up one level, off its foot "
+				+ "down one. An up ramp joins the rock it climbs into, with no cliff "
+				+ "face at its head. A stairwell is four tiles: a hole, a down ramp "
+				+ "beside it, a landing below and an up ramp back. Both floors of "
+				+ "one stairwell:</p><div class=vrow>");
 		demo = new StringBuilder();
 		{
 			World w = new World(8, 8, 2);
@@ -871,15 +856,11 @@ final class SpriteCatalog {
 			order.append(ranked.get(i).label());
 		}
 		out.append("<p class=note><b>Open ground laps by rank.</b> Where two open "
-				+ "terrains meet, the higher-ranked one laps one to three pixels "
-				+ "into its neighbour in short hand-drawn scallops, so the slope "
-				+ "from water to rock always reads in the same order. The ranking, "
-				+ "read off the renderer itself, lowest first: <i>" + order
-				+ "</i>. Note the pit at the very bottom: every terrain, water "
-				+ "included, overhangs a pit's mouth, because ground breaks off "
-				+ "over a drop and nothing pours out of one. Everything not in "
-				+ "the list — paving, deck, walls, shafts — takes a hard edge "
-				+ "and neither laps nor gets lapped.</p><div class=vrow>");
+				+ "terrains meet, the higher rank laps one to three pixels into the "
+				+ "lower. The ranking, lowest first: <i>" + order
+				+ "</i>. The pit is lowest, so every terrain overhangs a pit's "
+				+ "mouth. Ground not in the list, such as paving, deck, walls and "
+				+ "shafts, takes a hard edge.</p><div class=vrow>");
 		demo = new StringBuilder();
 		{
 			World w = stage(8, 8);
@@ -897,14 +878,10 @@ final class SpriteCatalog {
 
 		// ---- openings ----
 		out.append("<p class=note><b>An opening is a hole, not a picture of one.</b> "
-				+ "A pit or shaft bakes genuinely see-through inside its lip, and "
-				+ "the live client shows the real level below through the gap, "
-				+ "moving with its own parallax. A body over an opening falls to "
-				+ "the first walkable floor beneath it; if what waits below is "
-				+ "solid rock, or there is no floor at all, it falls out of the "
-				+ "world. By the map's own convention, the size of an opening "
-				+ "tells you the size of the void under it. The same stage, both "
-				+ "floors:</p><div class=vrow>");
+				+ "A pit or shaft bakes see-through, and the live client shows the "
+				+ "level below through it. A body over an opening falls to the first "
+				+ "walkable floor below. If rock or nothing is below, it falls out "
+				+ "of the world. Both floors:</p><div class=vrow>");
 		demo = new StringBuilder();
 		{
 			World w = new World(8, 8, 2);
@@ -927,20 +904,15 @@ final class SpriteCatalog {
 
 		// ---- runs and clearances ----
 		out.append("<p class=note><b>Runs work out their own shapes.</b> Rail, "
-				+ "pipe and coolant tiles take the four neighbours of their own "
-				+ "kind as a mask and draw the shape it implies — a lone arm is a "
-				+ "capped stub, two opposite a straight, two adjacent an elbow, "
-				+ "three a tee, four a crossing. The world generator lays tiles; "
-				+ "the run works out its own geometry (see "
-				+ "<a href=\"#runs-lines\">Runs &amp; lines</a> for every shape)."
+				+ "pipe and coolant tiles join their neighbours of the same kind: "
+				+ "one makes a stub, two a straight or an elbow, three a tee, four "
+				+ "a crossing (see <a href=\"#runs-lines\">Runs &amp; lines</a>)."
 				+ "</p>");
 		out.append("<p class=note><b>Clearance gates.</b> Two grounds admit by "
-				+ "body size rather than blocking outright: a crawl duct passes "
+				+ "body size: a crawl duct passes "
 				+ "bodies up to " + (int) Tile.DUCT_CLEARANCE
 				+ " px, a shard bed up to " + (int) Tile.CRYSTAL_CLEARANCE
-				+ " px — read off the tile's own constants. To anything larger "
-				+ "they are walls; to anything smaller, a road the large cannot "
-				+ "follow.</p>");
+				+ " px. To a larger body they are walls.</p>");
 		return out.toString();
 	}
 
