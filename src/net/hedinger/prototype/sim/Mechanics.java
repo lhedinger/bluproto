@@ -402,14 +402,12 @@ public final class Mechanics {
 
 	private static Map<String, Object> mass() {
 		Map<String, Object> s = section("mass", "Body size, and the mass it implies",
-				"One number drives every energy scale: body mass, expressed as a factor "
-				+ "normalised so a reference-size body is exactly 1.0. A genome carries a size; "
-				+ "mass is that size over the reference. Glycogen, burn, movement price, what a "
-				+ "carcass is worth and how long it takes to rot are all this factor raised to "
-				+ "some power, which is why tuning one constant moves the whole economy "
-				+ "coherently instead of leaving parts of it behind.");
+				"Body mass sets every energy scale. Mass is the genome's size over the "
+				+ "reference size, so a reference body has mass 1.0. Glycogen, burn, movement "
+				+ "cost, carcass value and rot time are all powers of mass, so one constant "
+				+ "scales the whole economy.");
 		rows(s,
-				row("Reference size", num(NPC.REF_SIZE), "", "Mass factor 1.0 here."),
+				row("Reference size", num(NPC.REF_SIZE), "", "Mass 1.0."),
 				row("Smallest genome", num(Genome.SIZE_MIN), "",
 						"mass " + round(Genome.SIZE_MIN / NPC.REF_SIZE, 2)),
 				row("Largest genome", num(Genome.SIZE_MAX), "",
@@ -420,75 +418,55 @@ public final class Mechanics {
 
 	private static Map<String, Object> glycogen() {
 		Map<String, Object> s = section("glycogen", "The glycogen store",
-				"Energy is the ACTION budget — what a body can currently do, not how hungry it "
-				+ "is (hunger is its own book; see the needs). Glycogen's ceiling grows in "
-				+ "proportion to mass, anchored on the body a creature is growing INTO, so a "
-				+ "juvenile is not economically punished for being young. Food never fills the "
-				+ "glycogen directly: eating fills the gut, and regeneration converts the "
-				+ "gut's contents into energy over time — draining the meal it is minted "
-				+ "from, one for one, so a body can never bank more energy than it actually "
-				+ "ate. The rate scales with how healthy the body is — an unhealthy body is "
-				+ "also a listless one. Empty glycogen is COLLAPSE, never death: below the crawl "
-				+ "reserve a body can only crawl — no biting, grabbing, breeding, or holding a "
-				+ "captive — and it recovers the moment food and water let regeneration run. "
-				+ "Only health decides death.");
+				"Glycogen is the action budget: what a body can do now. Hunger is a separate "
+				+ "need. The store scales with the adult mass a creature grows into, so a "
+				+ "juvenile is not penalised for being young. Eating fills the gut, and "
+				+ "regeneration turns the gut's contents into glycogen one for one, so a body "
+				+ "never banks more than it ate.");
 		rows(s,
 				row("Glycogen store", num(NPC.GLYCOGEN_PER_MASS) + " × mass", "energy",
 						"Reference body: " + round(NPC.GLYCOGEN_PER_MASS, 2)),
 				row("Founders hold", pct(TestNPC.FOUNDER_FRACTION), "of glycogen",
-						"World-seeded bodies only, and under the breeding line: a founder "
-						+ "has no parents to be endowed by. A BORN body holds whatever its "
-						+ "parents handed over — there is no ceiling on that."),
+						"World-seeded founders only, below the breeding line. A born body holds "
+						+ "what its parents gave it, with no ceiling."),
 				row("Regenerates", num(NPC.ASSIMILATION_RATE)
 						+ " × mass^0.75 × efficiency × satiation × vigor", "energy/tick",
 						"satiation = 1 − the worse of hunger and thirst; vigor = health/100. "
-						+ "Every unit minted drains a unit from the gut."),
+						+ "Each unit made drains a unit from the gut."),
 				row("Exertion", "full up to " + num(NPC.EXERTION_WALK) + " × basal of travel, then "
 						+ num(NPC.EXERTION_WALK) + " × basal ÷ travel", "of regeneration",
-						"Digestion suffers past a walk: the mint runs at full rate while the travel "
-						+ "bill is at most twice the resting burn (the reference pace) and falls in "
-						+ "proportion beyond it. A walk lives on the gut; a run is paid from the "
-						+ "store, on a stomach that is still full."),
+						"Full rate up to the reference pace, then it falls in proportion. A walk "
+						+ "lives on the gut; a run spends the store."),
 				row("Exhaustion floor", pct(NPC.EXHAUSTION), "of glycogen",
-						"Below it: collapse. A crawl at " + pct(NPC.CRAWL_SPEED)
-						+ " of top speed, and nothing else."),
+						"Below it the body collapses: it can only crawl, at " + pct(NPC.CRAWL_SPEED)
+						+ " of top speed."),
 				row("Glycogen empty", "collapse, not death", "",
-						"Recoverable; health is the only gate to dying."));
+						"Recoverable. Only health decides death."));
 		return s;
 	}
 
 	private static Map<String, Object> resting() {
 		Map<String, Object> s = section("metabolism", "Resting metabolism",
-				"Standing perfectly still is not free. A body burns energy every tick just by "
-				+ "being a body, and that burn follows Kleiber's law — it grows with mass to the "
-				+ "power 0.75, not with mass itself. A big animal therefore burns more in "
-				+ "absolute terms but less per unit of mass, which is why its proportionally "
-				+ "larger store outlasts a small animal's: large bodies fast longer. On top of "
-				+ "the size term sits a heritable efficiency multiplier from the genome, "
-				+ "normalised so an average genome burns exactly the size-based rate and "
-				+ "mutation nudges it either way.\n\n"
-				+ "Capability is priced on top, at the margin. Keen sight and a quick turn "
-				+ "are metabolic tissue, and each adds to the burn in proportion to how far "
-				+ "it sits ABOVE a reference genome — a body at the defaults pays nothing "
-				+ "extra, a keener/quicker one pays more, and a myopic/sluggish one saves, "
-				+ "down to a floor no body drops below. So sight range, field of view and "
-				+ "turn rate are a real trade a lineage spends or saves its living on, priced "
-				+ "the way movement and mass already are. A long brain pays in time instead: "
-				+ "at two instructions per tick it is a slower thought, and burns no more.");
+				"A still body burns energy every tick. The burn follows Kleiber's law, "
+				+ "mass^0.75, so a big body burns less per unit of mass and fasts longer. A "
+				+ "heritable efficiency gene scales it.\n\n"
+				+ "Sight and turn rate add to the burn in proportion to how far they sit above "
+				+ "a reference genome, and save below it, down to a floor. A longer brain costs "
+				+ "time, not energy: it runs at two instructions per tick.");
 		rows(s,
 				row("Resting burn", num(NPC.BASAL_RATE) + " × mass^0.75 × efficiency",
 						"energy/tick", "Before capability surcharges."),
 				row("Reference burn", sci(NPC.BASAL_RATE), "energy/tick",
 						"At mass 1.0, average genome, reference capabilities."),
 				row("Efficiency", "genome metabolism ÷ " + num(NPC.META_REF), "",
-						"A multiplier: 1.0 for an average burner, and heritable."),
+						"1.0 for an average genome; heritable."),
 				row("Sight surcharge", sci(NPC.PERCEPTION_BURN)
 						+ " × mass^0.75 × (los×fov − " + round(NPC.REF_SIGHT, 1) + ")",
-						"energy/tick", "Keen eyes are dear tissue; a myopic lineage saves."),
+						"energy/tick", "Keen eyes cost more; poor eyes save."),
 				row("Agility surcharge", sci(NPC.AGILITY_BURN) + " × mass^0.75 × (turn − "
 						+ num(NPC.REF_TURN) + ")", "energy/tick", "A quicker turn costs more."),
 				row("Burn floor", pct(NPC.CAPABILITY_FLOOR) + " of the base", "",
-						"The savings cannot drive the burn to zero — existing still costs."));
+						"Savings cannot take the burn to zero."));
 		List<List<String>> t = new ArrayList<>();
 		for (double size : SAMPLE_SIZES) {
 			double m = size / NPC.REF_SIZE;
@@ -498,9 +476,8 @@ public final class Mechanics {
 			t.add(List.of(num(size), round(m, 2), round(cap, 2), sci(burn),
 					num(Math.round(ticks)), round(ticks / TPS / 60, 1)));
 		}
-		table(s, "What full glycogen buys a motionless creature — glycogen grows linearly with "
-				+ "mass while the burn grows with mass^0.75, so the fasting window widens as "
-				+ "bodies get bigger.",
+		table(s, "How long full glycogen lasts a still body. The store grows with mass and the "
+				+ "burn with mass^0.75, so bigger bodies fast longer.",
 				List.of("Size", "Mass", "Glycogen store", "Burn/tick", "Ticks unfed", "Minutes unfed"),
 				t);
 		return s;
@@ -508,23 +485,16 @@ public final class Mechanics {
 
 	private static Map<String, Object> moving() {
 		Map<String, Object> s = section("movement", "The price of moving",
-				"Movement is priced kinetically: a body pays the SQUARE of the ground it "
-				+ "covered in a tick. That makes speed genuinely expensive rather than merely "
-				+ "proportional — doubling pace quadruples the bill — so being fast is a real "
-				+ "commitment a lineage has to earn its living to afford, and a lineage that "
-				+ "makes its living by travelling can instead evolve to be cheap over distance "
-				+ "without being quick. The two are different adaptations and the pricing keeps "
-				+ "them different.\n\n"
-				+ "It is charged on ground actually covered, not on intent: a step cancelled by "
-				+ "a wall moved nothing and costs nothing. And it bills the whole load, because "
-				+ "anything a creature is hauling is simply extra mass.");
+				"A body pays the square of the distance it covers in a tick, so double the "
+				+ "pace costs four times as much. Only ground actually covered is charged: a "
+				+ "step into a wall costs nothing. Anything carried counts as extra mass.");
 		rows(s,
 				row("Movement cost", num(NPC.TRANSPORT_COST)
 						+ " × efficiency × (mass + load) × step²", "energy/tick", ""),
 				row("Fastest genome", num(Genome.SPEED_MAX), "tiles/tick",
 						round(Genome.SPEED_MAX * TPS, 1) + " tiles/s"),
 				row("Standing still", "0", "energy/tick",
-						"Even under a load — weight is billed by the step."));
+						"Even under a load: weight is charged per step."));
 		List<List<String>> t = new ArrayList<>();
 		double rest = NPC.BASAL_RATE;
 		for (double v : SAMPLE_SPEEDS) {
@@ -532,9 +502,8 @@ public final class Mechanics {
 			t.add(List.of(round(v, 3), round(v * TPS, 2), sci(cost), round(cost / rest, 2) + "×",
 					round(NPC.GLYCOGEN_PER_MASS / (rest + cost) / TPS / 60, 1)));
 		}
-		table(s, "A reference-mass creature carrying nothing, at each pace. The break-even — "
-				+ "where moving costs as much again as merely existing — sits around the founder "
-				+ "speed of 0.05; past that, travel dominates the budget entirely.",
+		table(s, "A reference-mass body with no load, at each pace. Near the founder speed of "
+				+ "0.05, moving costs about as much as resting; above it, travel dominates.",
 				List.of("Speed (tiles/tick)", "Tiles/s", "Move cost/tick", "× resting burn",
 						"Minutes on full glycogen"),
 				t);
@@ -544,96 +513,74 @@ public final class Mechanics {
 	private static Map<String, Object> food() {
 		double refBody = TestNPC.LEAN_DENSITY;
 		Map<String, Object> s = section("food", "What food is worth",
-				"Four ways to make a living, priced very differently. Grass is abundant, "
-				+ "everywhere, and poor. Meat is concentrated and scarce, and a carcass is worth "
-				+ "exactly what the living body was worth — a scavenger that finds a corpse gets "
-				+ "the same energy from it a hunter would have got from the kill, because the "
-				+ "meal is the same meal; only the way of getting it differs, and the world "
-				+ "should not quietly tax one strategy for being patient rather than violent. "
-				+ "The parasite eats that same meat without a kill OR a corpse: it rides a "
-				+ "bigger living body and drains it a point of health at a time, each point "
-				+ "worth its share of the host's mass — the slowest way to eat an animal, and "
-				+ "the only one that works on animals far too big to bring down. Its mouth "
-				+ "works on nothing else (it cannot graze), predators ignore it, and its checks "
-				+ "are the host bucking it off or dying under it.\n\n"
-				+ "A meal's worth scales with the eaten body's mass, not the eater's, so a big "
-				+ "carcass is a big meal for whoever finds it. Corpses are eaten in bites over "
-				+ "many ticks rather than swallowed whole, which is what makes a carcass a place "
-				+ "creatures gather at instead of an instant.\n\n"
-				+ "Nothing absorbs a whole meal. Flesh is close to the animal eating it and goes "
-				+ "across the gut wall nearly whole; plant matter is mostly structure nothing here "
-				+ "has an enzyme for, and the greater part of it passes straight through. That "
-				+ "difference, and no rule about clades, is why a grazer eats all day and a hunter "
-				+ "eats once. What does not cross is not lost: it drops where the animal fed and "
-				+ "fertilises that ground, so a herd enriches the range it works and nutrients "
-				+ "cycle continuously instead of only at death.");
+				"Grass is everywhere and poor. Meat is rich and scarce, and a carcass is worth "
+				+ "what the living body was worth, so a scavenger gets the same meal as a hunter. "
+				+ "A parasite rides a bigger living host and drains its health; each point is "
+				+ "worth its share of the host's mass.\n\n"
+				+ "A meal's worth scales with the eaten body's mass. Corpses are eaten in bites "
+				+ "over many ticks, so a carcass draws a crowd. Flesh crosses the gut nearly "
+				+ "whole and most plant matter passes through, so a grazer eats all day and a "
+				+ "hunter eats once. What does not cross drops where the animal fed.");
 		rows(s,
 				row("Grass", num(NPC.PLANT_DENSITY), "energy per unit grazed",
-						"Poor, but it does not run away. Swallowed; "
-						+ round(NPC.PLANT_DENSITY * NPC.PLANT_ASSIMILATION, 3) + " of it crosses."),
+						"Poor, but it does not run away. "
+						+ round(NPC.PLANT_DENSITY * NPC.PLANT_ASSIMILATION, 3) + " of it crosses the gut."),
 				row("Absorbed", pct(NPC.PLANT_ASSIMILATION) + " of plant, "
 						+ pct(NPC.FLESH_ASSIMILATION) + " of flesh", "of what is swallowed",
 						NPC.EGESTA_FERTILITY > 0
-								? "The rest is egesta, and fertilises the tile it was eaten on at "
+								? "The rest is egesta. It fertilises the tile it was eaten on at "
 										+ num(NPC.EGESTA_FERTILITY) + " per unit."
-								: "The rest is egesta. Dung is off for now: it fertilises nothing."),
+								: "The rest is egesta. Dung is off: it fertilises nothing."),
 				row("A whole carcass", num(TestNPC.LEAN_DENSITY) + " × the dead body's mass",
 						"energy, if every mouth got its share", "Reference-mass body: " + round(refBody, 2)
 						+ ", of which " + round(refBody * NPC.FLESH_ASSIMILATION, 2) + " is absorbed."
-						+ " " + pct((1 - NPC.FRESH_SHARE) * (1 - NPC.SCAVENGER_SHARE)) + " of it is bone and worth nothing to anyone."),
+						+ " " + pct((1 - NPC.FRESH_SHARE) * (1 - NPC.SCAVENGER_SHARE)) + " of it is bone and worth nothing."),
 				row("What a body is made of", pct(NPC.FRESH_SHARE) + " fresh meat, "
 						+ pct((1 - NPC.FRESH_SHARE) * NPC.SCAVENGER_SHARE) + " decayed meat, "
 						+ pct((1 - NPC.FRESH_SHARE) * (1 - NPC.SCAVENGER_SHARE)) + " bone", "of the mass at death",
-						"Fresh meat is the hunters'; decayed meat the scavengers'; bone is nobody's. "
-						+ "Every mouth takes fresh meat first. A bite on a LIVING animal wounds it and "
-						+ "feeds nobody: a hunter is paid only once its quarry is dead."),
+						"Fresh meat feeds hunters, decayed meat feeds scavengers, bone feeds nobody. "
+						+ "Every mouth takes fresh meat first. A bite on a living animal wounds it "
+						+ "and feeds nobody."),
 				row("A bite of carrion", pct(TestNPC.CARRION_BITE), "of the body per tick",
 						"~" + Math.round(1 / TestNPC.CARRION_BITE) + " ticks ("
 						+ round(1 / TestNPC.CARRION_BITE / TPS, 1) + " s) to strip a whole body; "
 						+ "the edible " + pct(NPC.FRESH_SHARE + (1 - NPC.FRESH_SHARE) * NPC.SCAVENGER_SHARE) + " go in proportion."),
 				row("Fresh meat", "spoils on its own, slowly then fast", "by mass",
-						"The rate is set by the value alone: about " + num(NPC.FRESH_TICKS) + " ticks ("
-						+ round(NPC.FRESH_TICKS / (double) NPC.DAY, 1) + " days) on a reference body, longer on a heavier "
-						+ "one. What spoils uneaten becomes decayed meat. A bite takes fresh meat off and "
-						+ "leaves the rest as fresh as it found it: the rate runs on what has spoiled, "
-						+ "not on what is gone. Decay does not start until it is gone."),
+						"About " + num(NPC.FRESH_TICKS) + " ticks ("
+						+ round(NPC.FRESH_TICKS / (double) NPC.DAY, 1) + " days) on a reference body, "
+						+ "longer on a heavier one. What spoils becomes decayed meat. A bite does not "
+						+ "speed the spoiling of what is left. Decay starts once the fresh meat is gone."),
 				row("Warm air, on a carcass", num(NPC.ROT_Q10), "x per 10 deg C over the floor's own",
-						"Spoilage and rot both run faster in warm air and slower in cold, by this much "
-						+ "for every ten degrees the air at the body is over its floor's own temperature -- "
-						+ "the Q10 of decomposition. Read once, where the body fell. On the meadow and in "
-						+ "the undisturbed cave the clocks run as they always did."),
+						"Spoilage and rot change by this factor per 10 deg C the air is above or below "
+						+ "the floor's own temperature (Q10). Read once, where the body fell."),
 				row("Dry air, on a carcass", num(NPC.ROT_DRY_SLOW), "of the clock at zero humidity",
-						"Decomposition slows as the air dries: the clock runs whole in saturated air and "
-						+ "this share of it in bone-dry air, linearly between, against what the floor's own "
-						+ "undisturbed air leaves running. A body on a pond's margin turns and thins faster "
-						+ "than one on the sand; one at a vent's mouth gets some of its warm-air hurry back "
-						+ "from the heat having dried the air. Compounds with the warm-air term; read once."),
+						"The clock runs at full rate in saturated air and at this share in dry air, "
+						+ "linear between, relative to the floor's own air. It combines with the "
+						+ "warm-air term; read once."),
 				row("Freezing air, on a carcass", "below " + num(NPC.FREEZING), "deg C at the body",
-						"A body that falls in air below freezing keeps: nothing spoils and nothing rots, "
-						+ "and it lies there until something eats it. Read once, where the body fell."),
+						"A body that falls in freezing air does not spoil or rot. Read once, where "
+						+ "the body fell."),
 				row("Decayed meat", "rots on the decay clock", "1 - progress^" + num(NPC.ROT_SHAPE),
-						"The clock is " + num(NPC.ROT_SPAN) + " childhoods of the body's adult size, "
-						+ "started once the fresh meat is gone. Holds together early and thins out late, "
-						+ "reaching nothing exactly as the corpse dissolves. A scavenger's bite takes some "
-						+ "and leaves less to rot; it does not hurry the clock. What rots uneaten feeds the "
-						+ "ground along with the bones."),
+						"The clock is " + num(NPC.ROT_SPAN) + " childhoods of the body's adult size "
+						+ "and starts once the fresh meat is gone. It thins slowly early and fast late. "
+						+ "A scavenger's bite leaves less to rot but does not speed the clock. What "
+						+ "rots uneaten feeds the ground."),
 				row("Who eats the dead", "a rule of the body's clade", "",
-						"A hunter: only a corpse with fresh meat on it. A scavenger: any corpse "
-						+ "with meat, however old. A parasite: the living only. A fresh carcass is on "
-						+ "a hunter's prey scan, so other hunters join a kill."),
+						"A hunter: only a corpse with fresh meat. A scavenger: any corpse with meat. "
+						+ "A parasite: only the living. A fresh carcass shows on a hunter's prey scan, "
+						+ "so other hunters join a kill."),
 				row("Scent range for corpses", num(TestNPC.CARRION_SCENT_R), "tiles",
-						"Smelled, not seen — it reaches through cover that sight does not, and "
-						+ "only where a walk can. Scavengers, cubs and grown hunters alike: a hunter "
-						+ "finds living prey by sight and a carcass by smell."),
+						"Smelled, not seen: it passes through cover, but only along walkable paths. "
+						+ "A hunter finds live prey by sight and a carcass by smell."),
 				row("A parasite's bite", num(TestNPC.PARA_BITE) + " health per "
 						+ num(TestNPC.PARA_BITE_PERIOD) + " ticks", "while riding, hungry",
 						"Worth " + pct(TestNPC.PARA_BITE / (double) TestNPC.FULL_BODY_HEALTH)
-						+ " of the host's carcass value per bite; the host mends, "
-						+ "bucks, or is bled."),
+						+ " of the host's carcass value per bite. A parasite cannot graze, and "
+						+ "predators ignore it. The host mends, bucks it off, or dies."),
 				row("A parasite smells hosts", num(TestNPC.HOST_SENSE_R), "tiles",
 						"Warm bodies bigger than itself; it must be the smaller one to latch."),
 				row("Hunt given up after", num(TestNPC.HUNT_GIVEUP_TICKS), "ticks",
-						"A chase that is going nowhere is abandoned."));
+						"A chase that makes no progress ends."));
 		List<List<String>> t = new ArrayList<>();
 		for (double size : SAMPLE_SIZES) {
 			double m = size / NPC.REF_SIZE;
@@ -642,9 +589,9 @@ public final class Mechanics {
 					round(meal / (NPC.PLANT_DENSITY * NPC.PLANT_ASSIMILATION), 1),
 					num(NPC.rotTicks(size)), round(NPC.rotTicks(size) / TPS, 1)));
 		}
-		table(s, "What a body is worth once it stops moving, and how long it stays worth it — "
-				+ "once its fresh meat has turned, a carcass takes " + num(NPC.ROT_SPAN)
-				+ " times as long to return to the world as the body took to build.",
+		table(s, "What a dead body is worth, and how long it lasts. After the fresh meat turns, "
+				+ "a carcass takes " + num(NPC.ROT_SPAN)
+				+ " times as long to rot as the body took to grow.",
 				List.of("Size", "Mass", "Whole carcass", "Grazes' worth", "Rots in (ticks)",
 						"Rots in (s)"),
 				t);
@@ -653,87 +600,72 @@ public final class Mechanics {
 
 	private static Map<String, Object> growth() {
 		Map<String, Object> s = section("growth", "Growing up",
-				"Creatures are born a fraction of their adult body and grow into it at a "
-				+ "CEILING rate of radius per tick. Because the ceiling is fixed and the "
-				+ "distance is not, the nominal childhood scales with how big the adult body "
-				+ "is: a small grazer is grown in seconds, the largest body the genome can "
-				+ "express takes the longest. New flesh is matter and matter is paid for — "
-				+ "each step of growth is bought from glycogen at the same meat price an "
-				+ "eater would collect for it, so a growing child is hungrier than an adult "
-				+ "of its current size, and growth slows to what the surplus affords: "
-				+ "childhood stretches with scarcity, and a starving juvenile stops growing "
-				+ "before it stops living. Rot is pinned to the nominal figure, so a body "
-				+ "takes " + num(NPC.ROT_SPAN) + " times as long to return to the world as it "
-				+ "took to build — one rule, not two that can drift apart.");
+				"Creatures are born at a fraction of adult size and grow at a fixed ceiling "
+				+ "rate, so bigger adults have longer childhoods. Growth is paid from glycogen at "
+				+ "the meat price of the new flesh, so it slows when food is short and stops "
+				+ "before a starving juvenile dies. A body takes " + num(NPC.ROT_SPAN)
+				+ " times as long to rot as its nominal childhood.");
 		rows(s,
 				row("Born at", pct(NPC.BIRTH_SIZE_FRACTION), "of the adult body",
-						"A gene, and the reference lineage's value. The parents decide it: a "
-						+ "bigger newborn costs them more fat and so comes less often, and "
-						+ "spends less of its life small."),
+						"A gene; the value shown is the reference lineage's. A bigger newborn costs "
+						+ "its parents more fat, comes less often, and spends less of its life small."),
 				row("Growth", num(NPC.GROWTH_RATE), "size/tick",
 						"The well-fed ceiling, not a guarantee."),
 				row("Mass costs", num(NPC.LEAN_DENSITY) + " × mass of lean, "
 						+ num(NPC.FAT_DENSITY) + " × mass of fat", "energy",
-						"What tissue holds: lean flesh like wet muscle, fat six times as much. "
-						+ "Building lean costs " + NPC.SYNTHESIS_COST + "× what it holds, whether "
-						+ "it is grown, mended or born -- a newborn's body is built out of its "
-						+ "parent's fat at that price. A carcass pays every mouth for its lean "
-						+ "and its fat apart, so nothing mints."),
+						"What tissue holds. Building lean costs " + NPC.SYNTHESIS_COST + "× what it "
+						+ "holds, whether grown, mended or built from a parent's fat at birth. A "
+						+ "carcass pays for its lean and fat separately, so no energy is created."),
 				row("Fat", "up to " + pct(NPC.FAT_CAP) + " of the lean mass", "mass",
-						"Laid down at the digestion rate: on a gut fuller than "
-						+ pct(1 - NPC.FAT_STORE_BELOW) + ", a share rising from none at "
-						+ pct(NPC.FAT_STORE_FROM) + " glycogen to all of it at full; on an emptier "
-						+ "one, whatever a full store cannot hold. Turned straight back into glycogen once the gut "
+						"Laid down at the digestion rate. On a gut fuller than "
+						+ pct(1 - NPC.FAT_STORE_BELOW) + ": a share from none at "
+						+ pct(NPC.FAT_STORE_FROM) + " glycogen to all at full. On an emptier gut: "
+						+ "only what a full store cannot hold. Turned back into glycogen once the gut "
 						+ "is emptier than " + pct(1 - NPC.FAT_DRAW_ABOVE) + ", so fat goes before "
-						+ "health does, and the gut keeps emptying while it burns. Carried on every "
-						+ "step, and on the carcass, half fresh and half decayed."),
+						+ "health. Carried on every step; on a carcass, half fresh and half decayed."),
 				row("Childhood", "(1 − born at) × adult size ÷ "
-						+ num(NPC.GROWTH_RATE), "ticks", "How long an individual grows for "
-						+ "depends on how big its parents built it. The figures below are the "
-						+ "reference lineage's, and are what rot and breeding cadence are "
-						+ "pinned to: the lineage's scale, not one body's luck."));
+						+ num(NPC.GROWTH_RATE), "ticks", "Each body's childhood depends on its birth "
+						+ "size. The table shows the reference lineage, which rot and breeding "
+						+ "cadence use."));
 		List<List<String>> t = new ArrayList<>();
 		for (double size : SAMPLE_SIZES) {
 			int ticks = NPC.growthTicks(size);
 			t.add(List.of(num(size), round(size * NPC.BIRTH_SIZE_FRACTION, 1), num(ticks),
 					round(ticks / TPS, 1)));
 		}
-		table(s, "How long it takes to become an adult, by the adult you are becoming.",
+		table(s, "Time to adulthood, by adult size.",
 				List.of("Adult size", "Born at", "Childhood (ticks)", "Childhood (s)"), t);
 		return s;
 	}
 
 	private static Map<String, Object> breeding() {
 		Map<String, Object> s = section("breeding", "Breeding",
-				"Every creature in the world breeds through a womb. The mate intent "
-				+ "fertilises it: a budder's alone, and both partners' when a courting pair "
-				+ "has held station. Age is the only gate -- any grown body with an empty "
-				+ "womb can be fertilised -- and while it is, the mate intent reads invalid. "
-				+ "A fertilised womb fills from digestion ahead of glycogen and fat, so a fed "
-				+ "body fills it quickly and a hungry one slowly; nothing is drawn back out "
-				+ "of it, and a pregnant body can starve. When it holds what its young need "
-				+ "they are born, and it can be fertilised again at once. The scripted "
-				+ "scenario animals keep the older surplus gate and cooldown.");
+				"Every creature breeds through a womb, fertilised by the mate intent: a "
+				+ "budder's alone, or both partners' when a courting pair holds station. Age is "
+				+ "the only gate: any adult with an empty womb can be fertilised, and while it "
+				+ "is, the mate intent is invalid. The womb fills from digestion and gives "
+				+ "nothing back, so a pregnant body can starve. When it holds enough, the young "
+				+ "are born and the womb can be fertilised again. Scripted scenario animals keep "
+				+ "the old surplus gate and cooldown.");
 		double refReproC = new Genome().reproCostFraction;
 		rows(s,
 				row("Fertilised by", "the mate intent", "",
-						"A budder alone; a courting pair fertilises both wombs, and each "
-						+ "carries one crossover young."),
+						"A budder alone. A courting pair fertilises both wombs, each with one "
+						+ "crossover young."),
 				row("Takes", pct(NPC.WOMB_SHARE), "of digestion",
-						"Out of the gut, before glycogen or fat see any of it, so the hungrier "
-						+ "the body the slower the womb fills."),
+						"Taken from the gut before glycogen or fat, so a hungry body fills it slowly."),
 				row("Holds", "each young's body + endowment", "",
-						"The body at the price of building it out of fat, and an endowment of "
-						+ pct(refReproC) + " of the mother's store (a gene). A litter of n is "
-						+ "n of each."),
+						"Each young's body at the cost of building it from fat, plus an endowment "
+						+ "of " + pct(refReproC) + " of the mother's store (a gene). A litter of n "
+						+ "holds n of each."),
 				row("Young per birth", "the litter gene; one for a pair", "",
-						"Each young built at the lineage's birth size; a pair's at the average "
-						+ "of the two."),
+						"Each young is built at the lineage's birth size; a pair's at the average "
+						+ "of both."),
 				row("Weighs", "its energy at fat's density", "",
 						"Carried on every step like fat; on a corpse it is meat."),
 				row("Offspring is worth", "exactly what the womb held", "",
-						"Body + gut + glycogen = the womb, to the penny; what a young cannot "
-						+ "hold goes back to its mother's glycogen and fat."),
+						"Body + gut + glycogen equal the womb. What a young cannot hold goes back "
+						+ "to its mother's glycogen and fat."),
 				row("Mating takes", num(TestNPC.MATING_TICKS), "ticks",
 						round(TestNPC.MATING_TICKS / TPS, 1) + " s, both parents occupied."));
 		return s;
@@ -741,124 +673,96 @@ public final class Mechanics {
 
 	private static Map<String, Object> thirst() {
 		Map<String, Object> s = section("needs", "The needs: hunger and thirst",
-				"Two clocks that rise on their own and fall only by acting. Thirst runs at "
-				+ "twice hunger's pace — the one rhythm anchor — so a body sated and slaked at "
-				+ "the same instant wants water in half the time it takes to want food, and a "
-				+ "sated hunter's appetite returns in twice the time its thirst does — at "
-				+ "rest. Thirst is a clock; hunger is not: appetite arrives as regeneration "
-				+ "drains the gut, so it tracks what the body actually burns, and "
-				+ "exertion buys appetite on top. Both stretch with mass^0.25 (big bodies "
-				+ "cycle slower, Kleiber again) and run faster for hot metabolisms.\n\n"
-				+ "Eating and drinking are rates held over ticks, never instant refills: a "
-				+ "drink is seconds of standing at a shore, a meal is longer, and walking away "
-				+ "mid-act keeps exactly the partial refill so far. The needs are what drive "
-				+ "behaviour — a predator hunts by appetite, not glycogen headroom — and what feed "
-				+ "the other books: satiation powers energy regeneration, and a need pegged "
-				+ "near its ceiling erodes health with its cause attached, so the corpse still "
-				+ "says what killed it. Creatures route to water through passable ground (a "
-				+ "flood that only spreads where they could walk), so a shore behind a wall is "
-				+ "correctly understood as far away.");
+				"Hunger and thirst rise on their own and fall only by eating and drinking. At "
+				+ "rest, thirst runs at twice hunger's pace. Thirst is a clock; hunger comes as "
+				+ "regeneration drains the gut, so it tracks the real burn, and exertion adds to "
+				+ "it. Both stretch with mass^0.25 and run faster for hot metabolisms.\n\n"
+				+ "Eating and drinking take time, and a body that walks away keeps the partial "
+				+ "refill. The needs drive behaviour: a hunter hunts by appetite. A need near its "
+				+ "ceiling erodes health, and the corpse records it as the cause of death. "
+				+ "Creatures route to water over walkable ground, so a shore behind a wall is far.");
 		rows(s,
 				row("Thirst, slaked → parched", num((long) NPC.THIRST_PERIOD), "ticks",
 						round(NPC.THIRST_PERIOD / TPS / 60, 1) + " min at the reference body."),
 				row("Warm air, on the grass", num(Tile.PLANT_TEMP_BREADTH), "deg C to a third of the pace",
-						"A tile's regrowth rate is its plant's times a bell around the floor's own "
-						+ "temperature, this wide: exactly the old rate on any undisturbed tile of any "
-						+ "floor, slower in the ground a vent warms or the coolant run chills, nothing "
-						+ "at or below freezing. Temperature sets the pace of growth, water its bulk."),
+						"Regrowth is the plant's rate times a bell curve this wide around the floor's "
+						+ "own temperature. Undisturbed tiles grow at the base rate; ground a vent "
+						+ "warms or coolant chills grows slower; freezing ground grows nothing."),
 				row("Dim light, on the eye", num(NPC.SIGHT_AMBIENT), "of the sky, always there",
-						"A body's sight range in light L is its sight gene times L (1 + dark) / (L + dark), "
-						+ "dark its night-eye gene: the whole of it under the open sky for every eye, "
-						+ "falling away as the light does, sooner for an eye that needs more of it, "
-						+ "nothing in the pitch dark. This is the light every body has to see by even "
-						+ "where the rasters read none: none, so a cave with no hole is blind ground "
-						+ "and a hunter there hunts by sound. Hearing and scent read no light."),
+						"Sight range in light L is the sight gene × L (1 + dark) / (L + dark), where "
+						+ "dark is the night-eye gene: full under open sky, none in pitch dark. This "
+						+ "floor light is zero, so a cave with no opening is blind and a hunter there "
+						+ "hunts by sound. Hearing and scent need no light."),
 				row("Light, on the grass", num(Tile.PLANT_SHADE_K), "of the sky for half pace",
-						"The sward's regrowth rate is also times its light response, L (1 + K) / (L + K) "
-						+ "with K this: the first light is worth the most, as photosynthesis saturates. "
-						+ "Read as the light that falls on the tile, not what a body under its canopy sees, "
-						+ "so a tall grass is not shaded by itself and every sward under the sky grows at "
-						+ "exactly the full rate. In a cave a sward grows by what reaches it through a hole "
-						+ "or off a grating -- about 0.84 two tiles in from a hole, half at a quarter sun -- "
-						+ "and not at all in the dark. The fungus is the cave's plant and reads none of it, "
-						+ "so the two plants never compete on light."),
+						"Regrowth is also times L (1 + K) / (L + K), with K this value, so the first "
+						+ "light is worth the most. It reads the light on the tile, so every sward under "
+						+ "open sky grows at full rate. In a cave a sward grows on light from an opening "
+						+ "or grating (about 0.84 two tiles from an opening) and not at all in the dark. "
+						+ "Fungus ignores light, so the two plants do not compete for it."),
 				row("Moist air, on the grass", num(Tile.MOIST_CAP_MIN) + " .. " + num(Tile.MOIST_CAP_MAX), "x the cap",
-						"A tile's vegetation cap is its fertility times the air's share: the humidity "
-						+ "here against the air its plant was tuned in, open ground in full sun for the "
-						+ "sward and the cave's own air for fungus. A pond's margin and the shade carry "
-						+ "more, the parched air at a vent's mouth less."),
+						"A tile's vegetation cap is its fertility times this: the local humidity "
+						+ "against the air its plant is tuned to (open sun for grass, cave air for "
+						+ "fungus). Pond margins and shade carry more; the dry air at a vent less."),
 				row("Cold, on the burn", num(NPC.COLD_BURN), "of basal per deg C under the band",
-						"A warm-blooded body burns to stay warm below its comfort band: this much of the "
-						+ "basal rate per degree, on its surface (mass to the two thirds) rather than its "
-						+ "mass, for the warm-blooded share of it and the share its coat lets out. An "
-						+ "ectotherm pays nothing. A body starving while it pays this died of the cold."),
+						"Below its comfort band a warm-blooded body burns this share of basal per "
+						+ "degree, scaled by surface (mass^2/3), its warm-blooded share and its coat. "
+						+ "An ectotherm pays nothing. A body that starves while paying this died of cold."),
 				row("An ectotherm's pace", "exp(-(gap / band)^2)", "of its pace",
-						"Outside its comfort band a cold-blooded body is as slow as the air is far from "
-						+ "the band: a band's width past the edge is a third of its pace, on the walk, the "
-						+ "digestion and a hunter's bite cadence alike. A warm-blooded body keeps all of "
-						+ "its pace; that is what its cold burn and its heat's water buy. Between the two "
-						+ "the share is the thermogenesis gene."),
+						"Outside its comfort band a cold-blooded body slows with the gap: one band "
+						+ "width past the edge, it keeps a third of its pace. This applies to walking, "
+						+ "digestion and bite cadence. A warm-blooded body keeps full pace; the "
+						+ "thermogenesis gene sets the share between."),
 				row("Heat, on the thirst clock", num(NPC.HEAT_THIRST), "of the rate per deg C over the band",
-						"Above its comfort band a body keeps cool by evaporating, water the air's own "
-						+ "deficit does not account for: this much faster per degree over, doubled at "
-						+ "full coat, for every lineage alike. A body parched while it spends water to "
-						+ "keep cool died of the heat."),
+						"Above its comfort band a body cools by evaporation: thirst runs this much "
+						+ "faster per degree, doubled at full coat. A body that dies parched while "
+						+ "cooling died of heat."),
 				row("Dry air, on the thirst clock", num(NPC.DRY_AIR_THIRST), "x per unit of vapour deficit",
-						"The air multiplies the clock: 1 + this times the air's vapour pressure deficit -- "
-						+ "the saturation pressure at the tile's temperature times how far from saturated "
-						+ "the air is, so warm and dry are one law -- measured against open ground in full "
-						+ "sun at the ground's temperature, which reads exactly 1. Over water the rate falls "
-						+ "to " + round(NPC.dryness(17, 1.0), 2) + ", in a dark cave to "
-						+ round(NPC.dryness(16, 0.82), 2) + ", and at a vent's mouth it is "
-						+ round(NPC.dryness(42, 0.12), 1) + " times."),
+						"The clock runs at 1 + this × the air's vapour pressure deficit, so heat and "
+						+ "dryness are one law. Open ground in full sun reads exactly 1. Over water the "
+						+ "rate is " + round(NPC.dryness(17, 1.0), 2) + ", in a dark cave "
+						+ round(NPC.dryness(16, 0.82), 2) + ", at a vent's mouth "
+						+ round(NPC.dryness(42, 0.12), 1) + "."),
 				row("Hunger, sated → starving", num((long) NPC.HUNGER_PERIOD), "ticks",
-						"At rest. Twice thirst's period — the rhythm anchor, held "
-						+ "by the gut's sizing rather than a clock."),
+						"At rest. Twice thirst's period, set by the gut's size, not a clock."),
 				row("A full drink", num((long) NPC.DRINK_TICKS), "ticks at water",
-						round(NPC.DRINK_TICKS / TPS, 1) + " s at mass 1, × mass^0.25; any water/shallows "
-						+ "in the 3×3. Starts at thirst " + NPC.DRINK_ONSET + " and runs till quenched."),
+						round(NPC.DRINK_TICKS / TPS, 1) + " s at mass 1, × mass^0.25, at any water or "
+						+ "shallows in the 3×3. Starts at thirst " + NPC.DRINK_ONSET + " and runs until quenched."),
 				row("A full meal", num((long) NPC.MEAL_TICKS), "ticks eating",
-						round(NPC.MEAL_TICKS / TPS, 1) + " s to swallow a full gut at mass 1, × mass^0.25: "
-						+ "a mouth's pace, whatever the food."),
+						round(NPC.MEAL_TICKS / TPS, 1) + " s to fill the gut at mass 1, × mass^0.25, "
+						+ "whatever the food."),
 				row("The gut", num(NPC.GUT_PER_MASS) + " × mass", "food units",
-						"= resting burn × hunger period: a full gut IS "
-						+ "a hunger period of fuel. A sated body strips no ground."),
+						"= resting burn × hunger period: a full gut is one hunger period of fuel. "
+						+ "A sated body does not eat."),
 				row("Hunter hunts above", num(TestNPC.PRED_HUNT_HUNGER), "hunger",
-						"Appetite, not glycogen headroom, starts the chase."),
+						"Appetite, not glycogen headroom, starts a chase."),
 				row("Cannibalism above", num(TestNPC.STARVE_HUNGER), "hunger",
-						"Desperation lifts the taboo, and only desperation."),
+						"Only desperation lifts the taboo."),
 				row("A pegged need (" + pct(NPC.DEPRIVED) + "+)", "erodes health", "",
-						"1 point per " + num(NPC.DEPRIVATION_PERIOD) + " ticks — minutes to "
-						+ "kill, so rescue by a meal or a shore stays possible."),
+						"1 point per " + num(NPC.DEPRIVATION_PERIOD) + " ticks: minutes to kill, "
+						+ "so a meal or a drink can still save the body."),
 				row("Both needs under " + pct(NPC.NEED_LOW), "mend health", "",
-						"1 point per ~" + num(NPC.MEND_PERIOD) + " ticks at average "
-						+ "metabolism; wounds close over minutes of fed, watered living. Flesh "
-						+ "that was eaten is bought back at the meat price, out of glycogen; a "
-						+ "wound that took no flesh closes for free."));
+						"1 point per ~" + num(NPC.MEND_PERIOD) + " ticks at average metabolism. "
+						+ "Eaten flesh is rebuilt at the meat price, from glycogen; a wound that took "
+						+ "no flesh heals free."));
 		return s;
 	}
 
 	private static Map<String, Object> carrying() {
 		Map<String, Object> s = section("carrying", "Carrying, and being carried",
-				"A creature on another creature's back is either a passenger or a prisoner, and "
-				+ "the difference is paid for. A voluntary rider clings on by its own effort and "
-				+ "costs its carrier nothing beyond the weight — and saves on its own burn, "
-				+ "since it is being carried rather than walking. Restraining an unwilling "
-				+ "captive is work in its own right, charged whether or not the captor moves, so "
-				+ "holding somebody is an effort that has to keep being paid rather than a free "
-				+ "permanent state: a captor must eventually either eat its captive or let go. "
-				+ "A captive that actively fights costs more than one hanging limp.\n\n"
-				+ "The weight itself is billed through movement, as extra mass, so hauling is "
-				+ "expensive exactly in proportion to how far and how fast you haul.");
+				"A creature on another's back is a passenger or a prisoner. A willing rider "
+				+ "holds on by its own effort, costs its carrier only the weight, and burns less "
+				+ "itself. Holding an unwilling captive costs energy every tick, more if it "
+				+ "struggles, so a captor must eat it or let go. The weight is charged through "
+				+ "movement as extra mass.");
 		rows(s,
 				row("Grip on a captive", num(NPC.GRIP_ENERGY), "energy/tick per unit held",
-						"Paid standing still; restraint is the cost, not the weight."),
+						"Paid even standing still; the cost is restraint, not weight."),
 				row("A struggling captive", num(NPC.STRUGGLE_CARRIER_COST), "energy/tick",
 						"Fighting back costs the captor more than going limp."),
 				row("A rider's own burn", pct(NPC.RIDER_METABOLISM), "of normal",
-						"It is being carried, not walking."),
+						"It is carried, not walking."),
 				row("Flying with a load", num(NPC.FLIER_CARRY_MULTIPLIER) + "×", "the weight",
-						"Lift is dear; a flier feels every gram."),
+						"Lift is costly; a flier feels every gram."),
 				row("The load itself", "billed as extra mass through movement", "",
 						"Standing still under a load is nearly free."));
 		return s;
@@ -1651,43 +1555,34 @@ public final class Mechanics {
 
 	private static Map<String, Object> veto() {
 		Map<String, Object> s = section("constraints", "The body's veto",
-				"Actuators are intent, and intent is not physics. Between what a mind asks and "
-				+ "what happens sits the body, and the body clamps everything: no program, "
-				+ "however evolved, can steer harder, reach further, bite faster or breed "
-				+ "poorer than the flesh allows. These are the hard limits — the reason a "
-				+ "mind genome cannot override its body, and the reason a policy that works "
-				+ "must work WITH a body rather than around it.\n\n"
-				+ "The same veto is what makes the collapse state meaningful: empty glycogen "
-				+ "takes the expensive verbs away wholesale, so \"too exhausted to fight\" is "
-				+ "enforced by the body rather than promised by the mind.");
+				"Actuators express intent; the body sets the limits. No mind can steer harder, "
+				+ "reach further, bite faster or breed on less than the body allows. Collapse "
+				+ "uses the same veto: empty glycogen removes the costly actions, so the body "
+				+ "enforces exhaustion.");
 		rows(s,
 				row("Steering", "≤ " + num(TestNPC.MAX_TURN), "radians/tick",
-						"However hard A_TURN is held; an intent's auto-steer obeys the same "
-						+ "cap."),
+						"However hard A_TURN is held; an intent's auto-steer has the same cap."),
 				row("Speed", "throttle × the genome's top speed", "",
-						"And never past the engine's " + num(net.hedinger.prototype.engine.Entity.MAX_STEP)
-						+ " tiles/tick step ceiling; a step into a wall moves nothing."),
+						"Never past the engine's " + num(net.hedinger.prototype.engine.Entity.MAX_STEP)
+						+ " tiles/tick step limit; a step into a wall moves nothing."),
 				row("Reach", num(TestNPC.ATTACK_REACH), "tiles beyond touching",
-						"Bites, grabs and latches all demand contact range; asking is not "
-						+ "touching."),
+						"Bites, grabs and latches need contact range."),
 				row("A mouth's pace", "one bite per " + num(TestNPC.PRED_BITE_PERIOD), "ticks",
-						"Holding the attack actuator high does not bite faster — for anyone. "
-						+ "A non-hunter's bite is a gnaw: " + num(TestNPC.ATTACK_DAMAGE)
-						+ " hp, fighting rather than feeding."),
+						"Holding attack high does not bite faster. A non-hunter's bite is a gnaw: "
+						+ num(TestNPC.ATTACK_DAMAGE) + " hp, for fighting, not feeding."),
 				row("Collapse", "below " + pct(NPC.EXHAUSTION) + " of glycogen", "",
-						"No biting, grabbing, breeding or holding a captive; a crawl at "
-						+ pct(NPC.CRAWL_SPEED) + " of top speed is all that is left."),
+						"No biting, grabbing, breeding or holding a captive; only a crawl at "
+						+ pct(NPC.CRAWL_SPEED) + " of top speed."),
 				row("Grab and ride", "smaller only / larger only", "",
-						"A captor must out-size its captive; a rider must be the smaller "
-						+ "one. Nothing carries while being carried."),
+						"A captor must be larger than its captive; a rider must be smaller than its "
+						+ "carrier. Nothing carries while carried."),
 				row("Fertility", "all four books, not one", "",
-						"Energy above the breeding line AND both needs low AND sound health "
-						+ "— however hard A_MATE is held, a starving body does not court."),
+						"Energy above the breeding line, both needs low, and sound health. A starving "
+						+ "body does not court, however hard A_MATE is held."),
 				row("Attention", num(TestNPC.TRACK_MIN) + " – " + num(TestNPC.TRACK_MAX),
 						"targets",
 						"One tracked thing per " + num(TestNPC.TRACK_PER_INSTR)
-						+ " instructions of brain past the first: a wider mind is a slower "
-						+ "one, and both ends of that trade are priced."));
+						+ " brain instructions past the first: a wider mind is a slower one."));
 		return s;
 	}
 
