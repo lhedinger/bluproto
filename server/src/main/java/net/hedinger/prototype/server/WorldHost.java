@@ -975,7 +975,7 @@ final class WorldHost {
 					d.put("grown", Math.round(n.maturity() * 100) + "%");
 				}
 				// The career (CreatureStats): what this body has done in its life.
-				d.put("stats", java.util.Map.of("kills", n.stats().kills()));
+				d.put("stats", java.util.Map.of("kills", n.stats().kills(), "children", n.stats().children()));
 				if (n instanceof net.hedinger.prototype.simtest.TestNPC tn) {
 					d.put("minded", tn.isMinded());
 					d.put("generation", tn.generation()); // 0 = world-spawned, +1 per birth

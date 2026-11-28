@@ -10427,6 +10427,16 @@ public class SimTests {
 			assertGreater("and carcasses", dead, 0);
 			java.util.List<World.Birth> births = a.births();
 			assertTrue("and births beyond its founders", births.stream().anyMatch(b -> b.parentA() != Entity.NO_ID));
+			// A parent still standing counts the young the registry gives it.
+			for (World.Birth bi : births) {
+				TestNPC parent = before.get(bi.parentA());
+				if (parent != null) {
+					long young = births.stream()
+							.filter(x -> x.parentA() == bi.parentA() || x.parentB() == bi.parentA()).count();
+					assertEquals("a parent counts its children", (int) young, parent.stats().children());
+					break;
+				}
+			}
 
 			World b;
 			try {
@@ -10466,6 +10476,8 @@ public class SimTests {
 						net.hedinger.prototype.entities.GenomeCodec.encode(o.getGenome())
 								.equals(net.hedinger.prototype.entities.GenomeCodec.encode(p.getGenome())));
 				assertEquals("and its generation", o.generation(), p.generation());
+				assertEquals("and its kills", o.stats().kills(), p.stats().kills());
+				assertEquals("and its children", o.stats().children(), p.stats().children());
 				assertTrue("and whether it is dead", o.isDead() == p.isDead());
 				assertNear("and where it stands", o.getX(), p.getX(), 1e-9);
 				assertNear("on its level", o.getZ(), p.getZ(), 1e-9);
