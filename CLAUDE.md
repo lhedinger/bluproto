@@ -132,6 +132,19 @@ there.
   what the user should believe or do.
 - Ask a question only when the answer changes the work.
 
+Format for a reader who scans on a phone, not one who reads in order
+(readers scan in an F-shape: the left edge and the first words of each line):
+
+- **Conclusion first:** one bold summary line at the top (the result, the
+  count of open decisions).
+- **Front-load:** start each line with a bold keyword and a colon, then the
+  fact ("**Vitals:** 4 short bars").
+- **One idea per line.** Short lines, in small groups under short headings.
+- **No tables:** they do not fit a phone. Use grouped bullet lists.
+- **Decisions:** label them (A, B, C), give a default for each, and end with
+  how to answer ("reply with A, B and C, or defaults").
+- About half the words of normal prose.
+
 Challenge before you agree. Do not accept a request, a plan or a claim only
 because the user gave it:
 
