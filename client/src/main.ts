@@ -1009,17 +1009,25 @@ function renderInspectDebug(d: Record<string, any>): void {
       select(Number((n as HTMLElement).dataset.id), true)));
 }
 
-/** Who it is: for a creature its species, role and generation; for an
- *  object its kind. First in the overview, above the scan, because it is
- *  the question a tap asks. */
-function identityRows(d: Record<string, any>): string[] {
-  if (!d.role) return [row('kind', d.kind), d.subtype ? row('subtype', d.subtype) : ''];
-  return [
-    d.species ? row('species', d.species) : '',
-    row('role', d.role),
-    'generation' in d ? row('generation', `gen ${d.generation}`) : '',
-    'minded' in d ? row('minded', d.minded ? 'yes' : 'no') : '',
-  ];
+/** Who it is, as one line with no labels: species · role · gen N for a
+ *  creature, kind · subtype for an object. First in the overview, above the
+ *  scan, because it is the question a tap asks. A creature driven by a
+ *  script rather than an evolved mind carries a badge; minded is the norm
+ *  and says nothing. */
+/** An object's kind without its namespace, and its subtype only where
+ *  it says more ("crate", not "crate · crate"). */
+function objectName(d: Record<string, any>): string[] {
+  const kind = String(d.kind ?? '').replace(/^(item|npc)\./, '');
+  return d.subtype && d.subtype !== kind ? [kind, d.subtype] : [kind];
+}
+
+function identityLine(d: Record<string, any>): string {
+  const parts = d.role
+    ? [d.species, d.role, 'generation' in d ? `gen ${d.generation}` : '']
+    : objectName(d);
+  const text = parts.filter(Boolean).map(p => esc(String(p))).join(' · ');
+  const tag = d.role && d.minded === false ? ' <span class="bh-badge">scripted</span>' : '';
+  return `<div class="ident">${text}${tag}</div>`;
 }
 
 /** The first tab: identity, the body scan for anything with a body plan,
@@ -1027,7 +1035,7 @@ function identityRows(d: Record<string, any>): string[] {
  *  state (an object). The overview is the only tab a corpse or object has,
  *  so everything relevant to those is here. */
 function overviewTab(d: Record<string, any>): string {
-  const out = [group('identity', identityRows(d))];
+  const out = [identityLine(d)];
   if (d.role) out.push('<div class="scan"></div>');
   if (d.role && !d.dead) {
     const life: string[] = [];
