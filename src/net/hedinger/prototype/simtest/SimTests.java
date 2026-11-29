@@ -11719,6 +11719,12 @@ public class SimTests {
 
 		@Override
 		public void run() {
+			passesTheNearer(Genome.Clade.PREDATOR);
+		}
+
+		/** The nearer body wears {@code clade}; the hunter must pass it by for
+		 *  the herbivore behind it. */
+		void passesTheNearer(Genome.Clade clade) {
 			seed(17);
 			World w = room(24, 24);
 			// Facing set deliberately, not left to the seed. The hunter starts
@@ -11728,15 +11734,14 @@ public class SimTests {
 			TestNPC hunter = TestNPC.mindedPredator(12.0, 12.0, 0, body(13, 0.04, preySeeker()))
 					.withHeading(0); // +x, toward the rival
 			// Body-only grazers: born adult, no growth, no breeding, near enough
-			// to still. The rival is one of them wearing a predator's clade.
+			// to still. The rival is one of them wearing another clade.
 			TestNPC rival = TestNPC.grazer(13.5, 12.0, 0, body(9, 0.0005, null))
-					.withClade(Genome.Clade.PREDATOR);
+					.withClade(clade);
 			TestNPC quarry = TestNPC.grazer(5.0, 12.0, 0, body(9, 0.0005, null));
 			w.spawnEntity(hunter);
 			w.spawnEntity(rival);
 			w.spawnEntity(quarry);
-			assertTrue("the rival is counted as a hunter",
-					rival.ecoClade() == Genome.Clade.PREDATOR);
+			assertTrue("the rival is counted under its clade", rival.ecoClade() == clade);
 			assertTrue("and the quarry is not",
 					quarry.ecoClade() == Genome.Clade.HERBIVORE);
 
@@ -11747,6 +11752,20 @@ public class SimTests {
 			assertTrue("the hunter turns its back on the rival and kills the "
 					+ "herbivore behind it", quarry.isDead());
 			assertEquals("and never lays a tooth on the rival", 100, rival.getHealth());
+		}
+	}
+
+	/**
+	 * A living scavenger is spared like kin: a hunter passes the scavenger at
+	 * its side for the herbivore behind it. Scavengers stand at the kills, and
+	 * over seeds 7 and 3 a grazer stood a median 2.6-2.8 tiles from the hunter
+	 * at every scavenger kill, so the nearest-body scan took the scavenger only
+	 * because it was closer. Short of starvation, that is now no reason.
+	 */
+	static class AHunterPassesAScavengerForTheHerd extends AHunterIgnoresRivalsWhenSeekingPrey {
+		@Override
+		public void run() {
+			passesTheNearer(Genome.Clade.SCAVENGER);
 		}
 	}
 
@@ -15882,7 +15901,7 @@ public class SimTests {
 	 * lifts the taboo on eating one's own kind.
 	 */
 	static class StarvationDrivesCannibalism extends Scenario {
-		private int damageToRival(double hungerLevel, int reproCooldown) {
+		private int damageToRival(double hungerLevel, int reproCooldown, Genome.Clade clade) {
 			seed(12);
 			World w = room(16, 9);
 			Genome bigG = new Genome();
@@ -15893,7 +15912,8 @@ public class SimTests {
 			Genome smallG = new Genome();
 			smallG.size = 9;
 			smallG.speed = 0.0; // a smaller, stationary rival predator two tiles off
-			TestNPC small = TestNPC.predator(8.5, 4.5, 0, smallG).withReproCooldown(1_000_000);
+			TestNPC small = TestNPC.predator(8.5, 4.5, 0, smallG).withReproCooldown(1_000_000)
+					.withClade(clade);
 			int hp0 = small.getHealth();
 			w.spawnEntity(big);
 			w.spawnEntity(small);
@@ -15905,10 +15925,14 @@ public class SimTests {
 
 		@Override
 		public void run() {
-			int wellFed = damageToRival(0.2, 100000); // fed: leaves its own kind be
-			int starving = damageToRival(0.95, 0); // desperate: turns cannibal
+			int wellFed = damageToRival(0.2, 100000, Genome.Clade.PREDATOR); // fed: leaves its own kind be
+			int starving = damageToRival(0.95, 0, Genome.Clade.PREDATOR); // desperate: turns cannibal
 			assertEquals("a well-fed predator spares a smaller rival predator", 0, wellFed);
 			assertGreater("a starving predator turns on its own kind", starving, 0);
+			// A scavenger is spared on the same terms, and lifts the same way.
+			assertEquals("a well-fed predator spares a scavenger", 0,
+					damageToRival(0.2, 100000, Genome.Clade.SCAVENGER));
+			assertGreater("a starving predator takes one", damageToRival(0.95, 0, Genome.Clade.SCAVENGER), 0);
 		}
 	}
 
@@ -23407,6 +23431,7 @@ public class SimTests {
 				new GreedDecidesHowFarUpAHunterPunches(),
 				new PatienceIsWhenAHunterLetsGo(),
 				new AHunterIgnoresRivalsWhenSeekingPrey(),
+				new AHunterPassesAScavengerForTheHerd(),
 				new AHuntersPreferenceDecidesItsQuarry(),
 				new AHunterFinishesWhatItStarted(),
 				new APackDoesNotEatItself(),
