@@ -1009,9 +1009,10 @@ function renderInspectDebug(d: Record<string, any>): void {
       select(Number((n as HTMLElement).dataset.id), true)));
 }
 
-/** Who it is, as one line with no labels: species · role · gen N for a
+/** Who it is, as one line with no labels: role · species · gen N for a
  *  creature, kind · subtype for an object. First in the overview, above the
- *  scan, because it is the question a tap asks. A creature driven by a
+ *  scan, because it is the question a tap asks. Role first: it is what
+ *  the body does in the world, and the species names one lineage of it. A creature driven by a
  *  script rather than an evolved mind carries a badge; minded is the norm
  *  and says nothing. */
 /** An object's kind without its namespace, and its subtype only where
@@ -1023,7 +1024,7 @@ function objectName(d: Record<string, any>): string[] {
 
 function identityLine(d: Record<string, any>): string {
   const parts = d.role
-    ? [d.species, d.role, 'generation' in d ? `gen ${d.generation}` : '']
+    ? [d.role, d.species, 'generation' in d ? `gen ${d.generation}` : '']
     : objectName(d);
   const text = parts.filter(Boolean).map(p => esc(String(p))).join(' · ');
   const tag = d.role && d.minded === false ? ' <span class="bh-badge">scripted</span>' : '';
@@ -1036,6 +1037,9 @@ function identityLine(d: Record<string, any>): string {
  *  so everything relevant to those is here. */
 function overviewTab(d: Record<string, any>): string {
   const out = [identityLine(d)];
+  // A corpse's remains come before its scan: what killed it is the first
+  // thing asked of a body, and the scan of a dead one shows only its plan.
+  if (d.dead) out.push(remainsGroup(d));
   if (d.role) out.push('<div class="scan"></div>');
   if (d.role && !d.dead) {
     const life: string[] = [];
@@ -1043,17 +1047,20 @@ function overviewTab(d: Record<string, any>): string {
     life.push(row('age', d.age));
     if (d.juvenile) life.push(row('grown', d.grown));
     out.push(group('life', life));
-  } else if (d.dead) {
-    const rest: string[] = [];
-    if (d.diedOf) rest.push(row('died of', d.diedOf));
-    if (Number(d.age) >= 0) rest.push(row('age', d.age)); // a corpse reports -1
-    rest.push(...carcassRows(d));
-    if ('mass' in d) rest.push(row('mass', `${d.mass} × reference`));
-    out.push(group('remains', rest));
-  } else {
+  } else if (!d.dead) {
     out.push(group('state', objectRows(d)));
   }
   return out.join('');
+}
+
+/** What is left of a corpse: what killed it, and its meat. */
+function remainsGroup(d: Record<string, any>): string {
+  const rest: string[] = [];
+  if (d.diedOf) rest.push(row('died of', d.diedOf));
+  if (Number(d.age) >= 0) rest.push(row('age', d.age)); // a corpse reports -1
+  rest.push(...carcassRows(d));
+  if ('mass' in d) rest.push(row('mass', `${d.mass} × reference`));
+  return group('remains', rest);
 }
 
 /** The books and the body's state, for a living creature. */
