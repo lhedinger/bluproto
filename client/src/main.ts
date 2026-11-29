@@ -900,10 +900,12 @@ function renderTileInspect(d: Record<string, any>): void {
   showInspect('card');
 }
 
-// The inspector: the whole creature in ONE panel of tabs — attributes
-// (identity + status), genome, lineage (its family line, from the world's
-// birth registry), and mind (the evolvable program) for a creature that has a
-// brain. The tab survives re-polls and re-selection, so a viewer walking a
+// The inspector: the whole creature in ONE panel of tabs — overview (who it
+// is, its body scan, what it is doing), vitals (the books and the body's
+// state), genome, mind (the evolvable program) for a creature that has a
+// brain, and lineage (its career and family line, from the world's birth
+// registry). A corpse or an object has one tab, the overview, with what is
+// relevant to it. The tab survives re-polls and re-selection, so a viewer walking a
 // family tree stays on the lineage tab from body to body.
 //
 // The mind was a second panel that this one hid itself to open, with a "←
@@ -916,8 +918,8 @@ function renderTileInspect(d: Record<string, any>): void {
 // each other because the mind IS a gene — Genome.brain, copied and mutated with
 // the rest — and lineage had been wedged between the two, which put a family
 // tree in the middle of one creature's biology.
-type InspectTab = 'attributes' | 'body' | 'genome' | 'mind' | 'lineage';
-let inspectTab: InspectTab = 'attributes';
+type InspectTab = 'overview' | 'vitals' | 'genome' | 'mind' | 'lineage';
+let inspectTab: InspectTab = 'overview';
 /** The inspector's size, as the viewer last set it with the sizer -- or
  *  null until they have: then a phone opens it as the half sheet, so the
  *  creature it describes stays in view above it, and a wide screen opens it
@@ -930,20 +932,18 @@ let lineageFor = -1; // which entity lineageData describes
 /** The tabs this creature has. Mind appears only for a brained body: a tab
  *  that says "no brain" is a tab that wastes the reader's click. */
 function inspectTabsFor(d: Record<string, any>): InspectTab[] {
+  // A corpse or an object is one page: it has no books to watch, no mind
+  // to read, and what there is to know about it fits the overview.
+  if (!d.role || d.dead) return ['overview'];
   // Gated on there being a MIND, not on there being one particular substrate.
   // It asked `hasBrain`, which meant the LGP program, so a network-minded
   // creature was offered no mind tab and read as scripted.
   const minded = d.genome?.mind && d.genome.mind !== 'none';
-  // The body scan is for a creature: a thing with a trophic role and the
-  // four books. An item or a fixture has neither, and a tab of an empty
-  // outline would be a tab that wastes the click.
-  const body = d.role ? ['body' as InspectTab] : [];
-  // Genome and lineage are for something born. A crate, a morsel or a plate
-  // was built, and two tabs saying so would waste two clicks.
-  if (!d.genome) return ['attributes', ...body];
+  // Genome and lineage are for something born; a built body has neither.
+  if (!d.genome) return ['overview', 'vitals'];
   return minded
-    ? ['attributes', ...body, 'genome', 'mind', 'lineage']
-    : ['attributes', ...body, 'genome', 'lineage'];
+    ? ['overview', 'vitals', 'genome', 'mind', 'lineage']
+    : ['overview', 'vitals', 'genome', 'lineage'];
 }
 
 function renderInspectDebug(d: Record<string, any>): void {
@@ -951,15 +951,15 @@ function renderInspectDebug(d: Record<string, any>): void {
   const swatch = state.tracks.get(selectedId!)?.curr.rgb ?? 0x888888;
   const name = String(d.role ?? d.kind ?? 'entity').replace('npc.', '').replace('item.', '');
   const avail = inspectTabsFor(d);
-  // A body without a brain cannot show the mind tab; land on attributes rather
-  // than an empty panel when the viewer walks from a minded creature to one
-  // that is merely scripted.
-  if (!avail.includes(inspectTab)) inspectTab = 'attributes';
+  // A body without a brain cannot show the mind tab; land on the overview
+  // rather than an empty panel when the viewer walks from a minded creature
+  // to one that is merely scripted, or to a corpse.
+  if (!avail.includes(inspectTab)) inspectTab = 'overview';
   const tabs = avail.map(t =>
     `<button data-tab="${t}" class="${t === inspectTab ? 'on' : ''}">${t}</button>`).join('');
   let body = '';
-  if (inspectTab === 'attributes') body = attributesTab(d);
-  else if (inspectTab === 'body') body = '<div class="scan"></div>';
+  if (inspectTab === 'overview') body = overviewTab(d);
+  else if (inspectTab === 'vitals') body = vitalsTab(d);
   else if (inspectTab === 'genome') body = genomeTab(d);
   else if (inspectTab === 'lineage') body = lineageTab(d);
   else body = mindTab();
@@ -971,11 +971,16 @@ function renderInspectDebug(d: Record<string, any>): void {
   // panel, walking from one creature to the next, and a spell as a card with
   // debug off. Read back from the class it did not: the card had replaced it.
   showInspect(inspectPanelSize ?? (isCompact() ? 'half' : 'full'));
-  // The body tab is a canvas, not markup: the scan drawn at 4 px a cell with
-  // its callouts, from the same books the attributes tab lists as bars.
+  // The overview's scan is a canvas, not markup: drawn at 4 px a cell with
+  // its callouts, from the same books the vitals tab lists as bars.
   const scanHost = inspectEl.querySelector('.scan');
   if (scanHost) {
-    scanHost.appendChild(bodyScanCanvas(planFor(d.role), stateOf(d), 96, 48, 4, true));
+    // A corpse is sent none of the books, and stateOf would fill them in as
+    // sated: drawn with its callouts it read "hp 100" on a dead body. It is
+    // drawn as the plan alone, health at zero, with no numbers.
+    const st = stateOf(d);
+    if (d.dead) st.health = 0;
+    scanHost.appendChild(bodyScanCanvas(planFor(d.role), st, 96, 48, 4, !d.dead));
   }
   // The tab bar is chrome, so it stays put with the header rather than
   // scrolling away with the content — on a full genome dump or a mind listing
@@ -1004,44 +1009,78 @@ function renderInspectDebug(d: Record<string, any>): void {
       select(Number((n as HTMLElement).dataset.id), true)));
 }
 
-function attributesTab(d: Record<string, any>): string {
-  const identity = [
-    row('kind', d.kind),
-    d.subtype ? row('subtype', d.subtype) : '',
-    d.role ? row('role', d.role) : '',
-    // Four things the compact card showed and the full dump did not: species,
-    // how grown a juvenile is, which way round an attachment goes, and who is
-    // being hauled. A debug panel that shows LESS than the caption it replaces
-    // is the wrong way round, and each of these was simply never carried over.
+/** Who it is: for a creature its species, role and generation; for an
+ *  object its kind. First in the overview, above the scan, because it is
+ *  the question a tap asks. */
+function identityRows(d: Record<string, any>): string[] {
+  if (!d.role) return [row('kind', d.kind), d.subtype ? row('subtype', d.subtype) : ''];
+  return [
     d.species ? row('species', d.species) : '',
+    row('role', d.role),
+    'generation' in d ? row('generation', `gen ${d.generation}`) : '',
     'minded' in d ? row('minded', d.minded ? 'yes' : 'no') : '',
   ];
-  const status: string[] = [];
-  if (d.action) status.push(row('action', d.action));
-  if ('generation' in d) status.push(row('generation', `gen ${d.generation}`));
-  status.push(row('age', d.age));
-  if (d.stats) status.push(row('kills', d.stats.kills), row('children', d.stats.children));
-  if (d.juvenile) status.push(row('grown', d.grown));
-  status.push(...vitalsRows(d, true));
-  if ('light' in d) status.push(row('climate', climateText(d)));
-  if (d.diedOf) status.push(row('died of', d.diedOf));
-  status.push(...carcassRows(d));
-  status.push(...holdRows(d));
-  if ('mass' in d) status.push(row('mass', `${d.mass} × reference`));
+}
+
+/** The first tab: identity, the body scan for anything with a body plan,
+ *  then what it is doing (a creature), what is left of it (a corpse) or its
+ *  state (an object). The overview is the only tab a corpse or object has,
+ *  so everything relevant to those is here. */
+function overviewTab(d: Record<string, any>): string {
+  const out = [group('identity', identityRows(d))];
+  if (d.role) out.push('<div class="scan"></div>');
+  if (d.role && !d.dead) {
+    const life: string[] = [];
+    if (d.action) life.push(row('action', d.action));
+    life.push(row('age', d.age));
+    if (d.juvenile) life.push(row('grown', d.grown));
+    out.push(group('life', life));
+  } else if (d.dead) {
+    const rest: string[] = [];
+    if (d.diedOf) rest.push(row('died of', d.diedOf));
+    if (Number(d.age) >= 0) rest.push(row('age', d.age)); // a corpse reports -1
+    rest.push(...carcassRows(d));
+    if ('mass' in d) rest.push(row('mass', `${d.mass} × reference`));
+    out.push(group('remains', rest));
+  } else {
+    out.push(group('state', objectRows(d)));
+  }
+  return out.join('');
+}
+
+/** The books and the body's state, for a living creature. */
+function vitalsTab(d: Record<string, any>): string {
+  const body: string[] = [];
+  if ('mass' in d) body.push(row('mass', `${d.mass} × reference`));
+  if ('light' in d) body.push(row('climate', climateText(d)));
+  body.push(...holdRows(d));
   const fl: string[] = [];
-  if (d.dead) fl.push('dead');
   if (d.flying) fl.push('flying');
   if (d.carrying) fl.push('carrying cargo');
-  if (fl.length) status.push(row('flags', fl.join(', ')));
-  if ('edible' in d) status.push(row('edible', d.edible ? 'yes' : 'no'));
-  if ('durability' in d) status.push(row('durability', d.durability));
-  if (d.state) status.push(row('state', d.state));
-  if ('span' in d) status.push(row('span', d.span));
-  if ('pressed' in d) status.push(row('pressed', d.pressed ? 'yes' : 'no'));
-  if ('wiredTo' in d) status.push(row('wired to', `#${d.wiredTo}`));
-  if ('strength' in d) status.push(row('strength', d.strength));
-  if ('broods' in d) status.push(row('broods', d.broods));
-  return group('identity', identity) + group('status', status);
+  if (fl.length) body.push(row('flags', fl.join(', ')));
+  return group('vitals', vitalsRows(d, true)) + group('body', body);
+}
+
+/** What an object is and how it stands: food, crates, plates, nests. */
+function objectRows(d: Record<string, any>): string[] {
+  const out: string[] = [];
+  if (d.action) out.push(row('action', d.action));
+  if ('age' in d) out.push(row('age', d.age));
+  const fl: string[] = [];
+  if (d.flying) fl.push('flying');
+  if (d.carrying) fl.push('carrying cargo');
+  if (fl.length) out.push(row('flags', fl.join(', ')));
+  out.push(...holdRows(d));
+  if ('edible' in d) out.push(row('edible', d.edible ? 'yes' : 'no'));
+  if ('durability' in d) out.push(row('durability', d.durability));
+  if (d.state) out.push(row('state', d.state));
+  if ('span' in d) out.push(row('span', d.span));
+  if ('pressed' in d) out.push(row('pressed', d.pressed ? 'yes' : 'no'));
+  if ('wiredTo' in d) out.push(row('wired to', `#${d.wiredTo}`));
+  if ('strength' in d) out.push(row('strength', d.strength));
+  if ('broods' in d) out.push(row('broods', d.broods));
+  if ('mass' in d) out.push(row('mass', `${d.mass} × reference`));
+  return out;
 }
 
 /**
@@ -1189,6 +1228,14 @@ function glycogenRow(d: Record<string, any>): string {
  *  ends either at a true root (world-seeded, or the steward reseeding a
  *  wiped-out niche) or where the registry's memory fades. */
 function lineageTab(d: Record<string, any>): string {
+  // The career first: what this body has done, before where it came from.
+  const career = d.stats
+    ? group('career', [row('kills', d.stats.kills), row('children', d.stats.children)]) : '';
+  return career + familyTree(d);
+}
+
+/** The family line, from the world's birth registry. */
+function familyTree(d: Record<string, any>): string {
   if (lineageFor !== d.id) {
     lineageFor = d.id;
     lineageData = null;
