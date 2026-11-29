@@ -291,7 +291,7 @@ public final class ProcCreature {
 	 * still looking at the old body — the shape fixed on the server and wrong in the
 	 * browser, which is the most confusing way for a fix to fail.
 	 */
-	private static final int RENDER_VERSION = 4;
+	private static final int RENDER_VERSION = 5;
 
 	/** Packs everything about a phenotype that affects the pixels into a key. Public
 	 *  so the web layer can name a phenotype's atlas by the same stable id the live
@@ -447,6 +447,9 @@ public final class ProcCreature {
 			double la0 = -(ext[0] - inset) * sA, la1 = (ext[1] - inset) * sA;
 			for (int i = 0; i < pairs; i++) {
 				double la = pairs == 1 ? (la0 + la1) / 2 : lerp(la0, la1, i / (double) (pairs - 1));
+				if (ph.form == 0) { // a pear narrows: each leg roots at the flank beside it
+					half = (pearHalf(ph, la / sA) + 0.1) * sP;
+				}
 				double drive = 0.55 + 0.45 * Math.sin(phase + i * 2.1);
 				for (double e = half; e <= half + len * drive; e += 0.7) {
 					stampMod(g, ox, oy, px, w0(la, e, ux, rx), w1(la, e, uy, ry), limb, m, seed);
@@ -524,10 +527,10 @@ public final class ProcCreature {
 	// A body is not inked: its plan is CARVED into a relief and the relief is lit.
 	// Height rises from the outline as a dome; the plan presses into it -- a
 	// scavenger's segments as arched grooves of uneven pitch that fade toward the
-	// flanks, a hunter's head and thorax as grooves and its back as a valley, a
-	// snail's shell (the even grazers) as a dome ringed by a groove, a slug's mantle
-	// (the odd ones) as a swell, a parasite's mouth-shield as a boss beside two
-	// dimples -- and the genome's core and pattern marks become a dimple, a bump,
+	// flanks, a hunter's claws cut off at its front and its back as a valley, a
+	// parasite's head as a dome above a neck; a grazer is the plain dome its pear
+	// makes (a shell over the rear read as a head, and the grazer walked backwards)
+	// -- and the genome's core and pattern marks become a dimple, a bump,
 	// a keel groove. The sun is overhead-north (§4): a slope facing north is lit,
 	// one facing south sunk, the flanks rimmed. The light picks a step on a FIVE-
 	// step ramp, ordered-dithered between neighbours (§2, §3: no in-betweens), and a
@@ -609,15 +612,6 @@ public final class ProcCreature {
 			for (double gu : grooves) {
 				double du = u - gu + 0.5 * vn * vn;
 				z -= 0.5 * Math.exp(-du * du / 0.35) * (1 - 0.6 * vn);
-			}
-			if (ph.form == 0 && ph.variant % 2 == 0) { // a snail's shell
-				double sc = u0 + 0.42 * len, rad = Math.min(w * 1.15, 0.4 * len), d = Math.hypot(u - sc, v);
-				if (d <= rad) {
-					z += 0.6 * Math.sqrt(1 - d / rad);
-				}
-				z -= 0.45 * Math.exp(-sq(d - rad) / 0.35);
-			} else if (ph.form == 0 && u > u1 - 0.55 * len && u < u1 - 0.18 * len) { // a slug's mantle
-				z += 0.3 * (1 - vn);
 			}
 			double xo = p / 128 - 32, yo = p % 128 - 32, uo = xo * ux + yo * uy;
 			if (ph.form == 4) { // the claws cut off at the body's front, a valley down its back
@@ -715,13 +709,8 @@ public final class ProcCreature {
 		case 5:
 			return new double[] { r + 0.6, r + 0.6, r + 0.6 };
 		default:
-			switch (v) {
-			case 1: return new double[] { r + 1.9, r + 1.9, Math.max(0.7, r - 0.7) };
-			case 2: return new double[] { r + 0.3, r + 0.3, r + 0.3 };
-			case 4: return new double[] { Math.max(0.9, r - 0.4), Math.max(0.9, r - 0.4), r + 0.7 };
-			case 7: return new double[] { r * 1.34, r * 1.28, r * 0.72 };
-			default: return new double[] { r + 0.8, r + 0.8, Math.max(0.7, r - 0.3) };
-			}
+			double[] q = pear(ph);
+			return new double[] { q[1] - q[0], q[3] + q[4], Math.max(q[2], q[4]) };
 		}
 	}
 
@@ -781,6 +770,32 @@ public final class ProcCreature {
 	 * the shoulder and tapering back -- a triangle, and it read as an arrowhead, not
 	 * an animal. Its variants are longer, broader, slimmer, and in the claws.
 	 */
+	/**
+	 * The grazer's body: a PEAR, {rear centre, rear half-length, rear half-width,
+	 * front centre, front radius} -- a broad rear and a narrower front lobe, so the
+	 * heading reads from the outline at every facing. It was an ellipse, 4.8 by 3.7
+	 * art-px at r = 4: near enough round that a grazer seemed to walk backwards
+	 * whenever the relief raised its rear. The variants are longer, rounder,
+	 * broader, waisted, and in the horns, stub tail and frill.
+	 */
+	private static double[] pear(Phenotype ph) {
+		int r = ph.r;
+		switch (ph.variant) {
+		case 1: return new double[] { -0.6 * r, 0.95 * r, 0.65 * r, 0.75 * r, 0.4 * r + 0.2 }; // long
+		case 2: return new double[] { -0.3 * r, 0.95 * r, 0.95 * r, 0.6 * r, 0.42 * r + 0.2 }; // round
+		case 4: return new double[] { -0.45 * r, 0.8 * r, 1.05 * r, 0.6 * r, 0.6 * r + 0.2 }; // broad
+		case 7: return new double[] { -0.65 * r, 0.65 * r, 0.65 * r, 0.75 * r, 0.5 * r + 0.2 }; // waisted
+		default: return new double[] { -0.45 * r, 0.85 * r, 0.85 * r, 0.6 * r, 0.55 * r + 0.2 };
+		}
+	}
+
+	/** Half the grazer's width at {@code la} along it: where its legs root. */
+	private static double pearHalf(Phenotype ph, double la) {
+		double[] q = pear(ph);
+		double a = 1 - sq((la - q[0]) / q[1]), b = q[4] * q[4] - sq(la - q[3]);
+		return Math.max(a > 0 ? q[2] * Math.sqrt(a) : 0, b > 0 ? Math.sqrt(b) : 0);
+	}
+
 	private static double[] oval(Phenotype ph) {
 		int r = ph.r;
 		switch (ph.variant) {
@@ -924,14 +939,11 @@ public final class ProcCreature {
 			int q = (int) Math.floor((Math.atan2(pe, la) + Math.PI) / (2 * Math.PI) * 6);
 			double pr = r + 0.6 * (hash(q, seed, 4) - 0.5) * 2 + 0.5 * Math.sin(phase + q);
 			return la * la + pe * pe <= pr * pr;
-		default: // the grazer's ellipse, and what an ellipse can become
-			switch (v) {
-			case 1: return ellipse(la, pe, r + 1.9, Math.max(0.7, r - 0.7));
-			case 2: return ellipse(la, pe, r + 0.3, r + 0.3);
-			case 4: return ellipse(la, pe, Math.max(0.9, r - 0.4), r + 0.7);
-			case 7: return disc(la, pe, r * 0.62, 0, r * 0.66) || disc(la, pe, -r * 0.62, 0, r * 0.72);
-			default: return ellipse(la, pe, r + 0.8, Math.max(0.7, r - 0.3));
-			}
+		default: { // the grazer: a pear (see pear())
+			double[] pq = pear(ph);
+			return ellipse(la - pq[0], pe, pq[1], pq[2]) || disc(la, pe, pq[3], 0, pq[4])
+					|| (v == 7 && ellipse(la - (pq[0] + pq[3]) / 2, pe, (pq[3] - pq[0]) / 2, 0.3 * r));
+		}
 		}
 	}
 

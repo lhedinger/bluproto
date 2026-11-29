@@ -325,20 +325,23 @@ One sun, straight overhead-north. The grammar:
   (squash/stretch/offset/tint/dissolve — lunge, hurt, eat, court, alarm,
   spawn, death). State changes are envelopes over the same body, never
   separate sprites.
-- **The plans' outlines**: a grazer is an ellipse, a scavenger a chain of
+- **The plans' outlines**: a grazer is a **pear** -- a broad rear, a narrower
+  front lobe (`pear`) -- a scavenger a chain of
   segments, a hunter an oval behind **two claws** (`oval`), a parasite a
   **comma** -- a round head and a tapering, wagging tail (`head`). The hunter was
   a wedge, and a triangle read as an arrowhead, not an animal; the parasite was
-  a disc, and a disc among ellipses read as a small grazer. Both were chosen
+  a disc, and a disc among ellipses read as a small grazer; the grazer was an
+  ellipse 4.8 by 3.7 art-px, round enough that its heading did not read at all.
+  All three were chosen
   from abstract sheets after organic ones (insects, amphibians) read as too
   detailed at a body's size: the outline names the role, the relief does the rest.
 - **A body is carved, not inked.** Its plan is pressed into a relief and the
   relief is lit (`ProcCreature.relief`): height rises from the outline as a
   dome; a scavenger's segments are arched grooves of uneven pitch that fade
-  toward the flanks, a hunter's head and thorax are grooves with a valley down
-  its back, an even grazer carries a snail's shell (a dome ringed by a groove)
-  and an odd one a slug's mantle (a swell), a parasite a mouth-shield boss and
-  two dimples; the genome's core and pattern become a dimple, a bump or a keel
+  toward the flanks, a hunter's claws are cut off at its front with a valley
+  down its back, a parasite's head is a dome above a neck, and a grazer is the
+  plain dome of its pear (a snail's shell over its rear read as a head, and the
+  grazer seemed to walk backwards); the genome's core and pattern become a dimple, a bump or a keel
   groove. The sun is the world's (§4, overhead-north). The light picks a step
   on a **five-step ramp** -- deep, shade, base, lit, crest, all `shade` or
   `mixWhite` of the base so the neutral atlas re-tints exactly -- ordered-

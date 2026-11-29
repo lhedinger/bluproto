@@ -845,7 +845,7 @@ const plans = section('Body plans',
 // the body differs.
 const variantSections: Record<string, HTMLElement> = {};
 for (const [clade, blurb] of [
-  ['herbivore', 'The grazer\'s ellipse and its variants.'],
+  ['herbivore', 'The grazer\'s pear: a broad rear, a narrower front — longer, rounder, broader, waisted, horned, tailed, frilled.'],
   ['predator', 'An oval behind two claws: longer, broader, slimmer, fanged, snouted.'],
   ['scavenger', 'The segmented body, with more or fewer segments.'],
   ['parasite', 'A round head and a tapering tail: ringed, spiked, hooked, oval, flat, twin-tailed.'],
