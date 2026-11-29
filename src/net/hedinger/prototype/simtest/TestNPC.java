@@ -2023,6 +2023,9 @@ public class TestNPC extends NPC {
 	 * (see {@link #biteDamage}), so the kill takes proportionally longer.</li>
 	 * <li><b>Rivals.</b> Left alone unless desperate — eating one's own kind is a
 	 * starvation measure, not everyday hunting.</li>
+	 * <li><b>Scavengers.</b> Spared on the same terms as rivals while alive:
+	 * they stand at the kills, nearer than the herd around them. Their
+	 * carcasses are meat like any other.</li>
 	 * <li><b>Parasites.</b> Ignored outright, at any hunger: too small and too
 	 * foul to be worth a bite. Nothing preys on them — their checks are the
 	 * host's bucking and their own four books.</li>
@@ -2052,7 +2055,13 @@ public class TestNPC extends NPC {
 		if (n.getSize() > preyCeiling()) {
 			return false;
 		}
-		return cannibal || !kin;
+		// A living scavenger is spared on the same terms as kin. The scan takes the
+		// nearest body, and scavengers stand where hunters have just killed: over
+		// seeds 7 and 3 a grazer stood a median 2.6-2.8 tiles from the hunter at
+		// every scavenger kill, so the grazers were there and the scavenger was
+		// simply closer. Its carcass stays fair game.
+		boolean scavenger = nicheOf(n) != null && nicheOf(n).scavenges();
+		return cannibal || !(kin || scavenger);
 	}
 
 	/**
