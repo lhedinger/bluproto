@@ -91,6 +91,15 @@ public final class SimulationRunner {
 
 	/** One tick: drain+apply+log queued commands, step the world, snapshot. */
 	public synchronized void tickOnce() {
+		long entry = System.nanoTime();
+		if (callNanos != 0) { // the loop's own ticks: how long the lock kept it out
+			stalls.record(entry, entry - callNanos, LOCK);
+			callNanos = 0;
+		}
+		if (lastEntry != 0) {
+			stalls.record(entry, entry - lastEntry, GAP);
+		}
+		lastEntry = entry;
 		SimCommand c;
 		while ((c = pending.poll()) != null) {
 			c.apply(world);
@@ -99,7 +108,9 @@ public final class SimulationRunner {
 		long t0 = System.nanoTime();
 		world.think();
 		WorldSnapshot s = WorldSnapshot.of(world);
-		recordTickTime(System.nanoTime() - t0);
+		long cost = System.nanoTime() - t0;
+		recordTickTime(cost);
+		stalls.record(t0, cost, TICK);
 		latest = s;
 		for (SnapshotListener l : listeners) {
 			l.onTick(s);
@@ -112,6 +123,56 @@ public final class SimulationRunner {
 	private final long[] tickNanos = new long[TICK_WINDOW];
 	private int tickIdx = 0;
 	private long ticksTimed = 0;
+
+	// ---- stalls (worst case over the last minute) --------------------------
+	//
+	// The mean above hides what a viewer sees as lag: a world can average 33
+	// ticks a second and still stop for a second at a time, catching up after.
+	// So the worst of three things, per second, over the last minute: the gap
+	// between one tick's start and the next (anything that stopped the world),
+	// a tick's own cost (the sim being slow), and how long the loop waited for
+	// the runner's lock (another thread holding the world). A gap with neither a
+	// long tick nor a long wait behind it is the JVM -- a collection, or the CPU
+	// given to another thread.
+
+	static final int GAP = 0, TICK = 1, LOCK = 2;
+	private volatile long callNanos = 0;
+	private long lastEntry = 0;
+	private final Worst stalls = new Worst();
+
+	/** Worst gap, tick and lock wait of the last minute, in milliseconds. */
+	public double[] worstMillis() {
+		return stalls.worst(System.nanoTime());
+	}
+
+	/** Per-second maxima of the three measures, kept for 60 seconds. */
+	static final class Worst {
+		private final long[] second = new long[60];
+		private final long[][] max = new long[60][3];
+
+		synchronized void record(long at, long nanos, int kind) {
+			long s = at / 1_000_000_000L;
+			int i = (int) (s % 60);
+			if (second[i] != s) {
+				second[i] = s;
+				max[i] = new long[3];
+			}
+			max[i][kind] = Math.max(max[i][kind], nanos);
+		}
+
+		synchronized double[] worst(long now) {
+			long s = now / 1_000_000_000L;
+			double[] out = new double[3];
+			for (int i = 0; i < 60; i++) {
+				if (s - second[i] < 60) {
+					for (int k = 0; k < 3; k++) {
+						out[k] = Math.max(out[k], max[i][k] / 1_000_000.0);
+					}
+				}
+			}
+			return out;
+		}
+	}
 
 	private void recordTickTime(long nanos) {
 		tickNanos[tickIdx] = nanos;
@@ -234,6 +295,7 @@ public final class SimulationRunner {
 	 */
 	private boolean tickGuarded() {
 		try {
+			callNanos = System.nanoTime();
 			tickOnce();
 			consecutiveErrors = 0;
 			return true;

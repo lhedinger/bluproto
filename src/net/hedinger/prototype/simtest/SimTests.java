@@ -10455,6 +10455,31 @@ public class SimTests {
 	 * and the clock continue. The restored world then runs. A save that
 	 * cannot mean the same thing -- another world size -- is refused whole.
 	 */
+	/**
+	 * The runner reports the worst of the last minute, not only the mean: a world
+	 * can average its budget and still stand still for a second at a time, which
+	 * is what a viewer sees as lag. A tick's cost and the gap between ticks are
+	 * both measured, and a stall is reported at its own length.
+	 */
+	static class TheRunnerReportsItsWorstStall extends Scenario {
+		@Override
+		public void run() {
+			net.hedinger.prototype.sim.SimulationRunner r = new net.hedinger.prototype.sim.SimulationRunner(
+					net.hedinger.prototype.sim.Worlds.demo(5, 32, 24));
+			r.advance(5);
+			double[] w = r.worstMillis();
+			assertTrue("a tick has a cost", w[1] > 0);
+			try {
+				Thread.sleep(120);
+			} catch (InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			r.advance(1);
+			w = r.worstMillis();
+			assertTrue("the gap reads as the stall it was (" + w[0] + " ms)", w[0] >= 110);
+		}
+	}
+
 	static class AWorldSurvivesADeploy extends Scenario {
 		@Override
 		public void run() {
@@ -23475,6 +23500,7 @@ public class SimTests {
 				new WaterWetsTheAirAndSunAndHeatDryIt(),
 				new ClimateIsReadOffTheGround(),
 				new SameSeedSameOutcome(),
+				new TheRunnerReportsItsWorstStall(),
 				new AWorldSurvivesADeploy(),
 				new AnIdIsASpawnCount(),
 				new FoundersAreGreyAndColourIsDrift(),

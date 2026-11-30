@@ -129,6 +129,24 @@ public final class ServerMain {
 			// Keeping up is a claim about a world that is running. A stopped one is
 			// not keeping up with anything.
 			body.put("keepingUp", ticking && tickMs < budgetMs);
+			// The worst of the last minute, which the mean hides: a world can average
+			// its budget and still stop for a second at a time. gapMs is the longest
+			// the world stood still, tickMs the costliest tick, lockMs the longest the
+			// loop waited for another thread to give the world back; gc is the JVM's
+			// collections since boot, read twice to see a pause land.
+			double[] worst = host.runner().worstMillis();
+			java.util.Map<String, Object> w = new java.util.LinkedHashMap<String, Object>();
+			w.put("gapMs", Math.round(worst[0] * 10) / 10.0);
+			w.put("tickMs", Math.round(worst[1] * 10) / 10.0);
+			w.put("lockMs", Math.round(worst[2] * 10) / 10.0);
+			body.put("worstLastMinute", w);
+			long gcMs = 0, gcCount = 0;
+			for (java.lang.management.GarbageCollectorMXBean gc
+					: java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
+				gcMs += Math.max(0, gc.getCollectionTime());
+				gcCount += Math.max(0, gc.getCollectionCount());
+			}
+			body.put("gc", java.util.Map.of("ms", gcMs, "count", gcCount));
 			body.put("tickErrors", host.runner().tickErrorCount());
 			body.put("tickError", died == null ? null
 					: died.getClass().getName() + (died.getMessage() == null
