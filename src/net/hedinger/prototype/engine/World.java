@@ -1904,6 +1904,9 @@ public class World {
 		if (goal == -1) {
 			return new Stack<Integer>();
 		}
+		if (start != goal && sealedOff(start, goal, throughDoors, clearance)) {
+			return new Stack<Integer>();
+		}
 		HashSet<Integer> closedset = new HashSet<Integer>();
 		HashSet<Integer> openset = new HashSet<Integer>();
 		HashMap<Integer, Integer> camefrom = new HashMap<Integer, Integer>();
@@ -1953,6 +1956,79 @@ public class World {
 			}
 		}
 		return new Stack<Integer>();
+	}
+
+	/**
+	 * How many tiles {@link #sealedOff} may visit before it stops looking: a
+	 * pocket bigger than this is searched by the full A* as before.
+	 */
+	static final int POCKET = 600;
+
+	/** Tiles the last {@link #sealedOff} visited: for tests. */
+	public int lastPocketVisits;
+
+	/**
+	 * Whether the goal sits in a small pocket of the tile graph that the start
+	 * cannot get into: a flood BACK from the goal over the edges that lead into
+	 * it, capped at {@link #POCKET} tiles, that runs out of ways in first.
+	 *
+	 * <p>A failed A* has to prove a negative, and its only proof is to search
+	 * everything reachable from the start -- on the live world, every floor of a
+	 * 2,500-body map, half a second a time. A body out of reach is nearly always
+	 * in a SMALL place: a crawl duct, a shard bed, a room whose only way in is a
+	 * duct. Flooding from that side exhausts the pocket in a few hundred tiles
+	 * and says so. Measured: the steward's drone routed three times, on three
+	 * consecutive ticks, at each animal it could not reach, and the live world
+	 * stood still for a second and a half each time.
+	 *
+	 * <p>Back over the edges INTO each tile, because the graph is directed: a
+	 * ramp is an edge up from its foot with no edge back (the way down is the
+	 * RAMPDOWN beside it), and a body can step out of a wall it is caught in but
+	 * not into one. A tile leads in if it is one of the eight around on the same
+	 * floor, or a ramp on the floor above or below, and lists this tile among
+	 * its own neighbours -- the same rule the A* walks forward.
+	 */
+	private boolean sealedOff(int start, int goal, boolean throughDoors, int clearance) {
+		HashSet<Integer> seen = new HashSet<Integer>();
+		java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<Integer>();
+		seen.add(goal);
+		queue.add(goal);
+		while (!queue.isEmpty()) {
+			if (seen.size() > POCKET) {
+				lastPocketVisits = seen.size();
+				return false; // a big place: let the A* decide
+			}
+			int h = queue.poll();
+			int c = hashCol(h), r = hashRow(h), l = hashLvl(h);
+			for (int dz = -1; dz <= 1; dz++) {
+				for (int dy = -1; dy <= 1; dy++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						int nc = c + dx, nr = r + dy, nl = l + dz;
+						if ((dx == 0 && dy == 0 && dz == 0) || !isValid(nc, nr, nl)) {
+							continue;
+						}
+						if (dz != 0) {
+							Tile.TileType ty = getTile(nc, nr, nl).getType();
+							if (ty != (dz < 0 ? Tile.TileType.TYPE_RAMPUP : Tile.TileType.TYPE_RAMPDOWN)) {
+								continue; // only a ramp joins two floors
+							}
+						}
+						int n = hashCode(nc, nr, nl);
+						if (seen.contains(n) || !getNeighbors(n, throughDoors, clearance).contains(h)) {
+							continue;
+						}
+						if (n == start) {
+							lastPocketVisits = seen.size();
+							return false;
+						}
+						seen.add(n);
+						queue.add(n);
+					}
+				}
+			}
+		}
+		lastPocketVisits = seen.size();
+		return true;
 	}
 
 	private Stack<Integer> buildStack(HashMap<Integer, Integer> camefrom, int node) {

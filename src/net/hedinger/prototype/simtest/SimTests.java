@@ -10461,6 +10461,32 @@ public class SimTests {
 	 * is what a viewer sees as lag. A tick's cost and the gap between ticks are
 	 * both measured, and a stall is reported at its own length.
 	 */
+	/**
+	 * A goal in a sealed pocket is refused at the pocket's size, not the map's.
+	 * A failed route search used to flood everything the start could reach to
+	 * prove the negative -- half a second a time on the live world, three ticks
+	 * in a row each time the steward's drone tried for an animal in a refuge.
+	 */
+	static class ASealedGoalIsRefusedCheaply extends Scenario {
+		@Override
+		public void run() {
+			World w = room(60, 40);
+			// a 3x3 floor pocket at (40..42, 20..22), walled in all round
+			for (int x = 39; x <= 43; x++) {
+				for (int y = 19; y <= 23; y++) {
+					boolean inside = x >= 40 && x <= 42 && y >= 20 && y <= 22;
+					w.setTile(x, y, 0, inside ? Tile.TileType.TYPE_FLOOR : Tile.TileType.TYPE_WALL);
+				}
+			}
+			java.util.Stack<Integer> p = w.findPath(5.5, 5.5, 0, 41.5, 21.5, 0);
+			assertTrue("no route into a sealed pocket", p == null || p.isEmpty());
+			assertTrue("found out by searching the pocket (" + w.lastPocketVisits + " tiles), not the map",
+					w.lastPocketVisits <= 30); // the pocket and the wall round it
+			java.util.Stack<Integer> q = w.findPath(5.5, 5.5, 0, 30.5, 30.5, 0);
+			assertTrue("an open goal still gets its route", q != null && !q.isEmpty());
+		}
+	}
+
 	static class TheRunnerReportsItsWorstStall extends Scenario {
 		@Override
 		public void run() {
@@ -23506,6 +23532,7 @@ public class SimTests {
 				new WaterWetsTheAirAndSunAndHeatDryIt(),
 				new ClimateIsReadOffTheGround(),
 				new SameSeedSameOutcome(),
+				new ASealedGoalIsRefusedCheaply(),
 				new TheRunnerReportsItsWorstStall(),
 				new AWorldSurvivesADeploy(),
 				new AnIdIsASpawnCount(),
