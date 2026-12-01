@@ -107,10 +107,14 @@ public final class SimulationRunner {
 		}
 		long t0 = System.nanoTime();
 		world.think();
+		long t1 = System.nanoTime();
 		WorldSnapshot s = WorldSnapshot.of(world);
 		long cost = System.nanoTime() - t0;
 		recordTickTime(cost);
 		stalls.record(t0, cost, TICK);
+		if (cost >= SLOW_TICK_NANOS) {
+			recordSlow(world.lastProfile(), System.nanoTime() - t1, cost, s.entities().size());
+		}
 		latest = s;
 		for (SnapshotListener l : listeners) {
 			l.onTick(s);
@@ -139,6 +143,48 @@ public final class SimulationRunner {
 	private volatile long callNanos = 0;
 	private long lastEntry = 0;
 	private final Worst stalls = new Worst();
+
+	// ---- slow ticks (where a long one spent its time) -----------------------
+
+	/** A tick this long is kept with its profile: eight budgets' worth. */
+	static final long SLOW_TICK_NANOS = 250_000_000L;
+	private static final int SLOW_KEPT = 10;
+	private final java.util.ArrayDeque<java.util.Map<String, Object>> slow = new java.util.ArrayDeque<>();
+
+	private static double ms(long nanos) {
+		return Math.round(nanos / 100_000.0) / 10.0;
+	}
+
+	private void recordSlow(World.TickProfile p, long snapshotNanos, long cost, int entities) {
+		java.util.Map<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+		m.put("at", java.time.Instant.now().toString());
+		m.put("tick", p == null ? world.getTick() : p.tick());
+		m.put("ms", ms(cost));
+		m.put("entities", entities);
+		if (p != null) {
+			m.put("censusMs", ms(p.censusNanos()));
+			m.put("entitiesMs", ms(p.entitiesNanos()));
+			m.put("worstEntityMs", ms(p.worstEntityNanos()));
+			m.put("worstEntity", p.worstEntity());
+			m.put("bookkeepingMs", ms(p.bookkeepingNanos()));
+			m.put("levelsMs", ms(p.levelsNanos()));
+			m.put("closingCensusMs", ms(p.closingCensusNanos()));
+		}
+		m.put("snapshotMs", ms(snapshotNanos));
+		synchronized (slow) {
+			if (slow.size() == SLOW_KEPT) {
+				slow.removeFirst();
+			}
+			slow.addLast(m);
+		}
+	}
+
+	/** The last few ticks that ran past {@link #SLOW_TICK_NANOS}, oldest first, by phase. */
+	public java.util.List<java.util.Map<String, Object>> slowTicks() {
+		synchronized (slow) {
+			return new java.util.ArrayList<>(slow);
+		}
+	}
 
 	/** Worst gap, tick and lock wait of the last minute, in milliseconds. */
 	public double[] worstMillis() {

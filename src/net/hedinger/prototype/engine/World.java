@@ -530,16 +530,27 @@ public class World {
 	}
 
 	public void think() {
+		long t0 = System.nanoTime();
 		tick++;
 		census = Census.build(this);
+		long t1 = System.nanoTime();
 		int removecount = 0;
+		long worst = 0;
+		Entity worstEntity = null;
 		for (Entity e : entities.values()) {
 			if (e != null) {
+				long s = System.nanoTime();
 				if (!e.run()) {
 					removecount++;
 				}
+				long d = System.nanoTime() - s;
+				if (d > worst) {
+					worst = d;
+					worstEntity = e;
+				}
 			}
 		}
+		long t2 = System.nanoTime();
 
 		for (Entity e : entities.values()) {
 			if (e != null) {
@@ -558,10 +569,12 @@ public class World {
 		}
 
 		admitSpawns();
+		long t3 = System.nanoTime();
 
 		for (int z = 0; z < lvls; z++) {
 			levels[z].think(this);
 		}
+		long t4 = System.nanoTime();
 		// The census again, now the tick is over: a reader between ticks -- the
 		// viewer's pheromone field, a scenario that deposits and looks -- sees
 		// what the world holds, not what it held at the tick's start; the
@@ -571,6 +584,28 @@ public class World {
 		// the start still builds one so a body killed or moved between ticks
 		// by a hand outside the world is counted where it now stands.
 		census = Census.build(this);
+		long t5 = System.nanoTime();
+		profile = new TickProfile(tick, t1 - t0, t2 - t1, worst,
+				worstEntity == null ? "" : worstEntity.getClass().getSimpleName() + " #" + worstEntity.getID(),
+				t3 - t2, t4 - t3, t5 - t4);
+	}
+
+	/**
+	 * Where the last tick's time went, by phase: the census, the entities' run
+	 * (and the one costliest body in it), the bookkeeping after, the levels'
+	 * own think, and the closing census. Kept so a tick that runs long can be
+	 * put down to a phase from outside -- the live world stood still for a
+	 * second at a time with no other thread holding it and no collector pause.
+	 */
+	public record TickProfile(long tick, long censusNanos, long entitiesNanos, long worstEntityNanos,
+			String worstEntity, long bookkeepingNanos, long levelsNanos, long closingCensusNanos) {
+	}
+
+	private TickProfile profile;
+
+	/** The last tick's profile, or null before the first. */
+	public TickProfile lastProfile() {
+		return profile;
 	}
 
 	/**

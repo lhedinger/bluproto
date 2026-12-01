@@ -10477,6 +10477,12 @@ public class SimTests {
 			r.advance(1);
 			w = r.worstMillis();
 			assertTrue("the gap reads as the stall it was (" + w[0] + " ms)", w[0] >= 110);
+			// and every tick leaves its profile, so a slow one can be put down to a phase
+			World.TickProfile p = r.world().lastProfile();
+			assertTrue("the last tick left a profile", p != null && p.tick() == r.world().getTick());
+			assertTrue("its entities' run is timed, and the costliest body named",
+					p.entitiesNanos() > 0 && p.worstEntityNanos() > 0 && !p.worstEntity().isEmpty());
+			assertTrue("no tick here is slow enough to keep", r.slowTicks().isEmpty());
 		}
 	}
 

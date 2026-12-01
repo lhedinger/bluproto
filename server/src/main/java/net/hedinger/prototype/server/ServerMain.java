@@ -140,6 +140,9 @@ public final class ServerMain {
 			w.put("tickMs", Math.round(worst[1] * 10) / 10.0);
 			w.put("lockMs", Math.round(worst[2] * 10) / 10.0);
 			body.put("worstLastMinute", w);
+			// The last few ticks that ran past a quarter second, each with where its
+			// time went (census, entities and the costliest one, levels, snapshot).
+			body.put("slowTicks", host.runner().slowTicks());
 			long gcMs = 0, gcCount = 0;
 			for (java.lang.management.GarbageCollectorMXBean gc
 					: java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()) {
