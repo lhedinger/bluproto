@@ -129,6 +129,24 @@ inventing new ones.
 
 One sun, straight overhead-north. The grammar:
 
+- **Below the ground, the light is the world's own.** A level under the
+  surface is lit by `Climate`'s light field, baked into its ground
+  (`LayerBaker.lightUnderground`): rock and unlit floor fall to 0.42 of their
+  colour, and where light gets in -- a hole, a shaft or open air in the floor
+  above, a ramp's mouth, a lit grating -- the floor is lit in **six flat
+  steps**: a tight core (the field to the 4th power) over a faint wide pool
+  (half the field's reach). Lit floor only loses its dark: **never brighter
+  than the same ground on the surface**. Rock is not lit. Light is never
+  painted white on the ground; the one exception is the **shaft** -- light in
+  the air, not on the floor -- a column of vertical lines on alternate
+  art-pixel columns rising north from an opening's north edge, each line
+  fading over its own length, over a faint haze. Ramps follow the field like
+  floor, and an up ramp is an opening (its top always is). What the browser
+  draws live over the bake follows the same rule: the moving water's marks
+  darken by it (`flow.ts`, `lightMul`), and glints show only on lit water --
+  a glint is light caught on water. Bodies are never darkened: a creature has
+  to be visible first.
+
 - **Raised things**: screen-**north edge lit** (ramp highlight, or ×1.3
   shade), screen-**south edge sunk** (×0.65), long flanks rimmed slightly dark
   (×0.78). Walls add a face band where mass fronts open ground to the south,
@@ -910,6 +928,16 @@ The precedents, so nobody pays twice:
   first**; pixel consistency is worth a lot, and not that. The specimen
   sheets are the record if the question is asked again with a way round it --
   drawing bodies larger than true size, which this world has so far refused.
+- **The light that looked solid** -- underground light went through soft
+  dithered pools (read as speckle), hard banded columns (read as a solid
+  object on the floor), warm lamps with stepped rings (read as fire) and
+  coloured halos before it settled. What made light read as light was
+  ADDING it to the paint rather than painting over it, so the floor's own
+  texture shows through; what kept it clean was six flat steps rather than
+  dither. Then two corrections from looking at it in the world: lit ground
+  brighter than the surface is wrong (only the shaft, light in the air, may
+  add white), and a row of openings whose lines all share one length ends
+  them on one horizontal, so each line takes its own.
 - **The patterns that were drawn on** -- the bodies were relit after the
   plants' grammar and given their animals' anatomy: a snail's spiral, a
   woodlouse's plates, a beetle's seam, a tick's shield. Inked as lines they read
