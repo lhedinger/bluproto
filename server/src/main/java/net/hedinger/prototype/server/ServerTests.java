@@ -88,6 +88,7 @@ public final class ServerTests {
 		vegetationFeedCarriesTheKind();
 		everyRungOfTheCactusLadderOccurs();
 		theBakeIsOpaqueExceptWhereYouCanSeeDown();
+		theUndergroundIsLitByItsOwnLight();
 		bandAndWholeBakeAgree();
 		theWaterMaskNamesEachWater();
 		theRiversFlowDownTheirOwnChannels();
@@ -699,6 +700,57 @@ public final class ServerTests {
 	 * (the PNG it first was) it landed after most of the chunks it was meant
 	 * to stand in for, and the whole point of it was gone.
 	 */
+	/**
+	 * Below the ground the bake is lit by the world's light field: unlit floor
+	 * and rock fall into the dark; the floor under a hole is as bright as it is
+	 * on the surface and never brighter; rock beside a lit floor stays dark; and
+	 * the only light ADDED to the paint is the shaft rising north of an opening.
+	 * The surface is not touched. (LayerBaker.lightUnderground.)
+	 */
+	static void theUndergroundIsLitByItsOwnLight() {
+		int cols = 16, rows = 12, ts = net.hedinger.prototype.engine.ResourceManager.tileSize, art = LayerBaker.CHUNK_PX;
+		net.hedinger.prototype.engine.World w = new net.hedinger.prototype.engine.World(cols, rows, 2);
+		for (int z = 0; z < 2; z++) {
+			for (int x = 0; x < cols; x++) {
+				for (int y = 0; y < rows; y++) {
+					w.setTile(x, y, z, net.hedinger.prototype.engine.Tile.TileType.TYPE_FLOOR);
+				}
+			}
+		}
+		w.setSurfaceZ(1);
+		w.setTile(8, 6, 1, net.hedinger.prototype.engine.Tile.TileType.TYPE_HOLE); // the opening
+		w.setTile(10, 6, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_WALL); // rock beside the lit floor
+		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(cols * ts, rows * ts,
+				java.awt.image.BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < img.getHeight(); y++) {
+			for (int x = 0; x < img.getWidth(); x++) {
+				img.setRGB(x, y, 0xFF808080);
+			}
+		}
+		java.awt.image.BufferedImage surface = new java.awt.image.BufferedImage(img.getColorModel(), img.copyData(null), false, null);
+		LayerBaker.lightUnderground(surface, w, 1, 0);
+		check("the surface is not touched", (surface.getRGB(ts * 3, ts * 3) & 0xFFFFFF) == 0x808080);
+		LayerBaker.lightUnderground(img, w, 0, 0);
+		java.util.function.BiFunction<Integer, Integer, Integer> red = (tx, ty) -> (img.getRGB(tx * ts + ts / 2, ty * ts + ts / 2) >> 16) & 255;
+		check("unlit floor falls into the dark (" + red.apply(1, 1) + ")", red.apply(1, 1) < 0x80 * 0.5);
+		check("the floor under the hole is lit to the surface's colour, no brighter (" + red.apply(8, 6) + ")", red.apply(8, 6) == 0x80);
+		check("rock beside the lit floor stays dark (" + red.apply(10, 6) + ")", red.apply(10, 6) < 0x80 * 0.5);
+		int brighter = 0, outside = 0;
+		for (int y = 0; y < img.getHeight(); y++) {
+			for (int x = 0; x < img.getWidth(); x++) {
+				if (((img.getRGB(x, y) >> 16) & 255) > 0x80) {
+					brighter++;
+					int ax = x * art / ts, ay = y * art / ts, ox = 8 * art + art / 2, oy = 6 * art + art / 2;
+					if (!(ay < oy && Math.abs(ax - ox) < LayerBaker.SHAFT_HALF)) {
+						outside++;
+					}
+				}
+			}
+		}
+		check("the shaft adds light north of the opening", brighter > 0);
+		check("and nothing else adds any (" + outside + " px)", outside == 0);
+	}
+
 	static void theLowMapIsTheLevelInOnePicture() throws Exception {
 		net.hedinger.prototype.engine.Utils.seed(42);
 		WorldHost host = hostAtTheSizeTheTestsWereWrittenFor(42);
