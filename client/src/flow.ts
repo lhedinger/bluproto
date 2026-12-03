@@ -94,15 +94,49 @@ type ChunkSource = (cx: number, cy: number, z: number, fetch: boolean) => HTMLCa
 let grid: Uint8Array | null = null; // packed flow, World.getFlow's layout
 let wet: Uint8Array | null = null;  // the water mask: 1 water, 2 shallows
 let cols = 0, rows = 0, gridLevel = -1;
+/** The level's light field (Climate, 0..255 a tile) when it lies below the
+ *  ground, else null: the bake darkens the still water by it, and the marks
+ *  drawn here in the water's ramp colours must darken with it. */
+let lit: Uint8Array | null = null, litRev = 0;
+
+// The underground light's rule, as LayerBaker.lightUnderground bakes it: the
+// field read between tile centres, a tight core (to the POOL power) over a
+// faint wide pool (GLOW of the reach), in STEPS flat steps; unlit keeps DARK.
+// Mirrored here because the moving water's marks are drawn live in fixed ramp
+// colours, and a dash in the full colour on darkened water is a lamp in a cave.
+const LIGHT_STEPS = 6, DARK = 0.42, POOL = 4, GLOW = 0.5;
+/** What a pixel keeps of its colour at art-pixel (gx, gy): 1 above ground. */
+function lightMul(gx: number, gy: number): number {
+  if (!lit) return 1;
+  const fx = (gx + 0.5) / ART - 0.5, fy = (gy + 0.5) / ART - 0.5;
+  const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+  let v = 0;
+  for (let j = 0; j <= 1; j++) for (let i = 0; i <= 1; i++) {
+    const x = Math.max(0, Math.min(cols - 1, x0 + i)), y = Math.max(0, Math.min(rows - 1, y0 + j));
+    v += lit[y * cols + x] / 255 * (i === 0 ? 1 - tx : tx) * (j === 0 ? 1 - ty : ty);
+  }
+  v = Math.min(1, Math.max(Math.pow(v, POOL), GLOW * v));
+  return DARK + (1 - DARK) * Math.round(v * LIGHT_STEPS) / LIGHT_STEPS;
+}
+const RAMP_SET = new Set<number>([...WATER, ...SHALLOWS]);
+/** A mark's colour at (gx, gy): a ramp colour darkened by the light there. The
+ *  drift's colours are the bake's own pixels, already darkened, and pass as they are. */
+function shaded(col: number, gx: number, gy: number): number {
+  if (!lit || !RAMP_SET.has(col)) return col;
+  const m = lightMul(gx, gy);
+  if (m >= 1) return col;
+  return (Math.round(((col >> 16) & 255) * m) << 16) | (Math.round(((col >> 8) & 255) * m) << 8) | Math.round((col & 255) * m);
+}
 /** Chunk index -> the flowing tiles in it, so a view walks only those. */
 let byChunk = new Map<number, number[]>();
 let chunkTilesFor = 0;
 
 /** Hands the layer a level's flow grid and water mask (both one byte a tile). */
 export function setFlowGrid(flow: Uint8Array | null, water: Uint8Array | null,
-    c: number, r: number, level: number): void {
+    c: number, r: number, level: number, light: Uint8Array | null = null): void {
   grid = flow;
   wet = water;
+  if (lit !== light) { lit = light; litRev++; }
   cols = c;
   rows = r;
   gridLevel = level;
@@ -295,6 +329,7 @@ function paintChunk(L: Layer, tiles: number[], wx0: number, wy0: number, chunkTi
           else if (along >= 1.5) col = hash01(lane >> 1, Math.floor(t / 3), 83) < 0.7 ? SHALLOWS[2] : SHALLOWS[1];
         }
         const lx = gx - wx0 * ART, ly = gy - wy0 * ART;
+        col = shaded(col, gx, gy);
         d[ly * W + lx] = 0xff000000 | ((col & 0xff) << 16) | (col & 0xff00) | ((col >> 16) & 0xff);
       }
     }
@@ -335,10 +370,11 @@ function paintFall(d: Uint32Array, W: number, tx: number, ty: number, fx: number
       const lane = gy * fx - gx * fy;
       const u = fall - Math.floor(0.9 * t) + Math.floor(hash01(lane, 1, 67) * 97);
       const seg = Math.floor(u / 6), k = mod(u, 6);
-      const col = hash01(seg, lane, 69) < 0.55 && k < 2 ? (k === 0 ? SHALLOWS[1] : WATER[2])
+      let col = hash01(seg, lane, 69) < 0.55 && k < 2 ? (k === 0 ? SHALLOWS[1] : WATER[2])
         : fall < 3 ? WATER[1] : WATER[0];
       const lx = gx - wx0 * ART, ly = gy - wy0 * ART;
-      d[ly * W + lx] = 0xff000000 | ((col & 0xff) << 16) | (col & 0xff00) | ((col >> 16) & 0xff);
+      col = shaded(col, gx, gy);
+        d[ly * W + lx] = 0xff000000 | ((col & 0xff) << 16) | (col & 0xff00) | ((col >> 16) & 0xff);
     }
   }
 }
@@ -373,7 +409,8 @@ function paintFace(d: Uint32Array, W: number, tx: number, ty: number,
         col = hash01(seg, gx, 99) < 0.7 && k < 3 ? (k === 2 ? SHALLOWS[1] : WATER[2]) : outer ? WATER[0] : WATER[1];
       }
       const lx = gx - wx0 * ART, ly = gy - wy0 * ART;
-      d[ly * W + lx] = 0xff000000 | ((col & 0xff) << 16) | (col & 0xff00) | ((col >> 16) & 0xff);
+      col = shaded(col, gx, gy);
+        d[ly * W + lx] = 0xff000000 | ((col & 0xff) << 16) | (col & 0xff00) | ((col >> 16) & 0xff);
     }
   }
 }
@@ -567,7 +604,8 @@ export function flowBoxes(): number[] {
   return grid ? chunkBoxes(grid, cols, rows, 8, 1) : [];
 }
 
-const flowClip: number[] = []; // the river boxes' screen rects, reused each frame
+const flowClip: number[] = [];
+const DARKNESS_NONE = new Uint8Array([255]); // a stand-in texel when the level is above ground // the river boxes' screen rects, reused each frame
 
 /** The flow layer of the GL frame: moving water over the still bake and the
  *  plants, under the bodies. One GPU pass that reads the ground texture,
@@ -580,10 +618,11 @@ export function drawFlowGL(f: Frame): void {
   const rec = groundTex ? flowGpuData(level) : null;
   if (!groundTex || !rec) return;
   const recTex = glr.dataTex('flowrec', rec.data, rec.cols, rec.rows, 'rgba', rec.rev);
+  const lightTex = glr.dataTex('flowlight', lit ?? DARKNESS_NONE, lit ? rec.cols : 1, lit ? rec.rows : 1, 'r', litRev);
   screenRects(flowBoxes(), v.ox, v.oy, v.scale, v.w, v.h, flowClip, 32);
   if (flowClip.length === 0) return;
-  glr.fullscreen('flow', FLOW_FS, [recTex, groundTex], {
-    uOrigin: [v.ox, v.oy], uScale: v.scale, uSize: [meta.cols, meta.rows], uT: f.playTick,
+  glr.fullscreen('flow', FLOW_FS, [recTex, groundTex, lightTex], {
+    uOrigin: [v.ox, v.oy], uScale: v.scale, uSize: [meta.cols, meta.rows], uT: f.playTick, uUnder: lit ? 1 : 0,
   }, flowClip);
 }
 
@@ -599,11 +638,26 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D uTex0; // per-tile record, RGBA8
 uniform highp sampler2D uTex1; // the ground at art resolution, premultiplied
+uniform highp sampler2D uTex2; // the light field, a byte a tile (underground only)
 uniform vec2 uRes, uOrigin, uSize;
-uniform float uScale, uT;
+uniform float uScale, uT, uUnder;
 out vec4 outColor;
-const vec3 W0 = ${rgb(WATER[0])}, W1 = ${rgb(WATER[1])}, W2 = ${rgb(WATER[2])};
-const vec3 S0 = ${rgb(SHALLOWS[0])}, S1 = ${rgb(SHALLOWS[1])}, S2 = ${rgb(SHALLOWS[2])};
+const vec3 W0c = ${rgb(WATER[0])}, W1c = ${rgb(WATER[1])}, W2c = ${rgb(WATER[2])};
+const vec3 S0c = ${rgb(SHALLOWS[0])}, S1c = ${rgb(SHALLOWS[1])}, S2c = ${rgb(SHALLOWS[2])};
+// The marks' colours, darkened by the light where they are drawn (see lightMul).
+vec3 W0, W1, W2, S0, S1, S2;
+float lightMul(int gx, int gy) {
+  if (uUnder < 0.5) return 1.0;
+  float fx = (float(gx) + 0.5) / 12.0 - 0.5, fy = (float(gy) + 0.5) / 12.0 - 0.5;
+  int x0 = int(floor(fx)), y0 = int(floor(fy));
+  float tx = fx - float(x0), ty = fy - float(y0), v = 0.0;
+  for (int j = 0; j <= 1; j++) for (int i = 0; i <= 1; i++) {
+    int x = clamp(x0 + i, 0, int(uSize.x) - 1), y = clamp(y0 + j, 0, int(uSize.y) - 1);
+    v += texelFetch(uTex2, ivec2(x, y), 0).r * (i == 0 ? 1.0 - tx : tx) * (j == 0 ? 1.0 - ty : ty);
+  }
+  v = min(1.0, max(pow(v, ${POOL.toFixed(1)}), ${GLOW.toFixed(2)} * v));
+  return ${DARK.toFixed(2)} + ${(1 - DARK).toFixed(2)} * floor(v * ${LIGHT_STEPS.toFixed(1)} + 0.5) / ${LIGHT_STEPS.toFixed(1)};
+}
 const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 const int FDX[8] = int[8](1, 1, 0, -1, -1, -1, 0, 1);
 const int FDY[8] = int[8](0, 1, 1, 1, 0, -1, -1, -1);
@@ -648,6 +702,8 @@ void main() {
   if (w.x < 0.0 || w.y < 0.0 || w.x >= uSize.x || w.y >= uSize.y) discard;
   int gx = int(floor(w.x * 12.0)), gy = int(floor(w.y * 12.0));
   int tx = gx / 12, ty = gy / 12, ai = gx - tx * 12, aj = gy - ty * 12;
+  float m = lightMul(gx, gy);
+  W0 = W0c * m; W1 = W1c * m; W2 = W2c * m; S0 = S0c * m; S1 = S1c * m; S2 = S2c * m;
   ivec4 D = tileAt(tx, ty);
   float t = uT;
   vec3 col;

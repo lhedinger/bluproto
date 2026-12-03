@@ -473,20 +473,45 @@ async function fetchWater(): Promise<void> {
 // also needs the water mask: the two arrive separately and the layer is handed
 // both once both are in.
 let flowGrid: Uint8Array | null = null;
+// Below the ground, the level's light field too: the bake darkens the still
+// water by it, and the moving water's marks must darken with it.
+let lightGrid: Uint8Array | null = null;
 async function fetchFlow(): Promise<void> {
   flowGrid = null;
+  lightGrid = null;
   syncFlow();
   try {
     const g = await fetchLevelGrid('/api/world/flow');
     if (g) flowGrid = g.bytes;
+    if (currentLevel < surfaceZ()) {
+      const l = await fetchLevelGrid('/api/world/climate/light');
+      if (l) lightGrid = l.bytes;
+    }
     syncFlow();
   } catch {
     /* transient; the water lies still until the next fetch */
   }
 }
+// The water the glints sparkle on. A glint is light caught on water, so below
+// the ground it shows only where light reaches: an unlit tile (one whose light
+// rounds to the bottom of the bake's six steps -- LayerBaker.lightUnderground,
+// mirrored in flow.ts) is taken out of the mask the glints read.
+let glintGrid: Uint8Array | null = null, glintFor: Uint8Array | null = null, glintLight: Uint8Array | null = null;
+function glintWater(): Uint8Array | null {
+  if (!waterGrid || !lightGrid) return waterGrid;
+  if (glintFor !== waterGrid || glintLight !== lightGrid) {
+    const g = waterGrid.slice();
+    for (let i = 0; i < g.length; i++) {
+      const v = lightGrid[i] / 255;
+      if (Math.round(Math.max(v ** 4, 0.5 * v) * 6) < 1) g[i] = 0;
+    }
+    glintGrid = g; glintFor = waterGrid; glintLight = lightGrid;
+  }
+  return glintGrid;
+}
 function syncFlow(): void {
   setFlowGrid(flowGrid && waterGrid ? flowGrid : null, waterGrid,
-      meta?.cols ?? 0, meta?.rows ?? 0, currentLevel);
+      meta?.cols ?? 0, meta?.rows ?? 0, currentLevel, lightGrid);
 }
 
 // The level's trees and big shrubs: static, so fetched once per level. A
@@ -2567,12 +2592,12 @@ function frame(now: number): void {
   } else if (glr) {
     hudGl = renderGL(glr, g, cam, {
       state, meta, chunkTiles, tilePx: chunkPx, getChunk, veg: vegGrid, vegRev: vegVersion,
-      cover: coverGrid, water: waterGrid, playTick, nowMs: now, level: currentLevel, selection: sel,
+      cover: coverGrid, water: glintWater(), playTick, nowMs: now, level: currentLevel, selection: sel,
     });
   } else {
     render(g, cam, state, meta, chunkTiles, chunkPx, getChunk,
       vegGrid, vegVersion, coverGrid, playTick, now, currentLevel, sel);
-    if (waterGrid && meta) drawWaterGlints(g, cam, waterGrid, meta.cols, meta.rows, state.tick);
+    { const gw = glintWater(); if (gw && meta) drawWaterGlints(g, cam, gw, meta.cols, meta.rows, state.tick); }
   }
   if (climChoice && climGrid && climRange && meta) {
     drawClimateLayer(g, cam, climChoice, climGrid, climRange, meta.cols, meta.rows);
