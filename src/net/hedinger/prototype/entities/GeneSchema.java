@@ -54,14 +54,24 @@ public final class GeneSchema {
 	}
 
 	/**
-	 * The largest step a {@link Drift#NUDGE} gene takes when it moves: 0.02
-	 * of a colour channel's 0..1. A founder starts grey (0.5 in each), and the
-	 * nearest named colour is 0.15 to 0.27 away, so leaving grey is a random
-	 * walk of many births -- days of the live world for a grazer, which
-	 * breeds about fifty generations a day.
+	 * The largest step a {@link Drift#NUDGE} gene takes when it moves: 0.04
+	 * of a colour channel's 0..1. A founder starts grey (0.5 in each).
+	 *
+	 * <p>Picked so a line of descent shows a colour of its own after 100 to
+	 * 200 generations, though not yet a new named colour (those are 0.15 to
+	 * 0.27 from grey). Measured over 2,000 asexual lines through
+	 * {@link Genome#child}: at 0.04, 68% of lines at generation 100 and 88% at
+	 * 200 have moved at least two display shades (1/16) in some channel, a
+	 * mean 0.11 to 0.15 from grey. At the former 0.02 it was 18% and 46%: a
+	 * world of grey bodies long after their lines had diverged.
+	 *
+	 * <p>The cost: colour is also the mate signal ({@link Genome#mateReach},
+	 * 0.10 to 0.30), so lines that stop meeting now part as species about
+	 * four times sooner -- around generation 100 for a choosy line rather
+	 * than 400. The mate reach was left as it was on purpose.
 	 */
 	@net.hedinger.prototype.engine.Unit("of a colour channel")
-	public static final double NUDGE_STEP = 0.02;
+	public static final double NUDGE_STEP = 0.04;
 
 	/** One heritable magnitude: its identity, its bounds, its drift, and the
 	 *  window onto the genome field that stores it. */
