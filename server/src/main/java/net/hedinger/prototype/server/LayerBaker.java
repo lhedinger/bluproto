@@ -150,8 +150,157 @@ final class LayerBaker {
 		view.renderLevelOnly(g, z); // no clearScreen: see renderLevelImage
 		view.renderEffects(g);
 		g.dispose();
+		lightUnderground(img, terrain, z, y0Tile);
 		return img;
 	}
+
+	/** Steps the underground light is drawn in. Six flat steps were chosen over a
+	 *  smooth glow (which needs colours between the ramp's) and over a dithered
+	 *  one (which read as speckle). */
+	static final int LIGHT_STEPS = 6;
+	/** What unlit rock keeps of its colour, and the most a shaft adds toward white. */
+	static final double DARK = 0.42, LIFT = 0.45;
+	/** A shaft's column of lines: how far it rises north and how far it reaches either side, in art-px. */
+	static final int SHAFT_RISE = 26, SHAFT_HALF = 6;
+	/** How sharply a pool falls off: the light field raised to this power. */
+	static final double POOL = 4;
+	/** The faint wide pool around it: the field's full reach, at this fraction. */
+	static final double GLOW = 0.5;
+
+	/**
+	 * Lights a level below the ground by the world's own light field
+	 * ({@link net.hedinger.prototype.engine.Climate}): rock falls into the dark,
+	 * and where light gets in -- through a hole, a shaft or open air in the floor
+	 * above, at a ramp's mouth, from a lit grating -- the floor is lit in
+	 * {@link #LIGHT_STEPS} flat steps, the field read smoothly between tile
+	 * centres. Under each opening a column of vertical lines rises north, the
+	 * middle ones longest: light falling through a shaft, seen at a slant.
+	 *
+	 * <p>Light is ADDED to what is painted, not painted over it, so the floor's
+	 * own texture shows through a lit patch -- painted on, the first versions
+	 * read as a solid object standing on the floor. Bodies are not baked and keep
+	 * their full brightness: a creature has to be visible first.
+	 *
+	 * <p>Per art-pixel, from the world-absolute art grid, so a band and a whole
+	 * level bake the same pixels.
+	 */
+	static void lightUnderground(BufferedImage img, World w, int z, int y0Tile) {
+		if (z >= w.getSurfaceZ()) {
+			return;
+		}
+		int ts = ResourceManager.tileSize, cols = w.getColums(), rows = w.getRows();
+		double[] light = w.climate().light(z);
+		// where light falls in from the floor above: the openings, by tile
+		boolean[] open = new boolean[cols * rows];
+		if (z + 1 < w.getLevels()) {
+			for (int y = 0; y < rows; y++) {
+				for (int x = 0; x < cols; x++) {
+					// a drop in the floor above, or a ramp up: a ramp's top is always open to the floor above
+					boolean mouth = w.getTile(x, y, z + 1).isDrop()
+							|| w.getTile(x, y, z).getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_RAMPUP;
+					if (mouth && !w.getTile(x, y, z).isSolid() && light[y * cols + x] > 0) {
+						open[y * cols + x] = true;
+					}
+				}
+			}
+		}
+		int artCols = cols * CHUNK_PX;
+		double[] row = new double[artCols], shafts = new double[artCols];
+		int lastAy = Integer.MIN_VALUE;
+		for (int py = 0; py < img.getHeight(); py++) {
+			int ay = (int) Math.floor((py + y0Tile * ts) * (double) CHUNK_PX / ts);
+			if (ay != lastAy) {
+				lastAy = ay;
+				for (int ax = 0; ax < artCols; ax++) {
+					row[ax] = lightAtArt(w, z, light, ax, ay);
+					shafts[ax] = shaftsAtArt(w, light, open, ax, ay);
+				}
+			}
+			for (int px = 0; px < img.getWidth(); px++) {
+				int argb = img.getRGB(px, py);
+				if ((argb >>> 24) == 0) {
+					continue; // a see-down: the floor below is drawn by the client
+				}
+				int ax = Math.min(artCols - 1, (int) Math.floor(px * (double) CHUNK_PX / ts));
+				// The floor's light only takes away the dark: lit rock is as bright as
+				// it is on the surface and never brighter. The shafts alone add light --
+				// they are the air lit, not the ground.
+				double q = Math.round(row[ax] * LIGHT_STEPS) / (double) LIGHT_STEPS;
+				double sq = Math.round(shafts[ax] * LIGHT_STEPS) / (double) LIGHT_STEPS;
+				double m = DARK + (1 - DARK) * q, a = LIFT * sq;
+				int r = lit((argb >> 16) & 255, m, a), g = lit((argb >> 8) & 255, m, a), b = lit(argb & 255, m, a);
+				img.setRGB(px, py, (argb & 0xFF000000) | (r << 16) | (g << 8) | b);
+			}
+		}
+	}
+
+	private static int lit(int c, double m, double a) {
+		double v = c * m;
+		return (int) Math.round(Math.min(255, v + (255 - v) * a));
+	}
+
+	/** The light on one art-pixel: the field between tile centres, and the shaft columns. */
+	/** The floor's light at one art-pixel: the field read smoothly between tile centres. */
+	private static double lightAtArt(World w, int z, double[] light, int ax, int ay) {
+		int cols = w.getColums(), rows = w.getRows();
+		double fx = (ax + 0.5) / CHUNK_PX - 0.5, fy = (ay + 0.5) / CHUNK_PX - 0.5;
+		int x0 = (int) Math.floor(fx), y0 = (int) Math.floor(fy);
+		double tx = fx - x0, ty = fy - y0, v = 0;
+		for (int j = 0; j <= 1; j++) {
+			for (int i = 0; i <= 1; i++) {
+				int x = Math.max(0, Math.min(cols - 1, x0 + i)), y = Math.max(0, Math.min(rows - 1, y0 + j));
+				v += light[y * cols + x] * (i == 0 ? 1 - tx : tx) * (j == 0 ? 1 - ty : ty);
+			}
+		}
+		int tileX = Math.floorDiv(ax, CHUNK_PX), tileY = Math.floorDiv(ay, CHUNK_PX);
+		if (tileX < 0 || tileY < 0 || tileX >= cols || tileY >= rows || w.getTile(tileX, tileY, z).isSolid()) {
+			return 0; // rock is not lit -- only floor catches it
+		}
+		// The field carries light five tiles along open floor; drawn as is, one hole
+		// lit a room. Raised to a power it keeps its shape and loses its reach -- a
+		// core about two tiles across -- and the whole reach comes back at a
+		// fraction, a faint wide pool.
+		return Math.min(1, Math.max(Math.pow(v, POOL), GLOW * v));
+	}
+
+	/** The shaft columns at one art-pixel: only an opening a little south of it can reach it. */
+	private static double shaftsAtArt(World w, double[] light, boolean[] open, int ax, int ay) {
+		int cols = w.getColums(), rows = w.getRows(), tileX = Math.floorDiv(ax, CHUNK_PX), tileY = Math.floorDiv(ay, CHUNK_PX);
+		double v = 0;
+		for (int oy = tileY; oy <= tileY + SHAFT_RISE / CHUNK_PX + 1; oy++) {
+			for (int ox = tileX - 1; ox <= tileX + 1; ox++) {
+				// a wide opening rises from its north edge only: a column from every
+				// tile of it stacked into one striped block
+				if (ox >= 0 && oy >= 0 && ox < cols && oy < rows && open[oy * cols + ox]
+						&& (oy == 0 || !open[(oy - 1) * cols + ox])) {
+					v = Math.max(v, shaft(light[oy * cols + ox], ox, oy, ax, ay));
+				}
+			}
+		}
+		return Math.min(1, v);
+	}
+
+	/**
+	 * One opening's column at an art-pixel: a faint haze, and vertical lines on
+	 * alternate columns, both fading as they rise north. Each line fades over its
+	 * own length (hashed per line), so the column's top is ragged: with one shared
+	 * length every line of a row of openings ended on the same horizontal.
+	 */
+	private static double shaft(double s, int ox, int oy, int ax, int ay) {
+		int dx = ax - (ox * CHUNK_PX + CHUNK_PX / 2), up = oy * CHUNK_PX + CHUNK_PX / 2 - ay, d = Math.abs(dx);
+		if (up <= 0 || d >= SHAFT_HALF) {
+			return 0;
+		}
+		double haze = 0.55 * (1 - d / (double) SHAFT_HALF) * Math.max(0, 1 - up / (double) SHAFT_RISE);
+		double line = 0;
+		if ((dx & 1) == 0) {
+			double len = SHAFT_RISE * (0.65 + 0.5 * net.hedinger.prototype.engine.Hash.unit(ax, oy, 7177));
+			line = (1.0 - d * 0.1) * Math.max(0, 1 - up / len);
+		}
+		return s * Math.max(haze, line);
+	}
+
+
 
 	/**
 	 * Encodes a sub-rectangle of {@code full} (a map chunk) to PNG bytes.
