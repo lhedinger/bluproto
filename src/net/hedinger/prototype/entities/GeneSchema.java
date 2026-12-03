@@ -69,6 +69,10 @@ public final class GeneSchema {
 	 * 0.10 to 0.30), so lines that stop meeting now part as species about
 	 * four times sooner -- around generation 100 for a choosy line rather
 	 * than 400. The mate reach was left as it was on purpose.
+	 *
+	 * <p>The live world was reset when this step shipped, so every lineage
+	 * there has drifted at 0.04 from its founder: read its colours against
+	 * generation counts from that reset.
 	 */
 	@net.hedinger.prototype.engine.Unit("of a colour channel")
 	public static final double NUDGE_STEP = 0.04;
