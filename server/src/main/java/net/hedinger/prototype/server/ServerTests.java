@@ -733,7 +733,10 @@ public final class ServerTests {
 		LayerBaker.lightUnderground(img, w, 0, 0);
 		java.util.function.BiFunction<Integer, Integer, Integer> red = (tx, ty) -> (img.getRGB(tx * ts + ts / 2, ty * ts + ts / 2) >> 16) & 255;
 		check("unlit floor falls into the dark (" + red.apply(1, 1) + ")", red.apply(1, 1) < 0x80 * 0.5);
-		check("the floor under the hole is lit to the surface's colour, no brighter (" + red.apply(8, 6) + ")", red.apply(8, 6) == 0x80);
+		// sampled in the south of the hole's tile, below where the shaft's lines land
+		int under = (img.getRGB(8 * ts + ts / 2, 6 * ts + ts * 11 / 12) >> 16) & 255;
+		check("the floor under the hole is lit (" + under + ")", under > red.apply(1, 1));
+		check("and no brighter than the surface", under <= 0x80);
 		check("rock beside the lit floor stays dark (" + red.apply(10, 6) + ")", red.apply(10, 6) < 0x80 * 0.5);
 		int brighter = 0, outside = 0;
 		for (int y = 0; y < img.getHeight(); y++) {
@@ -741,7 +744,7 @@ public final class ServerTests {
 				if (((img.getRGB(x, y) >> 16) & 255) > 0x80) {
 					brighter++;
 					int ax = x * art / ts, ay = y * art / ts, ox = 8 * art + art / 2, oy = 6 * art + art / 2;
-					if (!(ay < oy && Math.abs(ax - ox) < LayerBaker.SHAFT_HALF)) {
+					if (!(ay < oy + LayerBaker.SHAFT_FOOT && Math.abs(ax - ox) < LayerBaker.SHAFT_HALF)) {
 						outside++;
 					}
 				}

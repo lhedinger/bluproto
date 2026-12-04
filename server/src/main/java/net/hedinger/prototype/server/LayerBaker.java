@@ -161,7 +161,7 @@ final class LayerBaker {
 	/** What unlit rock keeps of its colour, and the most a shaft adds toward white. */
 	static final double DARK = 0.42, LIFT = 0.45;
 	/** A shaft's column of lines: how far it rises north and how far it reaches either side, in art-px. */
-	static final int SHAFT_RISE = 26, SHAFT_HALF = 6;
+	static final int SHAFT_RISE = 26, SHAFT_HALF = 6, SHAFT_FOOT = 4;
 	/** How sharply a pool falls off: the light field raised to this power. */
 	static final double POOL = 4;
 	/** The faint wide pool around it: the field's full reach, at this fraction. */
@@ -288,14 +288,22 @@ final class LayerBaker {
 	 */
 	private static double shaft(double s, int ox, int oy, int ax, int ay) {
 		int dx = ax - (ox * CHUNK_PX + CHUNK_PX / 2), up = oy * CHUNK_PX + CHUNK_PX / 2 - ay, d = Math.abs(dx);
-		if (up <= 0 || d >= SHAFT_HALF) {
+		if (up <= -SHAFT_FOOT || d >= SHAFT_HALF) {
 			return 0;
 		}
-		double haze = 0.55 * (1 - d / (double) SHAFT_HALF) * Math.max(0, 1 - up / (double) SHAFT_RISE);
+		// The foot is ragged too: each line lands at its own depth, up to
+		// SHAFT_FOOT art-px either side of the opening's middle, and the haze
+		// fades in over the same band. With one shared foot every line of an
+		// opening's edge came down on the same horizontal.
+		double haze = 0.55 * (1 - d / (double) SHAFT_HALF) * Math.max(0, 1 - up / (double) SHAFT_RISE)
+				* Math.min(1, (up + SHAFT_FOOT) / (2.0 * SHAFT_FOOT));
 		double line = 0;
 		if ((dx & 1) == 0) {
+			int foot = (int) Math.floor((net.hedinger.prototype.engine.Hash.unit(ax, oy, 7179) * 2 - 1) * SHAFT_FOOT);
 			double len = SHAFT_RISE * (0.65 + 0.5 * net.hedinger.prototype.engine.Hash.unit(ax, oy, 7177));
-			line = (1.0 - d * 0.1) * Math.max(0, 1 - up / len);
+			if (up > foot) {
+				line = (1.0 - d * 0.1) * Math.max(0, 1 - (up - foot) / len);
+			}
 		}
 		return s * Math.max(haze, line);
 	}
