@@ -159,7 +159,7 @@ final class LayerBaker {
 	 *  one (which read as speckle). */
 	static final int LIGHT_STEPS = 6;
 	/** What unlit rock keeps of its colour, and the most a shaft adds toward white. */
-	static final double DARK = 0.42, LIFT = 0.45;
+	static final double DARK = 0.42, LIFT = 0.3;
 	/** A shaft's column of lines: how far it rises north and how far it reaches either side, in art-px. */
 	static final int SHAFT_RISE = 26, SHAFT_HALF = 6, SHAFT_FOOT = 4;
 	/** How sharply a pool falls off: the light field raised to this power. */
@@ -302,7 +302,10 @@ final class LayerBaker {
 			int foot = (int) Math.floor((net.hedinger.prototype.engine.Hash.unit(ax, oy, 7179) * 2 - 1) * SHAFT_FOOT);
 			double len = SHAFT_RISE * (0.65 + 0.5 * net.hedinger.prototype.engine.Hash.unit(ax, oy, 7177));
 			if (up > foot) {
-				line = (1.0 - d * 0.1) * Math.max(0, 1 - (up - foot) / len);
+				// and its own strength, so the column reads as light through air
+				// rather than a row of equal bars
+				double strength = 0.55 + 0.45 * net.hedinger.prototype.engine.Hash.unit(ax, oy, 7181);
+				line = strength * (1.0 - d * 0.1) * Math.max(0, 1 - (up - foot) / len);
 			}
 		}
 		return s * Math.max(haze, line);
