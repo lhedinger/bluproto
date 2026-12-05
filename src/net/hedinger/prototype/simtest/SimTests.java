@@ -8596,6 +8596,70 @@ public class SimTests {
 	}
 
 	/**
+	 * A scent knows who laid it. Two bodies of one clade, one a close lineage and
+	 * one a distant one, and a body of another clade each lay a cloud on their
+	 * own tile; a sniffer of the first lineage stands on each in turn. The raw
+	 * channel reads all three alike; the kin channel reads its own lineage's in
+	 * full, the distant cousin's at its marker similarity, and the other clade's
+	 * not at all. And a deposit beside another clade's cloud lays its own
+	 * instead of pooling, so the two scents never mix.
+	 */
+	static class AScentKnowsItsKin extends Scenario {
+		private static Genome body(Genome.Clade clade, double marker) {
+			Genome g = new Genome();
+			g.clade = clade;
+			java.util.Arrays.fill(g.markers, marker);
+			return g;
+		}
+
+		@Override
+		public void run() {
+			seed(9);
+			World w = room(30, 9);
+			double[][] at = { { 4.5, 4.5 }, { 14.5, 4.5 }, { 24.5, 4.5 } };
+			Genome[] layers = { body(Genome.Clade.HERBIVORE, 0.5), body(Genome.Clade.HERBIVORE, 0.9),
+					body(Genome.Clade.PREDATOR, 0.5) };
+			for (int i = 0; i < 3; i++) {
+				w.depositPheromone(at[i][0], at[i][1], 0, 0.8, layers[i].clade.ordinal(), layers[i].markers);
+			}
+			// A second hunter puff on top of the grazer's cloud: another clade, so
+			// it lays its own cloud rather than pooling into the grazer's.
+			w.depositPheromone(4.6, 4.5, 0, 0.8, Genome.Clade.PREDATOR.ordinal(), layers[2].markers);
+			tick(w, 1);
+			int clouds = 0;
+			for (net.hedinger.prototype.engine.Entity e : w.getEntities()) {
+				if (e instanceof net.hedinger.prototype.engine.PheromoneCloud) {
+					clouds++;
+				}
+			}
+			assertEquals("another clade's puff lays its own cloud", 4, clouds);
+
+			double[] raw = new double[3], kin = new double[3];
+			for (int i = 0; i < 3; i++) {
+				double[] s = new double[AgentIO.NUM_SENSORS];
+				TestNPC sniffer = TestNPC.minded(at[i][0], at[i][1], 0, body(Genome.Clade.HERBIVORE, 0.5),
+						(sn, a) -> { });
+				World here = w;
+				here.spawnEntity(sniffer);
+				tick(here, 1);
+				sniffer.senseInto(s);
+				raw[i] = s[AgentIO.S_PHERO];
+				kin[i] = s[AgentIO.S_PHERO_KIN];
+				sniffer.remove();
+				tick(here, 1);
+			}
+			assertGreater("the cousin's scent is smelled raw", raw[1], 0.5);
+			assertNear("and the other clade's alike", raw[1], raw[2], 0.05);
+			assertGreater("its own lineage's scent reads on the kin channel", kin[0], 0.5);
+			assertLess("but not the hunter puff laid on top of it", kin[0], raw[0] - 0.05);
+			double sim = Genome.markerSimilarity(layers[0].markers, layers[1].markers);
+			assertNear("a distant cousin's reads at its marker similarity",
+					Math.tanh(0.5 * Math.log((1 + raw[1]) / (1 - raw[1])) * sim), kin[1], 0.02);
+			assertNear("and another clade's not at all", 0.0, kin[2], 1e-12);
+		}
+	}
+
+	/**
 	 * The dedicated threat channel drives flight. A mind that steers away from
 	 * {@code S_THREAT_BEARING} opens the gap from a larger creature — the split
 	 * threat sense lets prey react to what could eat it, not merely to whatever is
@@ -23397,6 +23461,7 @@ public class SimTests {
 				new MindSensesHungerByCapacity(),
 				new MindHuntsViaPreyChannel(),
 				new AMindIsShownNoDirection(),
+				new AScentKnowsItsKin(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),

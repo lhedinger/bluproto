@@ -963,9 +963,16 @@ public class Genome {
 
 	/** 1 (identical markers) .. 0 (maximally distant). */
 	public double similarityTo(Genome other) {
+		return markerSimilarity(markers, other.markers);
+	}
+
+	/** The similarity rule itself, on two marker vectors: 1 identical .. 0
+	 *  maximally distant. One rule for a body seen, a voice heard and a scent
+	 *  smelled. */
+	public static double markerSimilarity(double[] a, double[] b) {
 		double sum = 0;
 		for (int i = 0; i < MARKER_DIMS; i++) {
-			double d = markers[i] - other.markers[i];
+			double d = a[i] - b[i];
 			sum += d * d;
 		}
 		double dist = Math.sqrt(sum);

@@ -2614,6 +2614,7 @@ public class TestNPC extends NPC {
 		s[AgentIO.S_FOOD] = getWorld().getTile(X, Y, Z).getVegetation(now)
 				/ net.hedinger.prototype.engine.Tile.VEG_MAX;
 		s[AgentIO.S_PHERO] = Math.tanh(sensePheromone());
+		s[AgentIO.S_PHERO_KIN] = Math.tanh(sensePheromoneKin());
 		NPC near = nearestPerceived();
 		if (near != null) {
 			double dx = near.getX() - X, dy = near.getY() - Y;
@@ -2641,7 +2642,6 @@ public class TestNPC extends NPC {
 			double hdx = heardX - X, hdy = heardY - Y;
 			s[AgentIO.S_SOUND_PROX] = 1.0 / (1.0 + len(hdx, hdy));
 			double rel = Math.atan2(hdy, hdx) - D;
-			s[AgentIO.S_SOUND_BEARING] = wrap(rel) / Math.PI;
 			// The same direction again as body-frame coordinates: distance
 			// already rides in prox, so these carry the unit vector only —
 			// steady magnitude for steering however far the scream was.
@@ -2664,7 +2664,6 @@ public class TestNPC extends NPC {
 			s[AgentIO.S_SOUND_CALL] = heardCall / (double) AgentIO.CALL_TYPES;
 		} else {
 			s[AgentIO.S_SOUND_PROX] = 0;
-			s[AgentIO.S_SOUND_BEARING] = 0;
 			s[AgentIO.S_SOUND_FWD] = 0;
 			s[AgentIO.S_SOUND_SIDE] = 0;
 			s[AgentIO.S_SOUND_KIND] = 0;

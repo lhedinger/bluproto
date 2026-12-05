@@ -883,14 +883,26 @@ public class World {
 	 * Lays pheromone at a world point. If a {@link PheromoneCloud} on this level
 	 * is already within {@link PheromoneCloud#MERGE_RADIUS}, it is reinforced (so
 	 * repeated deposits build one growing peak); otherwise a fresh cloud spawns.
+	 * This scent carries no identity: no body laid it.
 	 */
 	public void depositPheromone(double x, double y, int z, double amount) {
+		depositPheromone(x, y, z, amount, -1, null);
+	}
+
+	/**
+	 * Lays pheromone laid by a body of {@code clade} (its ordinal) wearing
+	 * {@code markers}. It reinforces the nearest cloud within {@link
+	 * PheromoneCloud#MERGE_RADIUS} only if that cloud is the same clade's
+	 * ({@link PheromoneCloud#pools}), blending its markers in; otherwise it lays
+	 * its own cloud, so two clades' scents never mix.
+	 */
+	public void depositPheromone(double x, double y, int z, double amount, int clade, double[] markers) {
 		PheromoneCloud nearest = null;
 		double best = PheromoneCloud.MERGE_RADIUS * PheromoneCloud.MERGE_RADIUS;
 		// The census's nearby clouds, in entity order: the same nearest with the
 		// same tie-break as walking every entity, without the walk.
 		for (PheromoneCloud c : census().cloudsNear(z, x, y, PheromoneCloud.MERGE_RADIUS)) {
-			if (!c.isRemoved()) {
+			if (!c.isRemoved() && c.pools(clade)) {
 				double dx = c.getX() - x, dy = c.getY() - y, d = dx * dx + dy * dy;
 				if (d < best) {
 					best = d;
@@ -899,10 +911,32 @@ public class World {
 			}
 		}
 		if (nearest != null) {
-			nearest.reinforce(amount);
+			nearest.reinforce(amount, markers);
 		} else {
-			spawnEntity(new PheromoneCloud(x, y, z, amount));
+			spawnEntity(new PheromoneCloud(x, y, z, amount, clade, markers));
 		}
+	}
+
+	/**
+	 * Pheromone sensed at a world point with each cloud weighed by {@code weight}
+	 * (0..1): the field's rule -- every cloud reaching the tile's centre, summed
+	 * -- asked of the clouds one at a time, so a sniff can ask whose scent it
+	 * is. With a weight of 1 it reads what {@link #pheromoneAt} reads, from the
+	 * clouds as they stand now rather than as of the last census.
+	 */
+	public double pheromoneAt(double x, double y, int z,
+			java.util.function.ToDoubleFunction<PheromoneCloud> weight) {
+		double cx = Math.floor(x) + 0.5, cy = Math.floor(y) + 0.5, sum = 0;
+		for (PheromoneCloud c : census().cloudsNear(z, cx, cy, PheromoneCloud.MAX_RADIUS)) {
+			if (c.isRemoved()) {
+				continue;
+			}
+			double v = c.concentrationAt(cx, cy);
+			if (v > 0) {
+				sum += v * weight.applyAsDouble(c);
+			}
+		}
+		return sum;
 	}
 
 	/** Pheromone concentration sensed at a world point: the field's reading at
