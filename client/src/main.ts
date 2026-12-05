@@ -1696,7 +1696,7 @@ async function downloadGenome(id: number): Promise<void> {
 // and gated actuators only matter once they cross their firing threshold.
 const SENSOR_KIND: Record<string, string> = {
   bias: 'const',
-  glycogen: 'mag', food: 'mag', phero: 'mag', near_prox: 'mag', near_sim: 'mag',
+  glycogen: 'mag', food: 'mag', phero: 'mag', phero_kin: 'mag', near_prox: 'mag', near_sim: 'mag',
   item_prox: 'mag', prey_prox: 'mag', threat_prox: 'mag', health: 'mag',
   near_bearing: 'brg', item_bearing: 'brg', prey_bearing: 'brg',
   threat_bearing: 'brg', kin_bearing: 'brg',

@@ -818,8 +818,10 @@ public final class Mechanics {
 								+ "thresholds.")),
 				group("The ground underfoot",
 						sense(AgentIO.S_FOOD, "Vegetation on the tile it stands on."),
-						sense(AgentIO.S_PHERO, "Pheromone strength where it stands; see the "
-								+ "section below.")),
+						sense(AgentIO.S_PHERO, "Pheromone strength where it stands, every "
+								+ "scent alike; see the pheromones topic."),
+						sense(AgentIO.S_PHERO_KIN, "The same, from kin only: another clade's "
+								+ "scent counts 0, its own clade's by marker similarity.")),
 				group("Other creatures",
 						sense(AgentIO.S_NEAR_PROX, "How close the nearest perceived neighbour "
 								+ "is."),
@@ -1041,12 +1043,16 @@ public final class Mechanics {
 				/ Math.log(PheromoneCloud.DECAY);
 		Map<String, Object> s = section("pheromones", "Pheromones",
 				"A creature can lay a smell where it stands, and any creature there later can "
-				+ "read its strength. The smell carries no message and no author, so its meaning "
-				+ "is whatever a population makes of it.\n\n"
+				+ "read it. The smell carries no message, so its meaning is whatever a "
+				+ "population makes of it. It does carry its author: the clade and the markers "
+				+ "of the bodies that laid it.\n\n"
+				+ "A mind smells two ways. phero reads every scent alike. phero_kin reads only "
+				+ "its own clade's scent, each cloud weighed by how like itself the layers "
+				+ "were: 1 for an identical lineage, less for a distant one.\n\n"
 				+ "A deposit is a soft cloud that fades to nothing at its edge. Its radius grows "
-				+ "with the log of strength, and a deposit near a cloud adds to it, so a busy nest "
-				+ "stays one smell. Each tick a fixed fraction evaporates, so only a trail in use "
-				+ "persists.");
+				+ "with the log of strength, and a deposit near a cloud of its own clade adds to "
+				+ "it, so a busy nest stays one smell. Each tick a fixed fraction evaporates, so "
+				+ "only a trail in use persists.");
 		rows(s,
 				row("Kept per tick", pct(PheromoneCloud.DECAY), "",
 						"Half gone in " + num(Math.round(halfLife)) + " ticks ("
@@ -1054,7 +1060,8 @@ public final class Mechanics {
 				row("Gone below", num(PheromoneCloud.MIN_STRENGTH), "strength",
 						"The cloud is removed."),
 				row("Merges within", num(PheromoneCloud.MERGE_RADIUS), "tiles",
-						"A deposit this close adds to the cloud."),
+						"A deposit this close adds to a cloud of its own clade, and blends its "
+						+ "markers in by the strength it adds."),
 				row("Radius", num(PheromoneCloud.BASE_RADIUS) + " → "
 						+ num(PheromoneCloud.MAX_RADIUS), "tiles",
 						"Grows with log strength, then stops."),

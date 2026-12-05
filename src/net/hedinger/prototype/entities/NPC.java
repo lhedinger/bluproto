@@ -3482,8 +3482,30 @@ public abstract class NPC extends Entity {
 	protected void depositPheromone(double amount) {
 		World w = getWorld();
 		if (w != null) {
-			w.depositPheromone(X, Y, getLvl(), amount);
+			Genome g = getGenome();
+			if (g == null) {
+				w.depositPheromone(X, Y, getLvl(), amount);
+			} else {
+				w.depositPheromone(X, Y, getLvl(), amount, g.clade.ordinal(), g.markers);
+			}
 		}
+	}
+
+	/** Pheromone that kin laid, sensed here: each cloud by how like this body
+	 *  its depositor was -- 0 for another clade's or a scent no body laid, and
+	 *  within the clade {@link Genome#markerSimilarity}. A body with no genome
+	 *  has no kin and smells none. */
+	protected double sensePheromoneKin() {
+		World w = getWorld();
+		Genome g = getGenome();
+		if (w == null || g == null) {
+			return 0;
+		}
+		int clade = g.clade.ordinal();
+		return w.pheromoneAt(X, Y, getLvl(), c -> {
+			double[] m = c.clade() == clade ? c.markers() : null;
+			return m == null ? 0 : Genome.markerSimilarity(g.markers, m);
+		});
 	}
 
 	/** Pheromone concentration sensed here (sum of nearby clouds). */

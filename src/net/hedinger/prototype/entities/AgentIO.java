@@ -152,15 +152,23 @@ public final class AgentIO {
 	 *
 	 * <p>It reports an <i>event</i> rather than a thing. Sight and smell answer
 	 * "what is there"; this answers "what just happened", and only for a short
-	 * while afterwards — see {@link #S_SOUND_BEARING}. Nothing keeps making the
+	 * while afterwards. Nothing keeps making the
 	 * noise, so a mind that wants to act on it has to act promptly.
 	 */
 	public static final int S_SOUND_PROX = 35;
-	/** Relative bearing to that sound in the heading frame, -1..1 (of PI). Holds
-	 *  for as long as the sound is still ringing and then falls silent with the
-	 *  proximity, so "which way was that" stays answerable for exactly as long as
-	 *  "was there anything". */
-	public static final int S_SOUND_BEARING = 36;
+	/**
+	 * Pheromone underfoot that kin laid, squashed 0..1 like {@link #S_PHERO}:
+	 * each cloud counts by how like this body its depositor was -- nothing for
+	 * another clade's scent, and within the clade by marker similarity, 1 for an
+	 * identical lineage. {@link #S_PHERO} reads every scent alike; this one asks
+	 * whose it is, so a mind chooses which question by which slot it senses.
+	 *
+	 * <p>Takes over the retired sound-bearing slot (direction was retired from
+	 * the mind, see {@link #RETIRED_SENSORS}), exactly as {@link #A_TILE} took
+	 * over the retired sprint slot: no other sensor's index moves. One live mind
+	 * of 1,873 read the old slot.
+	 */
+	public static final int S_PHERO_KIN = 36;
 	/**
 	 * Whether the nearest perceived neighbour is of this creature's own
 	 * <b>clade</b>: 1 same, -1 different, 0 when nothing is perceived.
@@ -180,7 +188,7 @@ public final class AgentIO {
 	 * The heard sound's direction as body-frame coordinates: the forward
 	 * component of the unit vector toward it (+1 dead ahead, -1 behind), with
 	 * {@link #S_SOUND_SIDE} carrying the sideways half. The same fact as
-	 * {@link #S_SOUND_BEARING} in Cartesian form, and that redundancy is the
+	 * the old sound bearing in Cartesian form, and that redundancy is the
 	 * point: a linear program cannot unwrap an angle, but "turn toward the
 	 * scream" is a single multiply from the side channel to {@link #A_TURN} —
 	 * the cheapest homing reflex evolution could possibly find.
@@ -293,7 +301,7 @@ public final class AgentIO {
 			"forage_prox", "forage_bearing", "kin_prox", "waypoint_prox", "waypoint_bearing",
 			"intent", "fixture_prox", "fixture_bearing",
 			"thirst", "water_prox", "water_bearing", "hunger",
-			"sound_prox", "sound_bearing", "near_clade", "sound_fwd", "sound_side",
+			"sound_prox", "phero_kin", "near_clade", "sound_fwd", "sound_side",
 			"sound_kind", "ridden", "sound_clade", "sound_kin", "sound_call", "on_tile",
 			"bigger_prox", "bigger_bearing", "light", "humid", "warmth", "deposit", "womb" };
 
@@ -320,7 +328,7 @@ public final class AgentIO {
 	public static final int[] RETIRED_SENSORS = { S_NEAR_BEARING, S_BLOCKED, S_ITEM_BEARING,
 			S_PREY_BEARING, S_THREAT_BEARING, S_KIN_BEARING, S_WHISKER_L, S_WHISKER_R,
 			S_HAZARD_AHEAD, S_FORAGE_BEARING, S_WAYPOINT_BEARING, S_FIXTURE_BEARING,
-			S_WATER_BEARING, S_SOUND_BEARING, S_SOUND_FWD, S_SOUND_SIDE, S_BIGGER_BEARING };
+			S_WATER_BEARING, S_SOUND_FWD, S_SOUND_SIDE, S_BIGGER_BEARING };
 
 	/** Whether sensor slot {@code i} is retired from the mind ({@link #RETIRED_SENSORS}). */
 	public static boolean isRetiredSensor(int i) {
