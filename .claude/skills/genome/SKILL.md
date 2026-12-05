@@ -85,8 +85,17 @@ survived. One line per gene.
 
 ## Reference · reading a program
 
-- **One instruction per tick:** the program runs one line each tick, in a
-  loop, so a long program reacts slowly.
+- **Two lines per tick:** the program runs 2 lines each tick, in a loop
+  (`Brain.DEFAULT_STEPS_PER_TICK`), so a 32-line program goes round in 16
+  ticks. A long program reacts slowly.
+- **R0 is the carry:** every line that produces a value (SET, MOV, the
+  arithmetic, GT, SENSE, WRITE) also leaves it in R0. So `act mate = R0`
+  writes what the line before it produced. Trace R0 line by line; it is
+  the most common source of a wrong reading.
+- **Registers persist** across ticks and start at 0. A register that is
+  read but never written is always 0.
+- **For a hunter, `seek` forage (0.1) is the hunt:** it bites what it
+  reaches, the same as `seek` prey.
 - **Skip lines:** `skip next if …` gates only the line after it. Chains of
   skips build if-else.
 - **Writes:** most actuators act when written above 0.5. A write holds
