@@ -534,6 +534,10 @@ public class TestNPC extends NPC {
 	private TreeMap<Double, NPC> mates = null;
 	private Mind mind = null;
 	private final double[] sensors = new double[AgentIO.NUM_SENSORS];
+	/** What the mind is shown of {@link #sensors}: the same vector with the
+	 *  retired direction slots blanked ({@link AgentIO#RETIRED_SENSORS}). The
+	 *  body keeps the full vector and steers by it. */
+	private final double[] mindSensors = new double[AgentIO.NUM_SENSORS];
 	private final double[] actuators = new double[AgentIO.NUM_ACT];
 
 	/** The one place this body remembers, in world tiles; {@code wpLvl < 0} means
@@ -1054,9 +1058,26 @@ public class TestNPC extends NPC {
 		return mind instanceof LgpMind lm ? lm : null;
 	}
 
-	/** A copy of the last-tick sensor vector the mind saw (mind inspector). */
+	/** A copy of the last-tick sensor vector the BODY sensed, retired direction
+	 *  slots included: what it steers by. The mind saw {@link #mindSnapshot}. */
 	public double[] sensorSnapshot() {
 		return sensors.clone();
+	}
+
+	/** A copy of the last-tick sensor vector the mind saw (mind inspector): the
+	 *  body's, with the retired slots read as 0. */
+	public double[] mindSnapshot() {
+		double[] m = sensors.clone();
+		AgentIO.blankRetired(m);
+		return m;
+	}
+
+	/** The sensor vector to hand the mind this tick: {@link #sensors} with the
+	 *  retired slots blanked. A mind sees distance to things, not direction. */
+	private double[] mindView() {
+		System.arraycopy(sensors, 0, mindSensors, 0, sensors.length);
+		AgentIO.blankRetired(mindSensors);
+		return mindSensors;
 	}
 
 	/** A copy of the last-tick actuator vector the mind wrote (mind inspector). */
@@ -2578,7 +2599,7 @@ public class TestNPC extends NPC {
 			return; // body override: shaking loose, the mind sits this tick out
 		}
 		senseInto(sensors);
-		mind.think(sensors, actuators);
+		mind.think(mindView(), actuators);
 		actFrom(actuators);
 	}
 
@@ -3736,9 +3757,11 @@ public class TestNPC extends NPC {
 
 	/**
 	 * The relative bearing (radians) to a named seek target, or {@code NaN} when the
-	 * body cannot see one. Read straight off the sensor vector the mind was just
-	 * shown, so the body steers by exactly what it told the mind — there is no
-	 * second, privileged view of the world hiding behind the intent commands.
+	 * body cannot see one. Read off the body's own sensor vector, the one the
+	 * mind's view is cut from: the mind is shown how far the target is and the
+	 * body knows which way, and both are the same target -- there is no second
+	 * view of the world behind the intent commands, only the direction withheld
+	 * from a mind that cannot steer by it ({@link AgentIO#RETIRED_SENSORS}).
 	 */
 	private double seekBearing(int seekClass) {
 		int prox;
@@ -4256,7 +4279,7 @@ public class TestNPC extends NPC {
 			return; // a mindless captive just goes limp
 		}
 		senseInto(sensors);
-		mind.think(sensors, actuators);
+		mind.think(mindView(), actuators);
 		double s = clampUnit(actuators[AgentIO.A_STRUGGLE]);
 		if (s > 0) {
 			if (getAttachTarget() instanceof NPC) {
