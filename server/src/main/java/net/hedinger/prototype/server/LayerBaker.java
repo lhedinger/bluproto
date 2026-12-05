@@ -212,7 +212,7 @@ final class LayerBaker {
 			if (ay != lastAy) {
 				lastAy = ay;
 				for (int ax = 0; ax < artCols; ax++) {
-					row[ax] = lightAtArt(w, z, light, ax, ay);
+					row[ax] = Math.max(lightAtArt(w, z, light, ax, ay), glowAtArt(w, z, ax, ay));
 					shafts[ax] = shaftsAtArt(w, light, open, ax, ay);
 				}
 			}
@@ -233,6 +233,47 @@ final class LayerBaker {
 			}
 		}
 	}
+
+	/**
+	 * The glow of what shines on its own below the ground: fungus beds and
+	 * crystals. Like the light from above it only lifts the dark -- no colour,
+	 * nothing added -- the tinted versions read as coloured haze, and a tight
+	 * tinted square read as a square. Each source lights its own tile at
+	 * {@code s} and fades over {@code r} tiles round it; rock does not catch it,
+	 * but a crystal cluster, solid itself, is its own light.
+	 */
+	private static double glowAtArt(World w, int z, int ax, int ay) {
+		int cols = w.getColums(), rows = w.getRows(), tx = Math.floorDiv(ax, CHUNK_PX), ty = Math.floorDiv(ay, CHUNK_PX);
+		if (tx < 0 || ty < 0 || tx >= cols || ty >= rows) {
+			return 0;
+		}
+		net.hedinger.prototype.engine.Tile here = w.getTile(tx, ty, z);
+		if (here.isSolid() && here.getType() != net.hedinger.prototype.engine.Tile.TileType.TYPE_CRYSTAL) {
+			return 0;
+		}
+		double best = 0;
+		for (int y = ty - GLOW_REACH; y <= ty + GLOW_REACH; y++) {
+			for (int x = tx - GLOW_REACH; x <= tx + GLOW_REACH; x++) {
+				if (x < 0 || y < 0 || x >= cols || y >= rows) {
+					continue;
+				}
+				double s, r;
+				switch (w.getTile(x, y, z).getType()) {
+				case TYPE_FUNGUS -> { s = 0.5; r = 1.5; }
+				case TYPE_CRYSTAL -> { s = 0.75; r = 2.5; }
+				case TYPE_CRYSTAL_BED -> { s = 0.45; r = 1.3; }
+				default -> { continue; }
+				}
+				double fx = (ax + 0.5) / CHUNK_PX - (x + 0.5), fy = (ay + 0.5) / CHUNK_PX - (y + 0.5);
+				double d = Math.max(0, Math.max(Math.abs(fx), Math.abs(fy)) - 0.5); // 0 on the source tile
+				best = Math.max(best, s * Math.max(0, 1 - d / r));
+			}
+		}
+		return best;
+	}
+
+	/** How many tiles round a source its glow can reach: the widest r, rounded up. */
+	static final int GLOW_REACH = 3;
 
 	private static int lit(int c, double m, double a) {
 		double v = c * m;

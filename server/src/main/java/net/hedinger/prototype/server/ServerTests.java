@@ -720,6 +720,8 @@ public final class ServerTests {
 		w.setSurfaceZ(1);
 		w.setTile(8, 6, 1, net.hedinger.prototype.engine.Tile.TileType.TYPE_HOLE); // the opening
 		w.setTile(10, 6, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_WALL); // rock beside the lit floor
+		w.setTile(3, 9, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_FUNGUS); // a bed, far from the hole
+		w.setTile(2, 9, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_WALL); // and rock beside it
 		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(cols * ts, rows * ts,
 				java.awt.image.BufferedImage.TYPE_INT_ARGB);
 		for (int y = 0; y < img.getHeight(); y++) {
@@ -738,6 +740,10 @@ public final class ServerTests {
 		check("the floor under the hole is lit (" + under + ")", under > red.apply(1, 1));
 		check("and no brighter than the surface", under <= 0x80);
 		check("rock beside the lit floor stays dark (" + red.apply(10, 6) + ")", red.apply(10, 6) < 0x80 * 0.5);
+		check("a fungus bed glows: lighter than unlit floor (" + red.apply(3, 9) + ")", red.apply(3, 9) > red.apply(1, 1));
+		check("and no brighter than the surface", red.apply(3, 9) <= 0x80);
+		check("the floor beside it catches some (" + red.apply(4, 9) + ")", red.apply(4, 9) > red.apply(1, 1));
+		check("rock beside it does not (" + red.apply(2, 9) + ")", red.apply(2, 9) == red.apply(1, 1));
 		int brighter = 0, outside = 0;
 		for (int y = 0; y < img.getHeight(); y++) {
 			for (int x = 0; x < img.getWidth(); x++) {
