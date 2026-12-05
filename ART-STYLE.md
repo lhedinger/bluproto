@@ -144,7 +144,10 @@ One sun, straight overhead-north. The grammar:
   white, so the rock reads through it; and every line has its **own foot**
   (landing up to 4 art-px either side of the opening's middle), its **own
   length** and its **own strength**, hashed per line. Anything a row of
-  openings shares lines up into a ruled edge. Ramps follow the field like
+  openings shares lines up into a ruled edge. Fungus beds and crystals **glow**
+  the same way: they lift the dark on their own tile and a tile or two round
+  it, with no colour (tinted glows read as coloured haze); rock does not
+  catch it, but a crystal cluster is its own light. Ramps follow the field like
   floor, and an up ramp is an opening (its top always is). What the browser
   draws live over the bake follows the same rule: the moving water's marks
   darken by it (`flow.ts`, `lightMul`), and glints show only on lit water --
