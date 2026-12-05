@@ -203,6 +203,20 @@ Plants were drawn six times before they read, and each failure was a rule:
   the per-part rule lights the cell below each slit and shades the one above;
   hashed speckle on top of that buried them. Smooth tissue, cut shapes.
 
+## Light
+
+- **Light is added, never painted on.** Paint a lit patch over the ground and
+  it reads as a solid object; add to the ground's own colour and its texture
+  shows through. Lit ground is never brighter than the same ground on the
+  surface; only light in the air (a shaft) may add white (ART-STYLE §4).
+- **Flat steps, not dither.** Underground light is six flat steps. Fine
+  dither read as speckle and a smooth glow needs colours between the ramp's.
+- **Hash every stroke.** Repeated strokes (shaft lines, rays, streaks) take
+  their own ends, length and strength, or they line up into a ruler.
+- **Check it where the light really falls.** Mock-ups placed openings by
+  hand; the real light field spread five tiles and lit whole rooms. Bake it
+  on the live seed before judging it.
+
 ## Creatures: visible first
 
 - **A creature has to be visible before anything else.** Authored specimens
