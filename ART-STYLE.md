@@ -139,8 +139,12 @@ One sun, straight overhead-north. The grammar:
   than the same ground on the surface**. Rock is not lit. Light is never
   painted white on the ground; the one exception is the **shaft** -- light in
   the air, not on the floor -- a column of vertical lines on alternate
-  art-pixel columns rising north from an opening's north edge, each line
-  fading over its own length, over a faint haze. Ramps follow the field like
+  art-pixel columns rising north from an opening's north edge, over a faint
+  haze. A shaft is **translucent and irregular**: it adds at most 0.3 toward
+  white, so the rock reads through it; and every line has its **own foot**
+  (landing up to 4 art-px either side of the opening's middle), its **own
+  length** and its **own strength**, hashed per line. Anything a row of
+  openings shares lines up into a ruled edge. Ramps follow the field like
   floor, and an up ramp is an opening (its top always is). What the browser
   draws live over the bake follows the same rule: the moving water's marks
   darken by it (`flow.ts`, `lightMul`), and glints show only on lit water --
@@ -936,8 +940,14 @@ The precedents, so nobody pays twice:
   texture shows through; what kept it clean was six flat steps rather than
   dither. Then two corrections from looking at it in the world: lit ground
   brighter than the surface is wrong (only the shaft, light in the air, may
-  add white), and a row of openings whose lines all share one length ends
-  them on one horizontal, so each line takes its own.
+  add white); and every value a shaft's lines shared drew a straight line
+  across the floor -- one length ended them on one horizontal at the top, one
+  foot landed them on one horizontal at the bottom, and one strength made the
+  column a row of equal bars. Each line now takes its own of all three, and
+  the whole shaft stays translucent: light is something the rock is seen
+  through, not a thing standing on it. The general rule, for any effect drawn
+  in repeated strokes: **hash every stroke's ends and weight, or the strokes
+  will agree and draw a ruler.**
 - **The patterns that were drawn on** -- the bodies were relit after the
   plants' grammar and given their animals' anatomy: a snail's spiral, a
   woodlouse's plates, a beetle's seam, a tick's shield. Inked as lines they read
