@@ -1177,7 +1177,7 @@ final class WorldHost {
 				d.put("length", g.mlp.size());
 				d.put("disasm", g.mlp.describe());
 			}
-			d.put("sensors", named(net.hedinger.prototype.entities.AgentIO.SENSOR_NAMES, tn.sensorSnapshot()));
+			d.put("sensors", named(net.hedinger.prototype.entities.AgentIO.SENSOR_NAMES, tn.mindSnapshot()));
 			d.put("actuators", named(net.hedinger.prototype.entities.AgentIO.ACT_NAMES, tn.actuatorSnapshot()));
 			return d;
 		}

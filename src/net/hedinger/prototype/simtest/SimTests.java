@@ -8546,6 +8546,56 @@ public class SimTests {
 	}
 
 	/**
+	 * A mind is shown no direction. Every retired slot ({@link
+	 * AgentIO#RETIRED_SENSORS}) reads 0 to the mind while the body, which steers,
+	 * still knows which way its target lies. Here a hunter asks for prey that
+	 * stands off its left shoulder: the body's bearing to it is far from 0, the
+	 * mind's is 0 on every tick, and the body still runs the prey down.
+	 */
+	static class AMindIsShownNoDirection extends Scenario {
+		@Override
+		public void run() {
+			seed(71);
+			World w = room(24, 16);
+			Genome pg = new Genome();
+			pg.size = 12;
+			pg.speed = 0.05;
+			pg.losRange = 14;
+			pg.losFov = Math.PI * 2; // all round, so the prey is seen whichever way it faces
+			pg.pace = 1.0;
+			double[] seen = new double[1];
+			Mind hunt = new Mind() {
+				@Override
+				public void think(double[] s, double[] a) {
+					for (int r : AgentIO.RETIRED_SENSORS) {
+						seen[0] = Math.max(seen[0], Math.abs(s[r]));
+					}
+					a[AgentIO.A_SEEK] = 0.5; // prey
+				}
+			};
+			TestNPC pred = TestNPC.minded(6.5, 4.5, 0, pg, hunt).grown().withHeading(0);
+			TestNPC prey = TestNPC.inert(6.5, 11.5, 0); // seven tiles off, square to its heading
+			w.spawnEntity(pred);
+			w.spawnEntity(prey);
+			w.think();
+			tick(w, 2);
+			assertGreater("the body knows the prey lies off to the side",
+					Math.abs(pred.sensorSnapshot()[AgentIO.S_PREY_BEARING]), 0.3);
+			assertGreater("and how far it is", pred.mindSnapshot()[AgentIO.S_PREY_PROX], 0);
+			for (int r : AgentIO.RETIRED_SENSORS) {
+				assertEquals("the inspector shows the mind's " + AgentIO.SENSOR_NAMES[r] + " as 0", 0,
+						(long) Math.signum(pred.mindSnapshot()[r]));
+			}
+			double d0 = Math.hypot(pred.getX() - prey.getX(), pred.getY() - prey.getY());
+			tick(w, 250);
+			double d1 = Math.hypot(pred.getX() - prey.getX(), pred.getY() - prey.getY());
+			assertNear("the mind never saw a direction", 0, seen[0], 0);
+			assertGreater("the prey started out of reach", d0, 5.0);
+			assertLess("and the body ran it down all the same", d1, 2.0);
+		}
+	}
+
+	/**
 	 * The dedicated threat channel drives flight. A mind that steers away from
 	 * {@code S_THREAT_BEARING} opens the gap from a larger creature — the split
 	 * threat sense lets prey react to what could eat it, not merely to whatever is
@@ -15364,39 +15414,6 @@ public class SimTests {
 		}
 	}
 
-	/** The blocked sensor: a mind reads 1 when a wall/edge is one tile ahead and 0
-	 * in the open, so it can perceive obstacles (and evolve to steer around them). */
-	static class BlockedSensorSeesWalls extends Scenario {
-		@Override
-		public void run() {
-			seed(72);
-			double[] boxed = new double[AgentIO.NUM_SENSORS];
-			double[] open = new double[AgentIO.NUM_SENSORS];
-
-			World box = room(3, 3); // interior is the single tile (1,1), walls all around
-			box.spawnEntity(TestNPC.minded(1.5, 1.5, 0,
-					Genome.phenotype(6, 0, 5, 6, Math.PI, 3000), capture(boxed)));
-			tick(box, 3);
-
-			World field = room(11, 11);
-			field.spawnEntity(TestNPC.minded(5.5, 5.5, 0,
-					Genome.phenotype(6, 0, 5, 6, Math.PI, 3000), capture(open)));
-			tick(field, 3);
-
-			assertNear("a walled-in mind senses a wall ahead", 1.0, boxed[AgentIO.S_BLOCKED], 1e-9);
-			assertNear("a mind in the open senses no wall ahead", 0.0, open[AgentIO.S_BLOCKED], 1e-9);
-		}
-
-		private static Mind capture(double[] out) {
-			return new Mind() {
-				@Override
-				public void think(double[] s, double[] a) {
-					System.arraycopy(s, 0, out, 0, s.length);
-				}
-			};
-		}
-	}
-
 	/** A pheromone cloud evaporates over time (its strength decays each tick). */
 	static class PheromoneDecays extends Scenario {
 		@Override
@@ -18621,51 +18638,6 @@ public class SimTests {
 			assertTrue("so it can still exert", grower.canExert());
 			assertTrue("but starvation did not kill it through growth — it is "
 					+ "alive to eat its way out", !pauper.isDead());
-		}
-	}
-
-	/**
-	 * The sound coordinate channels: a heard scream reaches the mind not only
-	 * as proximity and a wrapped bearing but as body-frame Cartesian
-	 * coordinates — the forward and sideways components of the unit vector
-	 * toward it. The redundancy is deliberate: a linear program cannot unwrap
-	 * an angle, so "turn toward the scream" is a single multiply from the
-	 * side channel to the steering actuator. Pinned by geometry: the same
-	 * sound east of a body reads dead-ahead to an east-facing listener,
-	 * off the right hand to a north-facing one, and behind a west-facing one.
-	 */
-	static class MindHearsInBodyCoordinates extends Scenario {
-		private double[] listen(double heading) {
-			World w = room(12, 12);
-			final double[] heard = new double[AgentIO.NUM_SENSORS];
-			Mind capture = (sn, a) -> System.arraycopy(sn, 0, heard, 0, sn.length);
-			TestNPC ear = TestNPC.minded(5.5, 5.5, 0, new Genome(), capture)
-					.withHeading(heading);
-			w.spawnEntity(ear);
-			w.spawnEntity(new net.hedinger.prototype.entities.Sound(8.5, 5.5, 0, 6.0));
-			w.think();
-			tick(w, 30); // past the 20-tick travel: the scream has arrived
-			return heard;
-		}
-
-		@Override
-		public void run() {
-			seed(106);
-			double[] east = listen(0);
-			assertGreater("the scream was heard at all", east[AgentIO.S_SOUND_PROX], 0.1);
-			assertGreater("dead ahead of an east-facing body: forward reads full",
-					east[AgentIO.S_SOUND_FWD], 0.95);
-			assertNear("and sideways reads nothing", 0.0, east[AgentIO.S_SOUND_SIDE], 0.05);
-
-			double[] north = listen(-Math.PI / 2);
-			assertGreater("off the right hand of a north-facing body: side reads "
-					+ "full positive — one multiply into A_TURN homes on it",
-					north[AgentIO.S_SOUND_SIDE], 0.95);
-			assertNear("with nothing ahead or behind", 0.0, north[AgentIO.S_SOUND_FWD], 0.05);
-
-			double[] west = listen(Math.PI);
-			assertLess("behind a west-facing body: forward reads full negative",
-					west[AgentIO.S_SOUND_FWD], -0.95);
 		}
 	}
 
@@ -23384,7 +23356,6 @@ public class SimTests {
 				new ACreatureCallsInItsOwnVoice(),
 				new AParasiteDrinksItsHostAndDriesOutWithoutOne(),
 				new ASoundRidesTheWire(),
-				new MindHearsInBodyCoordinates(),
 				new TuningRidesTheCommandLog(),
 				new HealthGatesEnergyRegeneration(),
 				new ParasiteLatchesAndDrainsItsHost(),
@@ -23425,6 +23396,7 @@ public class SimTests {
 				new MindDrivesAgent(),
 				new MindSensesHungerByCapacity(),
 				new MindHuntsViaPreyChannel(),
+				new AMindIsShownNoDirection(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),
@@ -23522,7 +23494,6 @@ public class SimTests {
 				new ItemPushedAsideByPasserby(),
 				new CarrierHaulsCrate(),
 				new DiagonalLineOfSight(),
-				new BlockedSensorSeesWalls(),
 				new PheromoneDecays(),
 				new NestEmergesFromPheromone(),
 				new SnapshotStreamDeterministic(),

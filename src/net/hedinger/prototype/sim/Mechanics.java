@@ -768,9 +768,10 @@ public final class Mechanics {
 		Map<String, Object> s = section("senses", "What a creature can sense",
 				"A mind never touches the world. The body fills a vector of numbers from what "
 				+ "it perceives, and the mind reads it and writes back a vector of intent.\n\n"
-				+ "Every channel is egocentric and bounded: bearings are relative to the "
-				+ "heading, distances arrive as proximity, and magnitudes sit in about −1..1. "
-				+ "So one policy reads the same numbers in a small body and in a large one.");
+				+ "Every channel is egocentric and bounded: distances arrive as proximity, "
+				+ "and magnitudes sit in about −1..1. So one policy reads the same numbers "
+				+ "in a small body and in a large one. A mind is not shown direction: it "
+				+ "names a kind of thing to go to, and the body steers.");
 		rows(s,
 				row("Channels", num(AgentIO.NUM_SENSORS), "", "All filled every tick."),
 				row("Sight range", num(new Genome().losRange), "tiles",
@@ -780,8 +781,9 @@ public final class Mechanics {
 						"Also a gene. Sight depends on facing; smell does not."),
 				row("Kin recognition", num(Genome.MARKER_DIMS) + " heritable markers", "",
 						"Similarity, not species: 1 is identical, 0 maximally distant."),
-				row("Bearings", "−1..1", "of π",
-						"Relative to the heading, so 0 is straight ahead."),
+				row("Retired", num(AgentIO.RETIRED_SENSORS.length), "slots",
+						"Every direction: bearings, sound sides, what lies ahead. They read 0; "
+						+ "the body steers, and a mind thinks in places and distances."),
 				row("Distances", "1 ÷ (1 + tiles)", "",
 						"Near things read high; far things fade toward 0."));
 		groups(s,
@@ -817,17 +819,10 @@ public final class Mechanics {
 				group("The ground underfoot",
 						sense(AgentIO.S_FOOD, "Vegetation on the tile it stands on."),
 						sense(AgentIO.S_PHERO, "Pheromone strength where it stands; see the "
-								+ "section below."),
-						sense(AgentIO.S_BLOCKED, "Whether the tile straight ahead is solid."),
-						sense(AgentIO.S_WHISKER_L, "Whether the tile 45° to the left is solid."),
-						sense(AgentIO.S_WHISKER_R, "The same to the right. The pair shows which "
-								+ "way around an obstacle is clear."),
-						sense(AgentIO.S_HAZARD_AHEAD, "Whether a step forward means drowning or "
-								+ "falling, for a body that cannot fly.")),
+								+ "section below.")),
 				group("Other creatures",
 						sense(AgentIO.S_NEAR_PROX, "How close the nearest perceived neighbour "
 								+ "is."),
-						sense(AgentIO.S_NEAR_BEARING, "Which way that neighbour lies."),
 						sense(AgentIO.S_NEAR_SIM, "How like itself that neighbour is, from "
 								+ "stranger to kin. This is the species axis: it separates "
 								+ "lineages within a clade."),
@@ -839,29 +834,17 @@ public final class Mechanics {
 						sense(AgentIO.S_PREY_PROX, "The nearest smaller living creature, at full "
 								+ "sight range, so a hunter can lock on from far off. A carcass "
 								+ "is forage, not prey."),
-						sense(AgentIO.S_PREY_BEARING, "Which way that quarry lies."),
 						sense(AgentIO.S_THREAT_PROX, "The nearest body that would bite this one, "
 								+ "at full range: a hunter that takes it as quarry by that "
 								+ "hunter's own rule (the size ceiling; its own clade only while "
 								+ "starving)."),
-						sense(AgentIO.S_THREAT_BEARING, "Which way the threat lies."),
 						sense(AgentIO.S_BIGGER_PROX, "The nearest creature too large to be food. "
 								+ "A fact about size, not danger; the mind decides what size "
 								+ "means."),
-						sense(AgentIO.S_BIGGER_BEARING, "Which way that larger creature lies."),
 						sense(AgentIO.S_KIN_PROX, "How close the weighted centre of nearby kin "
 								+ "is: \"my kind are over there\" against \"I am among them\"."),
-						sense(AgentIO.S_KIN_BEARING, "Which way that centre lies. Herding, "
-								+ "flocking and packing all come from this one gradient."),
 						sense(AgentIO.S_SOUND_PROX, "How close the last sound it heard was. "
 								+ "Hearing ignores facing and walls."),
-						sense(AgentIO.S_SOUND_BEARING, "Which way that sound came from. Sound "
-								+ "channels report an event and go silent when it fades, so a "
-								+ "mind must act on them at once."),
-						sense(AgentIO.S_SOUND_FWD, "The direction to the sound in the body's "
-								+ "frame: +1 straight ahead, −1 behind."),
-						sense(AgentIO.S_SOUND_SIDE, "How much of that direction is to the side: "
-								+ "positive to the right, negative to the left."),
 						sense(AgentIO.S_SOUND_KIND, "What it heard: +1 a kill (a carcass now "
 								+ "lies there), −1 a bite the quarry survived (a fight in "
 								+ "progress). Selection decides which sign a lineage walks "
@@ -880,23 +863,17 @@ public final class Mechanics {
 								+ "by richness against distance: a place to climb toward. Diet "
 								+ "changes the target: a scavenger sees the best carcass, a "
 								+ "parasite the nearest living body big enough to ride."),
-						sense(AgentIO.S_FORAGE_BEARING, "Which way that patch lies."),
 						sense(AgentIO.S_WATER_PROX, "The nearest drinkable shore, read from the "
 								+ "map."),
-						sense(AgentIO.S_WATER_BEARING, "Which way the shore lies."),
 						sense(AgentIO.S_WAYPOINT_PROX, "How far off the one remembered place "
 								+ "is."),
-						sense(AgentIO.S_WAYPOINT_BEARING, "Which way it lies. This pair and the "
-								+ "mark act are all of spatial memory."),
 						sense(AgentIO.S_ITEM_PROX, "The nearest inanimate object, apart from the "
 								+ "creature channels."),
-						sense(AgentIO.S_ITEM_BEARING, "Which way that object lies."),
 						sense(AgentIO.S_ITEM_KIND, "What it is: +1 edible, −1 dangerous, 0 "
 								+ "neither."),
 						sense(AgentIO.S_FIXTURE_PROX, "The nearest thing it can operate, such as "
 								+ "a button. Furniture appears only here, never in the "
-								+ "creature channels."),
-						sense(AgentIO.S_FIXTURE_BEARING, "Which way the fixture lies.")),
+								+ "creature channels.")),
 				group("Whether it is working",
 						sense(AgentIO.S_INTENT, "How the standing intent goes: idle, "
 								+ "impossible, under way, or a pulse on the tick the act lands. "
@@ -907,8 +884,20 @@ public final class Mechanics {
 								+ "asked."),
 						sense(AgentIO.S_WOMB, "−1 while the womb is empty; from fertilisation, "
 								+ "how full it is of what the young need, 0 to 1. A birth sets "
-								+ "it back to −1.")));
+								+ "it back to −1.")),
+				retiredSenses());
 		return s;
+	}
+
+	/** The retired sensor slots, by name and index, as one group: kept on the
+	 *  page because a genome still names them by number. */
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> retiredSenses() {
+		Map<String, String>[] items = new Map[AgentIO.RETIRED_SENSORS.length];
+		for (int i = 0; i < items.length; i++) {
+			items[i] = sense(AgentIO.RETIRED_SENSORS[i], "Retired: every mind reads 0 here.");
+		}
+		return group("Retired", items);
 	}
 
 	private static Map<String, Object> acts() {
@@ -1318,8 +1307,8 @@ public final class Mechanics {
 								+ "distance and rechosen every "
 								+ num(TestNPC.FORAGE_SCAN_PERIOD) + " ticks."),
 						item("on arrival", "Grazes: the one act on ground, not on a body."),
-						item("defence", "None built in. Threat channels, whiskers and the herd "
-								+ "gradient are there to read; running is a policy minds evolve.")),
+						item("defence", "None built in. The threat and kin channels are there "
+								+ "to read; fleeing is a policy minds evolve.")),
 				group("predator — kills what it eats",
 						item("diet", "Living bodies up to 0.5 + greed times its own size (1.5× "
 								+ "by default), never past "

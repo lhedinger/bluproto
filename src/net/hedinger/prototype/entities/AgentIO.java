@@ -297,6 +297,51 @@ public final class AgentIO {
 			"sound_kind", "ridden", "sound_clade", "sound_kin", "sound_call", "on_tile",
 			"bigger_prox", "bigger_bearing", "light", "humid", "warmth", "deposit", "womb" };
 
+	/**
+	 * Sensor slots retired from the mind: every one reads 0 to a mind, whatever
+	 * the world holds. They are all direction relative to the heading -- a
+	 * bearing to a target, the sound's forward and side components, and what
+	 * lies straight ahead or 45 degrees off it -- and since {@link #A_TURN} is
+	 * not read, no mind can steer by a direction. Steering is the body's: a
+	 * mind names a kind of thing with {@link #A_SEEK} and the body goes there.
+	 * A mind thinks in places and distances (the {@code _prox} channels), not
+	 * in headings.
+	 *
+	 * <p>Measured before retiring them, over 1,873 live minds: no mind used a
+	 * bearing as a direction. Varied from -1 to 1 in 40 random situations,
+	 * {@code prey_bearing} (read by 18 minds) changed no act, and
+	 * {@code near_bearing} (16) changed behaviour in one, a grazer whose seed
+	 * threat check had mutated onto it.
+	 *
+	 * <p>The body still computes every one of them for itself -- the seek steers
+	 * by the target's bearing -- and the slots stay, so no other sensor's index
+	 * moves and a saved genome keeps the meaning of every other operand.
+	 */
+	public static final int[] RETIRED_SENSORS = { S_NEAR_BEARING, S_BLOCKED, S_ITEM_BEARING,
+			S_PREY_BEARING, S_THREAT_BEARING, S_KIN_BEARING, S_WHISKER_L, S_WHISKER_R,
+			S_HAZARD_AHEAD, S_FORAGE_BEARING, S_WAYPOINT_BEARING, S_FIXTURE_BEARING,
+			S_WATER_BEARING, S_SOUND_BEARING, S_SOUND_FWD, S_SOUND_SIDE, S_BIGGER_BEARING };
+
+	/** Whether sensor slot {@code i} is retired from the mind ({@link #RETIRED_SENSORS}). */
+	public static boolean isRetiredSensor(int i) {
+		for (int r : RETIRED_SENSORS) {
+			if (r == i) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Blanks the retired slots of a sensor vector, in place: what a mind is
+	 *  shown of what its body sensed. */
+	public static void blankRetired(double[] s) {
+		for (int r : RETIRED_SENSORS) {
+			if (r < s.length) {
+				s[r] = 0;
+			}
+		}
+	}
+
 	// ---- actuators (mind -> body) -----------------------------------------
 	/** Read no longer: the body steers itself, at a target it can see, along
 	 *  its search walk and to a mate, and with no goal a body that walks keeps
