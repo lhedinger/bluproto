@@ -886,6 +886,17 @@ public class Grid {
 								col = GroundTextures.sedge(wx, wy, gx, gy);
 							} else if (cl == GroundTextures.CLS_VENT) {
 								col = GroundTextures.vent(ai, aj, gx, gy);
+							} else if (cl == GroundTextures.CLS_BASALT) {
+								// beside magma the joints still glow
+								boolean hot = false;
+								for (int dy = -1; dy <= 1 && !hot; dy++) {
+									for (int dx = -1; dx <= 1 && !hot; dx++) {
+										hot = isType(x + dx, y + dy, Tile.TileType.TYPE_MAGMA);
+									}
+								}
+								col = GroundTextures.basalt(gx, gy, hot);
+							} else if (cl == GroundTextures.CLS_MAGMA) {
+								col = GroundTextures.magma(wx, wy, gx, gy);
 							} else if (cl == GroundTextures.CLS_PAVED) {
 								col = GroundTextures.paved(gx, gy);
 							} else if (cl == GroundTextures.CLS_FUNGUS) {

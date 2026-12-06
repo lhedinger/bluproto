@@ -113,6 +113,8 @@ public class LayerRenderer {
 		case TYPE_DESK:
 		case TYPE_BUNK:
 		case TYPE_WRECK:
+		case TYPE_BASALT:
+		case TYPE_MAGMA:
 		case TYPE_TURBINE:
 		case TYPE_CONSOLE:
 		case TYPE_RAIL:

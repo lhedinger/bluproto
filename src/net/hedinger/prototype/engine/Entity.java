@@ -240,7 +240,7 @@ public abstract class Entity {
 		if (!t.isFlyable()) {
 			return false; // solid: nothing can be inside it
 		}
-		return isFlying() || !t.isWater();
+		return isFlying() || !t.blocksWalkers();
 	}
 
 	/**
@@ -505,10 +505,10 @@ public abstract class Entity {
 				&& (here == null || here.getType() != Tile.TileType.TYPE_DUCT)) {
 			return true;
 		}
-		// Water is impassable to land entities; flyers skim over it.
+		// Water and magma are impassable to land entities; flyers skim over them.
 		if (!isFlying()) {
 			Tile dest = world.getTile(X + dX, Y + dY, Z + dZ);
-			if (dest != null && dest.isWater()) {
+			if (dest != null && dest.blocksWalkers()) {
 				return true;
 			}
 			// A crystal bed only admits bodies that fit between its shards;

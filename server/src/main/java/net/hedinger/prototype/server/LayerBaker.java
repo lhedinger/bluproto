@@ -228,10 +228,20 @@ final class LayerBaker {
 				double q = Math.round(row[ax] * LIGHT_STEPS) / (double) LIGHT_STEPS;
 				double sq = Math.round(shafts[ax] * LIGHT_STEPS) / (double) LIGHT_STEPS;
 				double m = DARK + (1 - DARK) * q, a = LIFT * sq;
+				if (emissive(w, z, ax, ay)) {
+					m = 1; // molten rock is its own light, at full
+				}
 				int r = lit((argb >> 16) & 255, m, a), g = lit((argb >> 8) & 255, m, a), b = lit(argb & 255, m, a);
 				img.setRGB(px, py, (argb & 0xFF000000) | (r << 16) | (g << 8) | b);
 			}
 		}
+	}
+
+	/** Whether the art-pixel lies on ground that is its own light: magma. */
+	private static boolean emissive(World w, int z, int ax, int ay) {
+		int tx = Math.floorDiv(ax, CHUNK_PX), ty = Math.floorDiv(ay, CHUNK_PX);
+		return tx >= 0 && ty >= 0 && tx < w.getColums() && ty < w.getRows()
+				&& w.getTile(tx, ty, z).getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_MAGMA;
 	}
 
 	/**
