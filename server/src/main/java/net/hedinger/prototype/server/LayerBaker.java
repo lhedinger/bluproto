@@ -150,6 +150,7 @@ final class LayerBaker {
 		view.renderLevelOnly(g, z); // no clearScreen: see renderLevelImage
 		view.renderEffects(g);
 		g.dispose();
+		hangRoots(img, terrain, z, y0Tile);
 		lightUnderground(img, terrain, z, y0Tile);
 		return img;
 	}
@@ -242,6 +243,84 @@ final class LayerBaker {
 		int tx = Math.floorDiv(ax, CHUNK_PX), ty = Math.floorDiv(ay, CHUNK_PX);
 		return tx >= 0 && ty >= 0 && tx < w.getColums() && ty < w.getRows()
 				&& w.getTile(tx, ty, z).getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_MAGMA;
+	}
+
+	/** Roots: a lighter brown than the surface's wood, since the cave's dark takes 0.42 of it. */
+	static final int[] ROOT = { 0x5a4430, 0x7c5c3e, 0x9e7a52 };
+
+	/**
+	 * Hanging roots on the cave level: under every tree on the surface a tangle
+	 * of strands hangs from the ceiling, seen from above as lines falling south
+	 * (the way the shafts fall north: a thing in the air, drawn at a slant), each
+	 * with its own place, length and wander, and a shadow a pixel south-east on
+	 * the floor. Painted before the light, so the dark takes them too. Only over
+	 * open cave floor; never over a see-down.
+	 */
+	static void hangRoots(BufferedImage img, World w, int z, int y0Tile) {
+		if (z != w.getSurfaceZ() - 1) {
+			return;
+		}
+		int ts = ResourceManager.tileSize;
+		int ay0 = y0Tile * CHUNK_PX, ay1 = ay0 + img.getHeight() * CHUNK_PX / ts;
+		for (net.hedinger.prototype.engine.Flora f : w.flora(w.getSurfaceZ())) {
+			if (!f.kind.isTree()) {
+				continue;
+			}
+			if (f.gy + ROOT_REACH < ay0 || f.gy - CHUNK_PX > ay1) {
+				continue;
+			}
+			int strands = 4 + (int) (net.hedinger.prototype.engine.Hash.unit(f.gx, f.gy, 7301) * 4);
+			for (int i = 0; i < strands; i++) {
+				int x = f.gx - 8 + (int) (net.hedinger.prototype.engine.Hash.unit(f.gx + i, f.gy, 7302) * 17);
+				int y = f.gy - 6 + (int) (net.hedinger.prototype.engine.Hash.unit(f.gx, f.gy + i, 7303) * 8);
+				int len = 8 + (int) (net.hedinger.prototype.engine.Hash.unit(f.gx + i, f.gy + i, 7304) * (ROOT_REACH - 8));
+				for (int s = 0; s < len; s++) {
+					if (net.hedinger.prototype.engine.Hash.unit(x * 31 + i, y + s, 7305) < 0.3) {
+						x += net.hedinger.prototype.engine.Hash.unit(x, y + s, 7306) < 0.5 ? -1 : 1;
+					}
+					int k = s < len * 0.3 ? 2 : s < len * 0.75 ? 1 : 0;
+					shadeArt(img, w, z, x + 1, y + s + 1, y0Tile, 0.55); // its shadow on the floor
+					paintArt(img, w, z, x, y + s, y0Tile, ROOT[k]);
+					if (net.hedinger.prototype.engine.Hash.unit(x, y + s, 7307) < 0.15) { // a rootlet
+						paintArt(img, w, z, x + (net.hedinger.prototype.engine.Hash.unit(x, y + s, 7308) < 0.5 ? -1 : 1), y + s + 1, y0Tile, ROOT[0]);
+					}
+				}
+			}
+		}
+	}
+
+	/** How far below its tree a root may hang, in art-px. */
+	static final int ROOT_REACH = 26;
+
+	private static void paintArt(BufferedImage img, World w, int z, int ax, int ay, int y0Tile, int rgb) {
+		forArt(img, w, z, ax, ay, y0Tile, (px, py, argb) -> (argb & 0xFF000000) | rgb);
+	}
+
+	private static void shadeArt(BufferedImage img, World w, int z, int ax, int ay, int y0Tile, double f) {
+		forArt(img, w, z, ax, ay, y0Tile, (px, py, argb) -> (argb & 0xFF000000)
+				| ((int) (((argb >> 16) & 255) * f) << 16) | ((int) (((argb >> 8) & 255) * f) << 8) | (int) ((argb & 255) * f));
+	}
+
+	private interface PixelOp {
+		int apply(int px, int py, int argb);
+	}
+
+	/** Every render pixel of art-pixel (ax, ay) inside this band, on open floor that is not a see-down. */
+	private static void forArt(BufferedImage img, World w, int z, int ax, int ay, int y0Tile, PixelOp op) {
+		int ts = ResourceManager.tileSize, tx = Math.floorDiv(ax, CHUNK_PX), ty = Math.floorDiv(ay, CHUNK_PX);
+		if (tx < 0 || ty < 0 || tx >= w.getColums() || ty >= w.getRows() || w.getTile(tx, ty, z).isSolid()) {
+			return;
+		}
+		int x0 = (int) Math.floor(ax * (double) ts / CHUNK_PX), x1 = (int) Math.floor((ax + 1) * (double) ts / CHUNK_PX);
+		int y0 = (int) Math.floor(ay * (double) ts / CHUNK_PX) - y0Tile * ts, y1 = (int) Math.floor((ay + 1) * (double) ts / CHUNK_PX) - y0Tile * ts;
+		for (int py = Math.max(0, y0); py < Math.min(img.getHeight(), y1); py++) {
+			for (int px = Math.max(0, x0); px < Math.min(img.getWidth(), x1); px++) {
+				int argb = img.getRGB(px, py);
+				if ((argb >>> 24) != 0) {
+					img.setRGB(px, py, op.apply(px, py, argb));
+				}
+			}
+		}
 	}
 
 	/**
