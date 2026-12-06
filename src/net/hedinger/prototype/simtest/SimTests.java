@@ -6395,7 +6395,9 @@ public class SimTests {
 					Brain c = b.copy();
 					c.mutate(0.35);
 					next.add(c);
-					for (String line : c.disassemble(AgentIO.SENSOR_NAMES, AgentIO.ACT_NAMES)) {
+					for (String raw : c.disassemble(AgentIO.SENSOR_NAMES, AgentIO.ACT_NAMES)) {
+						// A retired slot is still reachable; the listing only marks it.
+						String line = raw.replace(" (retired)", "");
 						int at = line.indexOf("sense ");
 						if (at >= 0) {
 							note(sensed, AgentIO.SENSOR_NAMES, line.substring(at + 6).trim());
@@ -8706,6 +8708,30 @@ public class SimTests {
 			double[] onRock = runOn(false);
 			assertNear("on bare rock, eating was asked and could not", AgentIO.INTENT_INVALID, onRock[0], 1e-12);
 			assertNear("the body's record agrees", AgentIO.INTENT_INVALID, onRock[2], 1e-12);
+		}
+	}
+
+	/**
+	 * A listing says when a line does nothing. A write to the retired turn act
+	 * and a sense of a retired channel read "(retired)" in the disassembly the
+	 * inspector shows; a live act and a live sense do not.
+	 */
+	static class AListingMarksRetiredSlots extends Scenario {
+		@Override
+		public void run() {
+			Brain b = new Brain(new int[][] {
+					{ Brain.WRITE, AgentIO.A_TURN, 8, 0 },
+					{ Brain.WRITE, AgentIO.A_TURN + AgentIO.NUM_ACT, 8, 0 }, // the same slot, by wrap
+					{ Brain.WRITE, AgentIO.A_EAT, 3, 0 },
+					{ Brain.SENSE, 2, AgentIO.S_PREY_BEARING, 0 },
+					{ Brain.SENSE, 2, AgentIO.S_PREY_PROX, 0 },
+			});
+			String[] l = b.disassemble(AgentIO.SENSOR_NAMES, AgentIO.ACT_NAMES);
+			assertTrue("turn is marked: " + l[0], l[0].contains("act turn (retired) = R8"));
+			assertTrue("by any operand that lands on it: " + l[1], l[1].contains("(retired)"));
+			assertTrue("eat is not: " + l[2], !l[2].contains("retired"));
+			assertTrue("a retired sense is marked: " + l[3], l[3].contains("sense prey_bearing (retired)"));
+			assertTrue("a live one is not: " + l[4], !l[4].contains("retired"));
 		}
 	}
 
@@ -23580,6 +23606,7 @@ public class SimTests {
 				new AMindIsShownNoDirection(),
 				new AScentKnowsItsKin(),
 				new AnActReturnsHowItWent(),
+				new AListingMarksRetiredSlots(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),

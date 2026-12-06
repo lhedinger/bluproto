@@ -1807,6 +1807,7 @@ function doingNow(acts: { name: string; value: number }[]): string {
 // Tint a disassembly line by role so the program's shape is scannable: reads
 // from a sensor (input), writes to an actuator (output), or control flow.
 function insClass(ln: string): string {
+  if (/\(retired\)/.test(ln)) return 'dead'; // the server marks a line that does nothing
   if (/\bsense\b/.test(ln)) return 'in';
   if (/\bact\b/.test(ln)) return 'out';
   if (/\bskip\b/.test(ln)) return 'ctl';
