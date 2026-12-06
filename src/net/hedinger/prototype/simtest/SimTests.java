@@ -16720,6 +16720,33 @@ public class SimTests {
 	}
 
 	/**
+	 * Magma, the underdark's molten ground: a walker cannot cross it and a
+	 * flyer can, basalt beside it is ground to walk, and it heats the air round
+	 * it far past anything else below the ground.
+	 */
+	static class MagmaBarsWalkersAndHeatsTheAir extends Scenario {
+		@Override
+		public void run() {
+			seed(23);
+			World w = room(16, 8, 1);
+			w.setTile(4, 4, 0, Tile.TileType.TYPE_MAGMA);
+			Tile m = w.getTile(4, 4, 0);
+			assertTrue("magma is open to flyers", m.getType().isOpen() && !m.isSolid());
+			assertTrue("and closed to walkers", !m.isWalkable());
+			assertTrue("basalt is ground to walk", basaltWalkable());
+			net.hedinger.prototype.engine.Climate c = w.climate();
+			double near = c.temperatureAt(5.5, 4.5, 0), far = c.temperatureAt(14.5, 4.5, 0);
+			assertGreater("the air beside magma is hot (" + near + " against " + far + ")", near, far + 10);
+		}
+
+		private boolean basaltWalkable() {
+			World b = room(4, 4, 1);
+			b.setTile(1, 1, 0, Tile.TileType.TYPE_BASALT);
+			return b.getTile(1, 1, 0).isWalkable();
+		}
+	}
+
+	/**
 	 * The escarpment: the east of the world rises in three steps, each step a
 	 * table on its own storey, and each cliff is climbed all along its length.
 	 *
@@ -23210,6 +23237,7 @@ public class SimTests {
 				new AStairIsOneSlopeSeenFromBothFloors(),
 				new TheUnderdarksStairsFaceEveryWay(),
 				new TheEscarpmentIsClimbedAllAlongItsLength(),
+				new MagmaBarsWalkersAndHeatsTheAir(),
 				new TheRavineIsCutButTheWorldHolds(),
 				new TheSkyIsMostlyEmptyAndNothingFloats(),
 				new AMesaEndsInACliff(),

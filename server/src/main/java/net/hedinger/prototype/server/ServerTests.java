@@ -722,6 +722,7 @@ public final class ServerTests {
 		w.setTile(10, 6, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_WALL); // rock beside the lit floor
 		w.setTile(3, 9, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_FUNGUS); // a bed, far from the hole
 		w.setTile(2, 9, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_WALL); // and rock beside it
+		w.setTile(14, 1, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_MAGMA); // magma, far from the rest
 		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(cols * ts, rows * ts,
 				java.awt.image.BufferedImage.TYPE_INT_ARGB);
 		for (int y = 0; y < img.getHeight(); y++) {
@@ -744,6 +745,7 @@ public final class ServerTests {
 		check("and no brighter than the surface", red.apply(3, 9) <= 0x80);
 		check("the floor beside it catches some (" + red.apply(4, 9) + ")", red.apply(4, 9) > red.apply(1, 1));
 		check("rock beside it does not (" + red.apply(2, 9) + ")", red.apply(2, 9) == red.apply(1, 1));
+		check("magma is its own light: not darkened at all (" + red.apply(14, 1) + ")", red.apply(14, 1) == 0x80);
 		int brighter = 0, outside = 0;
 		for (int y = 0; y < img.getHeight(); y++) {
 			for (int x = 0; x < img.getWidth(); x++) {

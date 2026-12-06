@@ -825,7 +825,13 @@ public class Tile {
 	}
 
 	public boolean isWalkable() {
-		return type.isOpen() && !isDrop() && !isWater();
+		return type.isOpen() && !isDrop() && !blocksWalkers();
+	}
+
+	/** What a land body cannot step into though the air above it is open: water,
+	 *  and magma. Kept apart from {@link #isWater()}, which also means "drinkable". */
+	public boolean blocksWalkers() {
+		return isWater() || type == TileType.TYPE_MAGMA;
 	}
 
 	public boolean isFlyable() {
@@ -1107,7 +1113,10 @@ public class Tile {
 		TYPE_SPHAGNUM(57, true, "sphagnum mat"), // a moss mat on peat: slow, and a thin grazing
 		TYPE_POOL(58, true, "tannin pool"), // still water steeped in peat: open to flyers, closed to walkers, drinkable
 		TYPE_MIRE(59, true, "mire"), // ground that is half water: near-stops a big body, lets a small one through
-		TYPE_SEDGE(60, true, "cotton grass"); // tussocks on peat: open cover, grazeable, and it hides a body
+		TYPE_SEDGE(60, true, "cotton grass"), // tussocks on peat: open cover, grazeable, and it hides a body
+		// ---- the deep: the underdark's own ground ----
+		TYPE_BASALT(61, true, "basalt"), // cooled lava in hex columns: ordinary ground, warm near the magma
+		TYPE_MAGMA(62, true, "magma"); // molten rock: open to flyers, closed to walkers, and it burns the air above it
 
 		private int value;
 		private boolean open;

@@ -341,7 +341,8 @@ final class SpriteCatalog {
 				Tile.TileType.TYPE_WALL, Tile.TileType.TYPE_MESA, Tile.TileType.TYPE_STONE,
 				Tile.TileType.TYPE_FUNGUS, Tile.TileType.TYPE_CRYSTAL,
 				Tile.TileType.TYPE_CRYSTAL_BED, Tile.TileType.TYPE_CRYSTAL_SPARSE,
-				Tile.TileType.TYPE_STALAGMITE, Tile.TileType.TYPE_VENT });
+				Tile.TileType.TYPE_STALAGMITE, Tile.TileType.TYPE_VENT,
+				Tile.TileType.TYPE_BASALT, Tile.TileType.TYPE_MAGMA });
 		g.put("Hazardous ground", new Tile.TileType[] {
 				Tile.TileType.TYPE_QUICKSAND, Tile.TileType.TYPE_SLUDGE });
 		g.put("Vertical travel", new Tile.TileType[] {

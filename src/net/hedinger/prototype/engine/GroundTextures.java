@@ -65,7 +65,8 @@ public final class GroundTextures {
 			CLS_DESK = 46, CLS_BUNK = 47, CLS_WRECK = 48,
 			CLS_TALLGRASS = 49, CLS_SCRUB = 50,
 			CLS_TURBINE = 51, CLS_CONSOLE = 52, CLS_LIFT = 53,
-			CLS_PEAT = 54, CLS_SPHAGNUM = 55, CLS_POOL = 56, CLS_MIRE = 57, CLS_SEDGE = 58;
+			CLS_PEAT = 54, CLS_SPHAGNUM = 55, CLS_POOL = 56, CLS_MIRE = 57, CLS_SEDGE = 58,
+			CLS_BASALT = 59, CLS_MAGMA = 60;
 	private static final int[][] RAMP = {
 			{ 0x1a3a60, 0x24568c, 0x3172b0 }, // water
 			{ 0x2a4d24, 0x3f7a38, 0x5f9850 }, // grass
@@ -154,6 +155,13 @@ public final class GroundTextures {
 			{ 0x1c242e, 0x2a3642, 0x3a4a57 }, // tannin pool: water steeped in mud, x0.72
 			{ 0x221910, 0x352716, 0x493722 }, // mire: peat, verbatim -- half of it is pool
 			{ 0x221910, 0x352716, 0x493722 }, // cotton grass: peat, verbatim -- the tufts are reeds
+			// The deep's own two. Basalt is cooled lava: a near-black warm grey,
+			// a shade off the vent's soot, laid in hex columns. Magma is the
+			// vent's ember made a ground -- its ramp runs from the ember's dark
+			// red through the ember itself to a hot orange, with the core's
+			// yellow as a rare accent (MAGMA_CORE) above the ramp.
+			{ 0x1c1719, 0x2c2528, 0x3d3437 }, // basalt
+			{ 0x7a2010, 0xc4421a, 0xec7a2a }, // magma
 	};
 	/** The design system's cover translucency: every concealment veil — the
 	 *  thicket canopy, reed stalks, the duct's ribbed lid — draws its
@@ -180,6 +188,8 @@ public final class GroundTextures {
 	/** Crystal facet glint and vent ember: the mineral accents, disciplined
 	 *  the same way as the fungus spark -- rare, small, deliberate. */
 	private static final int CRYSTAL_SPARK = 0xD0ECFF, VENT_EMBER = 0xD8622C;
+	/** The hottest of the magma: an accent above its ramp, the brightest pixels in the deep. */
+	private static final int MAGMA_CORE = 0xFFC860;
 	/** The indicator-lamp family (ART-STYLE.md §2, "signal colours"): dim
 	 *  for a lamp that is present and dark, lit for one that is on. Written
 	 *  down here as constants for the first time -- the design system named
@@ -292,6 +302,10 @@ public final class GroundTextures {
 			return CLS_MIRE;
 		case TYPE_SEDGE:
 			return CLS_SEDGE;
+		case TYPE_BASALT:
+			return CLS_BASALT;
+		case TYPE_MAGMA:
+			return CLS_MAGMA;
 		case TYPE_RAIL:
 			return CLS_RAIL;
 		case TYPE_SERVER:
@@ -1512,6 +1526,63 @@ public final class GroundTextures {
 		}
 		double g = hash01(px >> 1, py, 69);
 		return RAMP[CLS_VENT][g < 0.12 ? 0 : (g > 0.93 ? 2 : 1)]; // sooty ground
+	}
+
+	/**
+	 * Basalt: cooled lava set in hex columns about seven art-px across, world-
+	 * absolute (axial-rounded on the art grid, so the columns run on across
+	 * tiles). Each column's face is lit north and sunk south; the joints are
+	 * the ramp's shadow; and where {@code hot} the joints still glow with the
+	 * vent's ember -- basalt beside magma has not finished cooling.
+	 */
+	public static int basalt(int px, int py, boolean hot) {
+		long me = hexCell(px, py);
+		if (hexCell(px + 1, py) != me || hexCell(px, py + 1) != me) {
+			return hot && hash01(px, py, 91) < 0.6 ? VENT_EMBER : RAMP[CLS_BASALT][0] - 0x0b0606; // a joint
+		}
+		double dy = py + 0.5 - HEX * 1.5 * hexAxial(px, py)[1]; // from the column's centre row
+		return RAMP[CLS_BASALT][dy < -1 ? 2 : dy > 1 ? 0 : 1];
+	}
+
+	/** A basalt column's size: the hex's centre-to-corner, in art-px. */
+	private static final double HEX = 3.6;
+
+	/** The axial hex cell holding art-pixel (px, py), as one key. */
+	private static long hexCell(int px, int py) {
+		long[] ac = hexAxial(px, py);
+		return ac[0] * 100003L + ac[1];
+	}
+
+	/** Axial (q, r) of the hex column holding (px, py), on a world-absolute lattice. */
+	private static long[] hexAxial(int px, int py) {
+		double x = px + 0.5, y = py + 0.5;
+		double q = (Math.sqrt(3) / 3 * x - y / 3) / HEX, r = (2.0 / 3 * y) / HEX;
+		long a = Math.round(q), c = Math.round(r), b = Math.round(-q - r);
+		double ea = Math.abs(a - q), ec = Math.abs(c - r), eb = Math.abs(b + q + r);
+		if (ea > eb && ea > ec) {
+			a = -b - c;
+		} else if (ec > eb) {
+			c = -a - b;
+		}
+		return new long[] { a, c };
+	}
+
+	/**
+	 * Magma: the molten ground, in world-space noise so a pool is one body.
+	 * The ramp runs dark red to hot orange; the hottest swirls take the core's
+	 * yellow; and crust skins over it in dark plates, the basalt's own shadow,
+	 * so it reads as a liquid with a surface rather than a glowing tile.
+	 */
+	public static int magma(double wx, double wy, int px, int py) {
+		double crust = Utils.noise2(wx * 1.9 + 51, wy * 1.9 + 7, 0.9);
+		if (crust > 0.7) {
+			return crust > 0.76 ? RAMP[CLS_BASALT][0] : RAMP[CLS_BASALT][1];
+		}
+		double heat = Utils.noise2(wx * 2.6 + 17, wy * 2.6 + 93, 0.9);
+		if (heat > 0.68 && hash01(px >> 1, py >> 1, 92) < 0.7) {
+			return MAGMA_CORE;
+		}
+		return RAMP[CLS_MAGMA][heat > 0.5 ? 2 : heat > 0.3 ? 1 : 0];
 	}
 
 	/**

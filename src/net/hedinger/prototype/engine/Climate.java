@@ -66,6 +66,12 @@ public final class Climate {
 	/** A geothermal vent, at its mouth. */
 	@Unit("degrees C")
 	public static final double VENT_HEAT = 25.0;
+	/** Molten rock, at its surface: the hottest ground in the world. */
+	@Unit("degrees C")
+	public static final double MAGMA_HEAT = 60.0;
+	/** What a magma pool gives off: it lights the deep around it. */
+	@Unit("of full sun")
+	public static final double LIGHT_MAGMA = 0.6;
 	/** The facility's heat exchanger -- "where the heat goes" -- at the grille. */
 	@Unit("degrees C")
 	public static final double EXCHANGER_HEAT = 12.0;
@@ -229,6 +235,9 @@ public final class Climate {
 				if (t.getType() == TileType.TYPE_LIGHTGRATE) {
 					s = Math.max(s, LIGHT_GRATE);
 				}
+				if (t.getType() == TileType.TYPE_MAGMA) {
+					s = Math.max(s, LIGHT_MAGMA);
+				}
 				if (t.getType() == TileType.TYPE_RAMPUP && z + 1 < lvls) {
 					// A ramp up: its own tile is the mouth, and it opens onto the
 					// floor above at the end of its slope.
@@ -286,6 +295,7 @@ public final class Climate {
 				step[i] = t.isSolid() ? 0 : TEMP_FALLOFF;
 				switch (t.getType()) {
 				case TYPE_VENT -> hot[i] = VENT_HEAT;
+				case TYPE_MAGMA -> hot[i] = MAGMA_HEAT;
 				case TYPE_EXCHANGER -> hot[i] = EXCHANGER_HEAT;
 				case TYPE_COOLANT -> cold[i] = COOLANT_CHILL;
 				default -> { }
