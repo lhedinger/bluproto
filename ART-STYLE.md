@@ -153,6 +153,17 @@ One sun, straight overhead-north. The grammar:
   darken by it (`flow.ts`, `lightMul`), and glints show only on lit water --
   a glint is light caught on water. Bodies are never darkened: a creature has
   to be visible first.
+- **Magma is its own light.** It is the one ground the dark never takes:
+  baked at full colour, a ramp from deep red to orange with a rare pale core
+  (`MAGMA_CORE`), crossed by drifting plates of crust in basalt shades. It
+  lights the field round it (`Climate.LIGHT_MAGMA`), so the floor beside it
+  lifts by the same six steps as under a hole. Basalt is lightless hex
+  columns, joints in its shadow shade; beside magma the joints glow ember.
+- **Things that hang** from the ceiling of a level -- roots under the trees
+  above -- fall **south** on the floor, the way a shaft rises north: a thing in
+  the air seen at a slant. Each strand takes its own place, length and wander,
+  lies on open floor only, casts a one-pixel shadow south-east, and is painted
+  before the light, so the dark takes it like the rock round it.
 
 - **Raised things**: screen-**north edge lit** (ramp highlight, or ×1.3
   shade), screen-**south edge sunk** (×0.65), long flanks rimmed slightly dark
@@ -951,6 +962,12 @@ The precedents, so nobody pays twice:
   through, not a thing standing on it. The general rule, for any effect drawn
   in repeated strokes: **hash every stroke's ends and weight, or the strokes
   will agree and draw a ruler.**
+- **The deep that was dropped** -- the underdark's first candidates were
+  basalt, magma, glow lichen, salt flats, a chasm edge and bone beds. The
+  bone beds read as clip-art (a bone is an icon long before it is ground),
+  and the chasm edge restated what the drops already draw; both went. Magma
+  took the place of a coloured light: the deep is lit from below, by ground
+  that glows, not by a tint. Lichen and salt wait their turn.
 - **The patterns that were drawn on** -- the bodies were relit after the
   plants' grammar and given their animals' anatomy: a snail's spiral, a
   woodlouse's plates, a beetle's seam, a tick's shield. Inked as lines they read
