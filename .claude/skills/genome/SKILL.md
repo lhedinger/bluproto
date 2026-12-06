@@ -62,20 +62,39 @@ verdicts, the colour distance and the seed lines kept. Example:
 "It has lost its taste for company (gregariousness 0, below every founder),
 kept 13 of the forager seed's 14 lines, and is still founder grey."
 
-### Then · the mind
+### Then · the mind, as a page
 
-- **Legend:** one line per register the program uses, with its mark and
-  what it holds ("🟢R3 threshold 0.25", "🔵R4 threat is near").
-- **Listing:** the disassembly in a code block, each register written
-  with its mark, so a reused register reads at a glance. Drop the
-  disassembler's pc marker (`>`).
+The mind goes on an interactive page, not in the chat: the user chose it
+over an image and over plain text. Tapping a register lights every line
+that reads or writes it, and tapping a line shows what it does and the
+genes that shape it.
 
-Register marks, fixed so they mean the same in every answer:
+1. Copy `page.html` (this folder) into the scratchpad as
+   `mind-<id>.html`, one file per creature, so each keeps its own URL.
+2. Fill the one `DATA` block at the top of its script. Change nothing else.
+   - `title`: "<Role> #<id> · its mind"; `sub`: length, passes per tick,
+     sexual or asexual.
+   - `what`, `dev`: sentences 1 and 2 above.
+   - `acts`: one card per actuator the program really drives:
+     heading, what and when, the line, the register that feeds it.
+   - `regs`: all 12 registers, R0 first: a short name and what it holds
+     ("zero, never written" for one that is only read; "unused, never
+     read" for one that is only written).
+   - `lines`: one per disassembly line, pc marker (`>`) and number
+     dropped, with its kind: `act` (writes an actuator), `skip`, `gated`
+     (the line after a skip), `dead` (changes nothing that is read later),
+     or `set`. Give each a one-sentence note, and genes on the act lines
+     (`["pace 0.99", "greed 2.44"]`), the ones the reference below names
+     for that act.
+3. Publish it with the Artifact tool (`quickstart` with intent `other`
+   first, then publish the file; icon `chip`).
 
-```
-R0 🔴  R1 🟠  R2 🟡  R3 🟢  R4 🔵  R5 🟣
-R6 🟤  R7 ⚫  R8 🟥  R9 🟧  R10 🟨 R11 🟩
-```
+The register colours are fixed in the page (R0 red, R1 orange, R2 yellow,
+R3 green, R4 blue, R5 purple, R6 brown, R7 grey, R8 dark red, R9 dark
+orange, R10 dark yellow, R11 dark green), so a register reads the same in
+every creature's page.
+
+In the chat, give the two sentences and the page link, nothing more.
 
 ### With several files
 
