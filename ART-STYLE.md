@@ -159,6 +159,9 @@ One sun, straight overhead-north. The grammar:
   lights the field round it (`Climate.LIGHT_MAGMA`), so the floor beside it
   lifts by the same six steps as under a hole. Basalt is lightless hex
   columns, joints in its shadow shade; beside magma the joints glow ember.
+  Magma meets the ground by the **shoreline rule** (`Grid.meltAt`), and
+  inside the bank it **cools**: crust, then the dark shade, dithered over the
+  first half of the way to full melt, as shallows ring deep water.
 - **Things that hang** from the ceiling of a level -- roots under the trees
   above -- fall **south** on the floor, the way a shaft rises north: a thing in
   the air seen at a slant. Each strand takes its own place, length and wander,
