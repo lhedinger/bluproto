@@ -16,6 +16,18 @@ public interface Mind {
 	/** Reads {@code sensors} and updates {@code actuators} for this tick. */
 	void think(double[] sensors, double[] actuators);
 
+	/**
+	 * The same, with how each act went last tick: {@code status[a]} for act
+	 * {@code a}, on the intent values ({@link AgentIO#INTENT_DONE} landed,
+	 * {@link AgentIO#INTENT_PENDING} under way, {@link AgentIO#INTENT_INVALID}
+	 * asked and could not, {@link AgentIO#INTENT_IDLE} not asked or not an
+	 * event). A program reads it as what a {@code WRITE} to that act leaves in
+	 * the carry; a mind with no use for it ignores it.
+	 */
+	default void think(double[] sensors, double[] actuators, double[] status) {
+		think(sensors, actuators);
+	}
+
 	/** A human-readable listing of the policy, for the inspector; empty if the
 	 * mind has nothing to show (e.g. a hard-coded controller). */
 	default String[] disassemble(String[] sensorNames, String[] actuatorNames) {

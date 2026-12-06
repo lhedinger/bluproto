@@ -913,6 +913,10 @@ public final class Mechanics {
 				row("Slots", num(AgentIO.NUM_ACT), "", "Read back every tick."),
 				row("Gates", "anything above 0.5", "",
 						"Eat, attack, mate, grab, ride, mark, interact."),
+				row("Feedback", "the carry", "",
+						"Writing an act returns how it went last tick, in R0. Settings "
+						+ "(throttle, tile, prey, struggle, loudness) return 0; seek returns "
+						+ "the intent's status."),
 				row("Dials", "−1..1 or 0..1", "", "Struggle and loudness."),
 				row("Retired", "2", "slots",
 						"Sprint and vertical, now reused as tile and prey."));
@@ -1124,6 +1128,10 @@ public final class Mechanics {
 				row("Registers", num(Brain.NUM_REG), "",
 						"Persist across ticks; this is the memory."),
 				row("Opcodes", num(Brain.NUM_OPS), "", String.join(", ", Brain.OP_NAMES)),
+				row("The carry", "R0", "",
+						"Every result also lands in R0, so a line can read what the line "
+						+ "before produced. A WRITE leaves how that act went last tick: 1 "
+						+ "landed, 0.5 under way, −1 could not, 0 not asked."),
 				row("Constant pool", num(Brain.CONST.length), "values", pool()),
 				row("Network", AgentIO.NUM_SENSORS + "→"
 						+ net.hedinger.prototype.entities.MlpBrain.HIDDEN + "→" + AgentIO.NUM_ACT,

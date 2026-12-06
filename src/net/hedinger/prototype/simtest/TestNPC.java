@@ -538,6 +538,15 @@ public class TestNPC extends NPC {
 	 *  retired direction slots blanked ({@link AgentIO#RETIRED_SENSORS}). The
 	 *  body keeps the full vector and steers by it. */
 	private final double[] mindSensors = new double[AgentIO.NUM_SENSORS];
+	/**
+	 * How each act went on the last tick, indexed like the actuators, on the
+	 * intent values: 1 landed, 0.5 under way, -1 asked and could not, 0 not
+	 * asked. A settings act (throttle, seek's partners tile and prey, struggle,
+	 * loudness, the retired turn) has no event and reads 0; seek reads the
+	 * intent's own status. Handed to the mind with its senses, so a WRITE to an
+	 * act returns how that act went ({@link net.hedinger.prototype.entities.Brain}).
+	 */
+	private final double[] actStatus = new double[AgentIO.NUM_ACT];
 	private final double[] actuators = new double[AgentIO.NUM_ACT];
 
 	/** The one place this body remembers, in world tiles; {@code wpLvl < 0} means
@@ -1062,6 +1071,11 @@ public class TestNPC extends NPC {
 	 *  slots included: what it steers by. The mind saw {@link #mindSnapshot}. */
 	public double[] sensorSnapshot() {
 		return sensors.clone();
+	}
+
+	/** A copy of how each act went last tick ({@link #actStatus}). */
+	public double[] actStatusSnapshot() {
+		return actStatus.clone();
 	}
 
 	/** A copy of the last-tick sensor vector the mind saw (mind inspector): the
@@ -2599,7 +2613,7 @@ public class TestNPC extends NPC {
 			return; // body override: shaking loose, the mind sits this tick out
 		}
 		senseInto(sensors);
-		mind.think(mindView(), actuators);
+		mind.think(mindView(), actuators, actStatus);
 		actFrom(actuators);
 	}
 
@@ -3953,17 +3967,26 @@ public class TestNPC extends NPC {
 		if (matingWith != null) {
 			throttle = 0; // hold station: the exchange happens in place
 		}
+		java.util.Arrays.fill(actStatus, AgentIO.INTENT_IDLE);
 		if (a[AgentIO.A_MARK] > 0.5) {
 			wpX = X; // remember here
 			wpY = Y;
 			wpLvl = getLvl();
+			actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
 		} else if (a[AgentIO.A_MARK] < -0.5) {
 			wpLvl = -1; // forget it
+			actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
 		}
 		interactIntent = a[AgentIO.A_INTERACT] > 0.5; // deliberately operate a fixture
+		if (interactIntent) {
+			// Pressed when a fixture is in reach -- the same reach the seek's press
+			// reads off the sensed proximity -- and nothing to press otherwise.
+			actStatus[AgentIO.A_INTERACT] = sensors[AgentIO.S_FIXTURE_PROX] >= 0.45
+					? AgentIO.INTENT_DONE : AgentIO.INTENT_INVALID;
+		}
 		int call = AgentIO.callType(a[AgentIO.A_CALL]);
 		if (call > 0) {
-			call(call, clampUnit(a[AgentIO.A_LOUDNESS]));
+			actStatus[AgentIO.A_CALL] = call(call, clampUnit(a[AgentIO.A_LOUDNESS]));
 		}
 		lastThrottle = throttle; // the pace the body took: the unstick reflex reads this
 		if (!explored) {
@@ -4055,7 +4078,11 @@ public class TestNPC extends NPC {
 		if (eats || intentTake) {
 			ateItem = eatNearestItem(); // devour a food (or bite a hazard) in reach
 		}
+		if (eats) {
+			actStatus[AgentIO.A_EAT] = eaten > 0 || ateItem ? AgentIO.INTENT_DONE : AgentIO.INTENT_INVALID;
+		}
 		spray(a[AgentIO.A_DEPOSIT] > 0.5);
+		actStatus[AgentIO.A_DEPOSIT] = depositStatus;
 		boolean bit = false;
 		// The intent bites what it named. It used to bite whoever was nearest in
 		// reach, which on open ground was the quarry and in a pack was a packmate:
@@ -4069,9 +4096,13 @@ public class TestNPC extends NPC {
 			bit = biteQuarry();
 		}
 		if (a[AgentIO.A_ATTACK] > 0.5) {
-			bit = attackNearest() || bit;
+			boolean lashed = attackNearest();
+			bit = lashed || bit;
 			attackNearestItem(); // smashing crates is a deliberate act, not a side
-		}                        // effect of running something down
+			// effect of running something down
+			actStatus[AgentIO.A_ATTACK] = lashed ? AgentIO.INTENT_DONE
+					: inBiteReach() ? AgentIO.INTENT_PENDING : AgentIO.INTENT_INVALID;
+		}
 		boolean bred = mateStatus == AgentIO.INTENT_DONE;
 		boolean asexual = genome == null || !genome.isSexual();
 		if (wantsMate && asexual) {
@@ -4109,6 +4140,11 @@ public class TestNPC extends NPC {
 		} else {
 			intentStatus = AgentIO.INTENT_PENDING;
 		}
+		actStatus[AgentIO.A_SEEK] = intentStatus; // the goal's own channel, read back through its act
+		if (wantsMate) {
+			actStatus[AgentIO.A_MATE] = asexual ? (bred ? AgentIO.INTENT_DONE : AgentIO.INTENT_INVALID)
+					: mateStatus;
+		}
 		// A plain-language label for what this mind actually DID, so the viewer can
 		// follow a minded creature and read its behaviour without opening the mind
 		// inspector. Deliberately reports outcomes, not intent: a starter brain
@@ -4133,7 +4169,10 @@ public class TestNPC extends NPC {
 			drop();
 		}
 		if (a[AgentIO.A_GRAB] > 0.5) {
+			boolean held = grabbing != null;
 			grabNearestSmaller();
+			actStatus[AgentIO.A_GRAB] = grabbing == null ? AgentIO.INTENT_INVALID
+					: held ? AgentIO.INTENT_PENDING : AgentIO.INTENT_DONE;
 		} else {
 			drop();
 		}
@@ -4141,7 +4180,10 @@ public class TestNPC extends NPC {
 		// go when it drops. A rider self-releases; a captive stays held (release is
 		// the captor's call, via drop()).
 		if (a[AgentIO.A_ATTACH] > 0.5) {
+			boolean riding = getAttachTarget() != null;
 			attachToLarger();
+			actStatus[AgentIO.A_ATTACH] = getAttachTarget() == null ? AgentIO.INTENT_INVALID
+					: riding ? AgentIO.INTENT_PENDING : AgentIO.INTENT_DONE;
 		} else if (chasing && seekClass == AgentIO.SEEK_FORAGE && niche().drains()) {
 			// A parasite that reaches the host its forage intent names latches on:
 			// arriving IS the act, exactly as pressing is for a fixture, so the
@@ -4168,18 +4210,19 @@ public class TestNPC extends NPC {
 	 * up to {@link #CALL_REACH} per unit of lean mass, and the price, paid out
 	 * of glycogen.
 	 */
-	private void call(int type, double loud) {
+	private double call(int type, double loud) {
 		if (getWorld() == null || !canExert()) {
-			return; // collapsed bodies are silent (VITALS.md)
+			return AgentIO.INTENT_INVALID; // collapsed bodies are silent (VITALS.md)
 		}
 		long now = getWorld().getTick();
 		if (calledAt != Long.MIN_VALUE && now - calledAt < CALL_PERIOD) {
-			return;
+			return AgentIO.INTENT_PENDING; // still within the last call's period
 		}
 		calledAt = now;
 		glycogen = Math.max(0, glycogen - callCost(loud) * glycogenCapacity());
 		getWorld().spawnEntity(net.hedinger.prototype.entities.Sound.call(
 				this, callReach(loud), type, genome));
+		return AgentIO.INTENT_DONE;
 	}
 
 	/** How far a call of this loudness carries from this body, in tiles. */
@@ -4278,7 +4321,7 @@ public class TestNPC extends NPC {
 			return; // a mindless captive just goes limp
 		}
 		senseInto(sensors);
-		mind.think(mindView(), actuators);
+		mind.think(mindView(), actuators, actStatus);
 		double s = clampUnit(actuators[AgentIO.A_STRUGGLE]);
 		if (s > 0) {
 			if (getAttachTarget() instanceof NPC) {
@@ -4349,6 +4392,19 @@ public class TestNPC extends NPC {
 	/** Bites the nearest perceived neighbour if it is in reach: it takes damage
 	 * (and dies once its health is gone) and the attacker gains a little energy.
 	 * Returns true if a bite actually landed. */
+	/** Whether a lash-out has a body to land on: the nearest perceived one,
+	 *  alive and within the reach {@link #attackNearest} bites at, and this body
+	 *  able to exert. What separates a bite still waiting on its period from one
+	 *  with nothing to bite, for the attack's status. */
+	private boolean inBiteReach() {
+		NPC near = nearestPerceived();
+		if (near == null || near == this || near.isDead() || !canExert()) {
+			return false;
+		}
+		double reach = (getSize() + near.getSize()) / 2.0 + ATTACK_REACH;
+		return distance(near.getX(), near.getY(), near.getZ()) <= reach;
+	}
+
 	private boolean attackNearest() {
 		NPC near = nearestPerceived();
 		if (near == null || near == this || near.isDead() || !canExert()) {

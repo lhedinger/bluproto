@@ -53,8 +53,8 @@ public final class Brain {
 	/**
 	 * The carry: every instruction that produces a value also leaves it in
 	 * R0, so reading R0 reads "what the line before produced". SET, MOV, the
-	 * arithmetic, GT and SENSE carry their result; WRITE carries the value it
-	 * wrote. A skip, a NOP and a skipped line produce nothing and leave the
+	 * arithmetic, GT and SENSE carry their result; WRITE carries how that act
+	 * went last tick (see {@link #step(double[], double[], double[], int)}). A skip, a NOP and a skipped line produce nothing and leave the
 	 * carry as it was, so junk between two lines does not break the chain.
 	 *
 	 * <p>It entangles the program. One source operand in twelve already names
@@ -229,6 +229,17 @@ public final class Brain {
 	 * sampled a slice at a time.
 	 */
 	public void step(double[] sensors, double[] actuators, int budget) {
+		step(sensors, actuators, null, budget);
+	}
+
+	/**
+	 * Runs {@code budget} instructions, as {@link #step(double[], double[], int)},
+	 * with how each act went last tick: a {@code WRITE} to act {@code a} leaves
+	 * {@code status[a]} in the carry instead of the value it wrote. With
+	 * {@code status} null the carry keeps the written value.
+	 */
+	public void step(double[] sensors, double[] actuators, double[] status, int budget) {
+		this.status = status;
 		int n = code.length;
 		for (int i = 0; i < budget; i++) {
 			int[] in = code[pc];
@@ -240,6 +251,11 @@ public final class Brain {
 			exec(in, sensors, actuators);
 		}
 	}
+
+	/** How each act went last tick, for the step in progress (see
+	 *  {@link #step(double[], double[], double[], int)}); null outside one or when
+	 *  the caller has none. Not heritable and not state: set on every step. */
+	private double[] status;
 
 	private void exec(int[] in, double[] s, double[] act) {
 		int op = imod(in[0], NUM_OPS);
@@ -337,10 +353,18 @@ public final class Brain {
 			}
 			break;
 		case WRITE:
+			// An act returns how it went. The body acts after the mind's slice, so
+			// what comes back is the act's status from LAST tick -- 1 landed, 0.5
+			// under way, -1 asked and could not, 0 not asked -- left in the carry,
+			// where the next line can read it. The value written is already in Ry,
+			// so passing it on (as WRITE used to) told the program nothing.
 			if (act.length > 0) {
-				act[imod(x, act.length)] = reg(y);
+				int a = imod(x, act.length);
+				act[a] = reg(y);
+				reg[CARRY] = status != null && a < status.length ? status[a] : reg(y);
+			} else {
+				reg[CARRY] = reg(y);
 			}
-			reg[CARRY] = reg(y); // what was written is passed on, like any result
 			break;
 		default: // NOP
 			break;

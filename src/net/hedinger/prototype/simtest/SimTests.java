@@ -8660,6 +8660,56 @@ public class SimTests {
 	}
 
 	/**
+	 * An act returns how it went. A WRITE leaves the act's status from last
+	 * tick in the carry, where the next line reads it: a grazer that asks to
+	 * eat on a rich tile reads 1 (it grazed), the same mind on bare rock reads
+	 * -1 (asked and could not), and a write to a setting reads 0.
+	 */
+	static class AnActReturnsHowItWent extends Scenario {
+		/** eat = 1, R2 = what came back; throttle = 0, R3 = what came back. */
+		private static Brain program() {
+			return new Brain(new int[][] {
+					{ Brain.SET, 1, 9, 0 }, // R1 = 1
+					{ Brain.WRITE, AgentIO.A_EAT, 1, 0 }, // eat = 1
+					{ Brain.MOV, 2, 0, 0 }, // R2 = how eating went
+					{ Brain.SET, 4, 5, 0 }, // R4 = 0
+					{ Brain.WRITE, AgentIO.A_THROTTLE, 4, 0 }, // throttle = 0
+					{ Brain.MOV, 3, 0, 0 }, // R3 = how the throttle went
+			});
+		}
+
+		private double[] runOn(boolean grass) {
+			World w = room(9, 9);
+			if (!grass) {
+				for (int x = 1; x < 8; x++) {
+					for (int y = 1; y < 8; y++) {
+						w.setTile(x, y, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_STONE);
+					}
+				}
+			}
+			Genome g = new Genome();
+			g.brain = program();
+			TestNPC body = TestNPC.minded(4.5, 4.5, 0, g).withHunger(0.9);
+			w.spawnEntity(body);
+			w.think();
+			tick(w, 40);
+			double[] reg = body.lgpMind().brain().registers();
+			return new double[] { reg[2], reg[3], body.actStatusSnapshot()[AgentIO.A_EAT] };
+		}
+
+		@Override
+		public void run() {
+			seed(14);
+			double[] onGrass = runOn(true);
+			assertNear("on grass, eating landed", AgentIO.INTENT_DONE, onGrass[0], 1e-12);
+			assertNear("and a setting has no event", AgentIO.INTENT_IDLE, onGrass[1], 1e-12);
+			double[] onRock = runOn(false);
+			assertNear("on bare rock, eating was asked and could not", AgentIO.INTENT_INVALID, onRock[0], 1e-12);
+			assertNear("the body's record agrees", AgentIO.INTENT_INVALID, onRock[2], 1e-12);
+		}
+	}
+
+	/**
 	 * The dedicated threat channel drives flight. A mind that steers away from
 	 * {@code S_THREAT_BEARING} opens the gap from a larger creature — the split
 	 * threat sense lets prey react to what could eat it, not merely to whatever is
@@ -12994,13 +13044,15 @@ public class SimTests {
 		@Override
 		public void run() {
 			seed(65);
+			// The constant sits in R2, not the carry: each WRITE leaves its act's
+			// status in R0.
 			int[][] graze = {
-					{ Brain.SET, 0, 9, 0 },                       // R0 = 1.0
-					{ Brain.WRITE, AgentIO.A_EAT, 0, 0 },         // eat = 1
+					{ Brain.SET, 2, 9, 0 },                       // R2 = 1.0
+					{ Brain.WRITE, AgentIO.A_EAT, 2, 0 },         // eat = 1
 					{ Brain.SENSE, 1, AgentIO.S_CLOCK, 0 },       // R1 = clock
 					{ Brain.WRITE, AgentIO.A_TURN, 1, 0 },        // turn = clock (wander)
-					{ Brain.WRITE, AgentIO.A_THROTTLE, 0, 0 },    // throttle = 1
-					{ Brain.WRITE, AgentIO.A_MATE, 0, 0 },        // reproduce (asexual: spread out)
+					{ Brain.WRITE, AgentIO.A_THROTTLE, 2, 0 },    // throttle = 1
+					{ Brain.WRITE, AgentIO.A_MATE, 2, 0 },        // reproduce (asexual: spread out)
 			};
 			World w = room(20, 20); // full grass
 			for (int i = 0; i < 3; i++) {
@@ -13409,8 +13461,10 @@ public class SimTests {
 			World w = room(20, 12);
 			int[][] hold = { { Brain.SENSE, 0, AgentIO.S_BIAS, 0 }, { Brain.WRITE, AgentIO.A_GRAB, 0, 0 } };
 			int[][] graze = { { Brain.SENSE, 0, AgentIO.S_BIAS, 0 }, { Brain.WRITE, AgentIO.A_EAT, 0, 0 } };
-			int[][] rideGraze = { { Brain.SENSE, 0, AgentIO.S_BIAS, 0 },
-					{ Brain.WRITE, AgentIO.A_ATTACH, 0, 0 }, { Brain.WRITE, AgentIO.A_EAT, 0, 0 } };
+			// The constant sits in R1, not the carry: a WRITE leaves its act's status
+			// in R0, so a second write from R0 would send attach's status to eat.
+			int[][] rideGraze = { { Brain.SENSE, 1, AgentIO.S_BIAS, 0 },
+					{ Brain.WRITE, AgentIO.A_ATTACH, 1, 0 }, { Brain.WRITE, AgentIO.A_EAT, 1, 0 } };
 
 			// Pair 1: a grazer captive, grabbed by a bigger carrier -> frozen.
 			Genome carrierG = Genome.phenotype(8, 0.0, 5, 6, Math.PI * 2, 100000);
@@ -23490,6 +23544,7 @@ public class SimTests {
 				new MindHuntsViaPreyChannel(),
 				new AMindIsShownNoDirection(),
 				new AScentKnowsItsKin(),
+				new AnActReturnsHowItWent(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),

@@ -37,6 +37,11 @@ public final class LgpMind implements Mind {
 	}
 
 	@Override
+	public void think(double[] sensors, double[] actuators, double[] status) {
+		brain.step(sensors, actuators, status, budget);
+	}
+
+	@Override
 	public String[] disassemble(String[] sensorNames, String[] actuatorNames) {
 		return brain.disassemble(sensorNames, actuatorNames);
 	}
