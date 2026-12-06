@@ -89,6 +89,7 @@ public final class ServerTests {
 		everyRungOfTheCactusLadderOccurs();
 		theBakeIsOpaqueExceptWhereYouCanSeeDown();
 		theUndergroundIsLitByItsOwnLight();
+		rootsHangUnderTheTrees();
 		bandAndWholeBakeAgree();
 		theWaterMaskNamesEachWater();
 		theRiversFlowDownTheirOwnChannels();
@@ -760,6 +761,67 @@ public final class ServerTests {
 		}
 		check("the shaft adds light north of the opening", brighter > 0);
 		check("and nothing else adds any (" + outside + " px)", outside == 0);
+	}
+
+	/**
+	 * Under a tree on the surface, roots hang into the cave below: root-brown
+	 * strands fall south of the tree, over open floor only; a cave with no tree
+	 * above has none, and neither has the surface. (LayerBaker.hangRoots.)
+	 */
+	static void rootsHangUnderTheTrees() {
+		int cols = 12, rows = 10, ts = net.hedinger.prototype.engine.ResourceManager.tileSize, art = LayerBaker.CHUNK_PX;
+		net.hedinger.prototype.engine.World w = new net.hedinger.prototype.engine.World(cols, rows, 2);
+		for (int z = 0; z < 2; z++) {
+			for (int x = 0; x < cols; x++) {
+				for (int y = 0; y < rows; y++) {
+					w.setTile(x, y, z, net.hedinger.prototype.engine.Tile.TileType.TYPE_FLOOR);
+				}
+			}
+		}
+		w.setSurfaceZ(1);
+		for (int y = 0; y < rows; y++) {
+			w.setTile(9, y, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_WALL); // rock east of the tree
+		}
+		int gx = 4 * art + 6, gy = 2 * art + 6;
+		w.addFlora(new net.hedinger.prototype.engine.Flora(net.hedinger.prototype.engine.Flora.Kind.OAK, 1, gx, gy, 0, false));
+		java.util.function.Supplier<java.awt.image.BufferedImage> grey = () -> {
+			java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(cols * ts, rows * ts,
+					java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < im.getHeight(); y++) {
+				for (int x = 0; x < im.getWidth(); x++) {
+					im.setRGB(x, y, 0xFF808080);
+				}
+			}
+			return im;
+		};
+		java.awt.image.BufferedImage surface = grey.get();
+		LayerBaker.hangRoots(surface, w, 1, 0);
+		java.awt.image.BufferedImage cave = grey.get();
+		LayerBaker.hangRoots(cave, w, 0, 0);
+		java.util.Set<Integer> browns = new java.util.HashSet<>();
+		for (int c : LayerBaker.ROOT) {
+			browns.add(c);
+		}
+		int roots = 0, stray = 0, onSurface = 0, south = 0;
+		for (int y = 0; y < cave.getHeight(); y++) {
+			for (int x = 0; x < cave.getWidth(); x++) {
+				onSurface += (surface.getRGB(x, y) & 0xFFFFFF) != 0x808080 ? 1 : 0;
+				if (!browns.contains(cave.getRGB(x, y) & 0xFFFFFF)) {
+					continue;
+				}
+				roots++;
+				int ax = x * art / ts, ay = y * art / ts;
+				if (ax / art == 9 || Math.abs(ax - gx) > 8 + LayerBaker.ROOT_REACH || ay < gy - 6
+						|| ay > gy + LayerBaker.ROOT_REACH + 2) {
+					stray++;
+				}
+				south += ay > gy ? 1 : 0;
+			}
+		}
+		check("roots hang in the cave under the tree (" + roots + " px)", roots > 0);
+		check("they fall south of it (" + south + " of " + roots + ")", south > roots / 2);
+		check("and none lands on rock or far from the tree (" + stray + " px)", stray == 0);
+		check("the surface gets none", onSurface == 0);
 	}
 
 	static void theLowMapIsTheLevelInOnePicture() throws Exception {
