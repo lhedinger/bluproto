@@ -1574,6 +1574,23 @@ public final class GroundTextures {
 	 * so it reads as a liquid with a surface rather than a glowing tile.
 	 */
 	public static int magma(double wx, double wy, int px, int py) {
+		return magma(wx, wy, px, py, 1);
+	}
+
+	/** Magma {@code edge} of the way from its smoothed shoreline (0) to full
+	 *  melt (1): over the first half the melt cools -- crust and the dark shade gather toward
+	 *  the bank, the way shallows ring deep water. */
+	public static int magma(double wx, double wy, int px, int py, double edge) {
+		if (edge < 0.5) {
+			double t = edge / 0.5; // 0 at the bank, 1 at the band's inner side
+			double b = bayer(px, py);
+			if (b > t + 0.35) {
+				return RAMP[CLS_BASALT][1]; // crust at the very edge
+			}
+			if (b > t) {
+				return RAMP[CLS_MAGMA][0];
+			}
+		}
 		double crust = Utils.noise2(wx * 1.9 + 51, wy * 1.9 + 7, 0.9);
 		if (crust > 0.7) {
 			return crust > 0.76 ? RAMP[CLS_BASALT][0] : RAMP[CLS_BASALT][1];
