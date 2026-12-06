@@ -465,10 +465,13 @@ public final class Brain {
 				body = "R" + imod(x, NUM_REG) + " = seek water until hydration > R" + imod(y, NUM_REG) + " - " + waterTolerance();
 				break;
 			case SENSE:
-				body = "R" + imod(x, NUM_REG) + " = sense " + name(sensorNames, y);
+				body = "R" + imod(x, NUM_REG) + " = sense " + name(sensorNames, y)
+						+ (retired(sensorNames, y, AgentIO.NUM_SENSORS, true) ? " (retired)" : "");
 				break;
 			case WRITE:
-				body = "act " + name(actNames, x) + " = R" + imod(y, NUM_REG);
+				body = "act " + name(actNames, x)
+						+ (retired(actNames, x, AgentIO.NUM_ACT, false) ? " (retired)" : "")
+						+ " = R" + imod(y, NUM_REG);
 				break;
 			default:
 				body = "nop";
@@ -477,6 +480,18 @@ public final class Brain {
 			out[i] = (i == pc ? "> " : "  ") + String.format("%2d ", i) + body;
 		}
 		return out;
+	}
+
+	/** Whether operand {@code idx} names a slot retired from the mind -- a sense
+	 *  that reads 0, or an act the body does not read -- so a listing does not
+	 *  show a line that does nothing as if it did something. Only for the
+	 *  engine's own name tables, where the slot count is {@code count}. */
+	private static boolean retired(String[] names, int idx, int count, boolean sense) {
+		if (names == null || names.length != count) {
+			return false;
+		}
+		int i = imod(idx, count);
+		return sense ? AgentIO.isRetiredSensor(i) : AgentIO.isRetiredAct(i);
 	}
 
 	private static String name(String[] names, int idx) {

@@ -538,6 +538,21 @@ public final class AgentIO {
 	 */
 	public static final int A_LOUDNESS = 15;
 	public static final int NUM_ACT = 16;
+
+	/** Act slots the body no longer reads: only {@link #A_TURN}. Sprint and
+	 *  vertical were retired too, and are back at work as {@link #A_TILE} and
+	 *  {@link #A_PREY}. A WRITE to a retired act does nothing. */
+	public static final int[] RETIRED_ACTS = { A_TURN };
+
+	/** Whether act slot {@code i} is retired ({@link #RETIRED_ACTS}). */
+	public static boolean isRetiredAct(int i) {
+		for (int r : RETIRED_ACTS) {
+			if (r == i) {
+				return true;
+			}
+		}
+		return false;
+	}
 	public static final String[] ACT_NAMES = {
 			"turn", "throttle", "eat", "deposit", "attack", "mate", "grab", "attach", "struggle",
 			"tile", "prey", "seek", "mark", "interact", "call", "loudness" };
