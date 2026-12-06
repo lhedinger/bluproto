@@ -896,7 +896,9 @@ public class Grid {
 								}
 								col = GroundTextures.basalt(gx, gy, hot);
 							} else if (cl == GroundTextures.CLS_MAGMA) {
-								col = GroundTextures.magma(wx, wy, gx, gy);
+								double cut = meltCut(gx, gy); // how far past the smoothed bank: 0 on it, 1 where all is melt
+								double edge = (magmaCover(x, y, gx, gy, null) - cut) / (1 - cut);
+								col = GroundTextures.magma(wx, wy, gx, gy, edge);
 							} else if (cl == GroundTextures.CLS_PAVED) {
 								col = GroundTextures.paved(gx, gy);
 							} else if (cl == GroundTextures.CLS_FUNGUS) {
@@ -1191,6 +1193,9 @@ public class Grid {
 		case GroundTextures.CLS_PEAT: return 50;
 		case GroundTextures.CLS_SPHAGNUM: return 60;
 		case GroundTextures.CLS_SEDGE: return 140;
+		// Magma lies low like water and the ground laps over it; basalt ranks with stone.
+		case GroundTextures.CLS_MAGMA: return 12;
+		case GroundTextures.CLS_BASALT: return 80;
 		case GroundTextures.CLS_SAND: return 50;
 		case GroundTextures.CLS_BONES: return 50;
 		case GroundTextures.CLS_SOIL: return 60;
@@ -1240,6 +1245,11 @@ public class Grid {
 		// meets open ground, the two trade pixels along a smoothed, wandering
 		// line, and the laps below only settle water against water and land
 		// against land.
+		// Magma meets the ground round it by the shoreline's rule (see meltAt).
+		int melt = meltAt(x, y, gx, gy);
+		if (melt >= 0) {
+			return melt;
+		}
 		int fam = LAP_ANY;
 		int shore = shoreAt(x, y, gx, gy, cls);
 		if (shore == SHORE_WET || shore == SHORE_NONE && isWetClass(cls)) {
@@ -1500,6 +1510,65 @@ public class Grid {
 		double cover = wetCover(x, y, gx, gy, null);
 		double cut = 0.5 + SHORE_WANDER * (Utils.noise2(gx / 12.0 + 71.3, gy / 12.0 + 5.1, 0.6) - 0.5) * 2;
 		return cover > cut ? SHORE_WET : SHORE_DRY;
+	}
+
+	/** Magma against the ground round it, by the shoreline's rule
+	 *  ({@link #shoreAt}): the class a pixel takes on a smoothed, wandering
+	 *  line; -1 where magma is not in reach of other open ground, or rock is.
+	 *  Without it the two had no edge rank and met on the bare tile line. */
+	private int meltAt(int x, int y, int gx, int gy) {
+		boolean hot = false, cold = false;
+		for (int dy = -1; dy <= 1; dy++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				int c = groundClassAt(x + dx, y + dy);
+				if (c < 0 || edgeRank(c) <= 0) {
+					return -1;
+				}
+				if (c == GroundTextures.CLS_MAGMA) {
+					hot = true;
+				} else {
+					cold = true;
+				}
+			}
+		}
+		if (!hot || !cold) {
+			return -1;
+		}
+		int[] pick = { 0 };
+		double cover = magmaCover(x, y, gx, gy, pick);
+		return cover > meltCut(gx, gy) ? GroundTextures.CLS_MAGMA : pick[0];
+	}
+
+	private static double meltCut(int gx, int gy) {
+		return 0.5 + SHORE_WANDER * (Utils.noise2(gx / 12.0 + 27.7, gy / 12.0 + 61.3, 0.6) - 0.5) * 2;
+	}
+
+	/** The smoothed magma coverage at pixel (gx, gy); pick[0] gets the
+	 *  non-magma class weighing most there (when pick is non-null). */
+	private double magmaCover(int x, int y, int gx, int gy, int[] pick) {
+		int A = GroundTextures.ART;
+		double cx = gx + 0.5, cy = gy + 0.5, cover = 0, best = -1;
+		int bestCls = groundClassAt(x, y);
+		for (int dy = -1; dy <= 1; dy++) {
+			double wy = tentCdf((y + dy + 1) * A - cy) - tentCdf((y + dy) * A - cy);
+			for (int dx = -1; dx <= 1; dx++) {
+				double wx = tentCdf((x + dx + 1) * A - cx) - tentCdf((x + dx) * A - cx);
+				if (wx <= 0 || wy <= 0) {
+					continue;
+				}
+				int c = groundClassAt(x + dx, y + dy);
+				if (c == GroundTextures.CLS_MAGMA) {
+					cover += wx * wy;
+				} else if (wx * wy > best) {
+					best = wx * wy;
+					bestCls = c;
+				}
+			}
+		}
+		if (pick != null) {
+			pick[0] = bestCls;
+		}
+		return cover;
 	}
 
 	/** Open water or shallows for a wet pixel where both are in reach (and
