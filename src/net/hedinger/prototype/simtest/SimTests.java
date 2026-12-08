@@ -16774,6 +16774,40 @@ public class SimTests {
 	}
 
 	/**
+	 * The underdark has ground of its own: fields of basalt round pools and
+	 * channels of magma. Both lie only there, never on the caves or the
+	 * surface, and most of the underdark stays ground to walk.
+	 */
+	static class TheUnderdarkRunsHot extends Scenario {
+		@Override
+		public void run() {
+			for (long s : new long[] { 7, 42 }) {
+				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				int deep = w.getSurfaceZ() - 2, open = 0, basalt = 0, magma = 0, above = 0;
+				for (int z = 0; z < w.getLevels(); z++) {
+					for (int x = 0; x < w.getColums(); x++) {
+						for (int y = 0; y < w.getRows(); y++) {
+							Tile.TileType t = w.getTile(x, y, z).getType();
+							if (z != deep) {
+								above += t == Tile.TileType.TYPE_MAGMA || t == Tile.TileType.TYPE_BASALT ? 1 : 0;
+								continue;
+							}
+							open += w.getTile(x, y, z).isSolid() ? 0 : 1;
+							basalt += t == Tile.TileType.TYPE_BASALT ? 1 : 0;
+							magma += t == Tile.TileType.TYPE_MAGMA ? 1 : 0;
+						}
+					}
+				}
+				assertGreater("seed " + s + ": basalt fields in the underdark (" + basalt + " of " + open + ")",
+						basalt, open / 20);
+				assertGreater("seed " + s + ": and magma (" + magma + " of " + open + ")", magma, open / 40);
+				assertLess("seed " + s + ": but most of it is still ground to walk", magma, open / 4);
+				assertEquals("seed " + s + ": the deep ground lies only in the underdark", 0, above);
+			}
+		}
+	}
+
+	/**
 	 * Magma, the underdark's molten ground: a walker cannot cross it and a
 	 * flyer can, basalt beside it is ground to walk, and it heats the air round
 	 * it far past anything else below the ground.
@@ -23292,6 +23326,7 @@ public class SimTests {
 				new TheUnderdarksStairsFaceEveryWay(),
 				new TheEscarpmentIsClimbedAllAlongItsLength(),
 				new MagmaBarsWalkersAndHeatsTheAir(),
+				new TheUnderdarkRunsHot(),
 				new TheRavineIsCutButTheWorldHolds(),
 				new TheSkyIsMostlyEmptyAndNothingFloats(),
 				new AMesaEndsInACliff(),

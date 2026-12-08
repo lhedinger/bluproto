@@ -4385,6 +4385,11 @@ public final class Worlds {
 	 * floor, its shell and its stairwell come through untouched. No polish
 	 * pass: the underdark is allowed to be rougher than the caves.
 	 */
+	/** The underdark's heat field: above this the floor is basalt; above
+	 *  {@link #MAGMA_POOL} it is molten; and within {@link #MAGMA_CHANNEL} of
+	 *  the lane field's mid-line, inside the basalt, a magma channel runs. */
+	static final double BASALT_FIELD = 0.64, MAGMA_POOL = 0.8, MAGMA_CHANNEL = 0.02;
+
 	private static void carveDeepCaverns(World w, int cols, int rows) {
 		for (int x = 1; x < cols - 1; x++) {
 			for (int y = 1; y < rows - 1; y++) {
@@ -4407,6 +4412,19 @@ public final class Worlds {
 							: Tile.TileType.TYPE_CRYSTAL_SPARSE;
 				} else {
 					t = Tile.TileType.TYPE_STONE;
+				}
+				// The volcanic deep: where a slow heat field runs high the cavern
+				// floor is basalt, cooled lava in columns, and at its hottest it
+				// is still molten -- magma pools, and narrow magma channels winding
+				// through the basalt along a second field's mid-line. It takes the
+				// ground whatever the pool field said: there is no lake or fungus
+				// bed beside molten rock.
+				double heat = Utils.noise2(x + 3300, y + 1700, 0.07);
+				double lane = Utils.noise2(x + 5000, y + 800, 0.05);
+				if (heat > MAGMA_POOL || (heat > BASALT_FIELD && Math.abs(lane - 0.5) < MAGMA_CHANNEL)) {
+					t = Tile.TileType.TYPE_MAGMA;
+				} else if (heat > BASALT_FIELD) {
+					t = Tile.TileType.TYPE_BASALT;
 				}
 				w.setTile(x, y, DEEP_Z, t);
 				w.getTile(x, y, DEEP_Z).setFertility(
