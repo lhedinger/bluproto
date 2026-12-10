@@ -25,10 +25,10 @@ export const VEG_KIND_MASK = 0xF8;
 /** The low bits: growth stage, 0 = nothing stands here, 1..5. For a crop that
  *  is how much has grown; for a cactus it is how old the plant is. */
 export const VEG_STAGE_MASK = 0x07;
-export type VegKind = 'grass' | 'mushroom' | 'cactus' | 'fern' | 'wildflowers' | 'heather' | 'moss';
-export const VEG_KINDS: VegKind[] = ['grass', 'fern', 'wildflowers', 'heather', 'moss', 'mushroom', 'cactus'];
+export type VegKind = 'grass' | 'mushroom' | 'cactus' | 'fern' | 'wildflowers' | 'heather' | 'moss' | 'lichen';
+export const VEG_KINDS: VegKind[] = ['grass', 'fern', 'wildflowers', 'heather', 'moss', 'mushroom', 'cactus', 'lichen'];
 const VEG_KIND_BY_INDEX: Record<number, VegKind> = {
-  0: 'grass', 1: 'fern', 2: 'wildflowers', 3: 'heather', 4: 'moss', 8: 'cactus', 16: 'mushroom',
+  0: 'grass', 1: 'fern', 2: 'wildflowers', 3: 'heather', 4: 'moss', 8: 'cactus', 16: 'mushroom', 17: 'lichen',
 };
 
 /** Which plant a vegetation byte describes. An index no painter knows draws
@@ -68,6 +68,16 @@ const SHADE = 'rgba(0,0,0,0.42)';
 // other flowering thing in this world wears.
 const CACTUS = ['#2a4d24', '#3f7a38', '#5f9850'];
 const CACTUS_BLOOM = '#e0455f';
+
+// The glow lichen. Its rosettes are the GROUND (GroundTextures.lichen): the
+// bake says the rock is crusted. What grazing does to it is drawn here --
+// scraped scars of the cave stone's shadow shade (RAMP stone[0], with the pit's
+// highlight for the deepest), and on a crust left alone the fruiting bodies,
+// single pixels in the lichen's own highlight. A crust holds a little over a
+// third of what grass can, so the feed serves it at stages 1 and 2: 2 is the
+// full crust and has to look like it, 1 is grazed bare.
+const LICHEN_SCAR = ['#2e323c', '#222634'];
+const LICHEN_FRUIT = '#b9c25c';
 
 /**
  * Five authored stamps, ordered YOUNGEST TO OLDEST: a shoot, a bare column,
@@ -127,6 +137,25 @@ export function drawVegetationTile(g: CanvasRenderingContext2D, kind: VegKind,
   };
   if (kind === 'cactus') {
     drawCactus(g, stage, variant, x, y, px);
+    return;
+  }
+  if (kind === 'lichen') {
+    // Scars in 2x2 blocks (never lone pixels, §3): nearly half the tile
+    // scraped at stage 1, a few at 2, none on a crust grown past what most
+    // crusts can hold.
+    const scar = [0, 0.45, 0.12, 0, 0, 0][stage];
+    for (let by = 0; by < 6; by++) {
+      for (let bx = 0; bx < 6; bx++) {
+        if (rnd(bx * 7 + by * 13 + 60) >= scar) continue;
+        const col = LICHEN_SCAR[rnd(bx + by * 6 + 140) < 0.75 ? 0 : 1];
+        p(bx * 2, by * 2, col); p(bx * 2 + 1, by * 2, col);
+        p(bx * 2, by * 2 + 1, col); p(bx * 2 + 1, by * 2 + 1, col);
+      }
+    }
+    const fruits = [0, 0, 1, 2, 3, 3][stage];
+    for (let i = 0; i < fruits; i++) {
+      p(1 + Math.floor(rnd(i + 80) * 10), 1 + Math.floor(rnd(i + 90) * 10), LICHEN_FRUIT);
+    }
     return;
   }
   if (kind === 'fern' || kind === 'wildflowers' || kind === 'heather' || kind === 'moss') {
