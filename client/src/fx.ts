@@ -10,6 +10,7 @@ import { F_DEAD } from './protocol';
 import type { WorldState } from './state';
 
 const GLINTS_OFF = flagOff('glints'); // live glints on water
+const STEAM_OFF = flagOff('steam'); // steam over the vents
 
 // ---- sense overlays ---------------------------------------------------------
 // Two heatmaps a viewer can switch on over the live world: smell (pheromone
@@ -367,4 +368,79 @@ export function drawClimateLayer(g: CanvasRenderingContext2D, cam: Camera,
   g.imageSmoothingEnabled = false;
   g.drawImage(climCanvas, o.x, o.y, cols * cam.scale, rows * cam.scale);
   g.restore();
+}
+
+// ---- steam ------------------------------------------------------------------
+// Puffs from a vent's mouth: steam is air, like a light shaft, so it only
+// ADDS toward white (at most 0.3, the shaft's ceiling) and never paints. Each
+// vent breathes four puffs staggered 0.8 s apart; a puff is a clump of 2x2
+// art-pixel blocks (never lone pixels) that rises north at 9 art-px a second,
+// spreads, drifts on a slow sway and thins by dropping blocks as it ages,
+// gone after 3.2 s. Each vent takes its own phase, so a field of vents never
+// breathes in step. Chosen over wisps (thin lines, lost at far zoom) and a
+// timed eruption (a geyser, which the vent is not).
+
+/** Seconds a puff lives, the stagger between puffs, and how fast it rises (art-px/s). */
+const PUFF_LIFE = 3.2, PUFF_GAP = 0.8, PUFF_RISE = 9;
+/** What a puff adds toward white: its core, and its thinning edge. */
+const PUFF_CORE = 0.3, PUFF_EDGE = 0.18;
+
+/** Calls block(bx, by, a) for every 2x2 block of steam (bx, by its top-left
+ *  art-pixel) over the vent whose mouth is at art-pixel (ox, oy), at time t
+ *  seconds; `seed` sets the vent's phase. A block two puffs cover takes the
+ *  stronger. */
+export function steamBlocks(ox: number, oy: number, t: number, seed: number,
+    block: (bx: number, by: number, a: number) => void): void {
+  const phase = hash01(seed, 7, 601) * PUFF_LIFE;
+  const seen = new Map<number, number>();
+  for (let k = 0; k < PUFF_LIFE / PUFF_GAP; k++) {
+    const tt = t + phase + k * PUFF_GAP;
+    const age = tt % PUFF_LIFE, id = Math.floor(tt / PUFF_LIFE) * 4 + k;
+    const cy = oy - age * PUFF_RISE;
+    const cx = ox + (hash01(id, seed, 602) - 0.5) * 3 + Math.sin(age * 1.7 + id) * age * 1.2;
+    const r = 1.5 + age * 1.6, fade = 1 - age / PUFF_LIFE;
+    for (let by = Math.floor((cy - r) / 2); by <= Math.floor((cy + r) / 2); by++) {
+      for (let bx = Math.floor((cx - r) / 2); bx <= Math.floor((cx + r) / 2); bx++) {
+        const d = Math.hypot(bx * 2 + 1 - cx, by * 2 + 1 - cy) / r;
+        if (d > 1 || hash01(bx * 7 + id, by + seed, 603) > fade * 1.1) continue;
+        const a = d < 0.5 ? PUFF_CORE : PUFF_EDGE, key = by * 65536 + bx;
+        if ((seen.get(key) ?? 0) < a) seen.set(key, a);
+      }
+    }
+  }
+  for (const [key, a] of seen) {
+    const by = Math.floor(key / 65536), bx = key - by * 65536;
+    block(bx * 2, by * 2, a);
+  }
+}
+
+let ventSrc: Uint8Array | null = null;
+let ventList: number[] = [];
+
+/** Steam over every vent in view, at `tick` (33 a second). From the art
+ *  scale up only, like the glints: below it a puff is under a screen pixel. */
+export function drawSteam(g: CanvasRenderingContext2D, cam: Camera,
+    vents: Uint8Array, cols: number, rows: number, tick: number): void {
+  if (STEAM_OFF || cam.scale < ART) return;
+  if (vents !== ventSrc) {
+    ventList = [];
+    for (let i = 0; i < vents.length; i++) if (vents[i]) ventList.push(i);
+    ventSrc = vents;
+  }
+  if (ventList.length === 0) return;
+  const o = cam.worldToScreen(0, 0);
+  const px = cam.scale / ART, d = Math.ceil(px * 2);
+  const W = g.canvas.width, H = g.canvas.height, t = tick / 33;
+  g.fillStyle = '#ffffff';
+  for (const i of ventList) {
+    const tx = i % cols, ty = (i - tx) / cols;
+    if (ty >= rows) continue;
+    const sx = o.x + tx * cam.scale, sy = o.y + ty * cam.scale;
+    if (sx < -cam.scale || sx > W + cam.scale || sy < -cam.scale || sy > H + 4 * cam.scale) continue;
+    steamBlocks(tx * ART + 6, ty * ART + 4, t, i, (bx, by, a) => {
+      g.globalAlpha = a;
+      g.fillRect(Math.round(o.x + bx * px), Math.round(o.y + by * px), d, d);
+    });
+  }
+  g.globalAlpha = 1;
 }

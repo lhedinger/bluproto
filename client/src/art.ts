@@ -23,7 +23,7 @@ import {
   DOT_LOD_SCALE, VEG_KINDS, VEG_STAGES, VEG_VARIANTS, VEIL_ALPHA,
   drawActionGlyph, drawCarryLink, drawDoor, drawDot, drawItem, drawNest, drawPlaceholder,
   drawLoader, drawRing, drawSentinel, drawSwitch, ductLidTile, pheroPuff, veilTile, vegetationTileFor,
-  ART, drawGlints, glintsFor, setFlowGrid,
+  ART, drawGlints, glintsFor, setFlowGrid, steamBlocks,
 } from './render';
 import { flowLayers } from './flow';
 import { FLORA_KINDS, FLORA_STAGES, floraInView, floraSprite, setFlora, type FloraRow } from './flora';
@@ -417,6 +417,10 @@ const waters = section('Water glints',
   'Light on water, which a bake cannot hold. Each water twinkles its own way: shallows '
   + 'densest and quickest, mire the rarest.');
 
+const steamSec = section('Steam',
+  'Puffs over a vent mouth, drawn live over the bake: air, so they only add toward white. '
+  + 'Four puffs a vent, each rising north, spreading and thinning to nothing.');
+
 const moving = section('Moving water',
   'One reach of each kind from the running world, drawn by the live flow layer over its '
   + 'own bake. A river rises at a spring and falls over a lip into a plunge pool below.');
@@ -578,6 +582,27 @@ for (const [act, name, meaning] of EXPR) {
       g.drawImage(ground, 0, 0, DC, DC);
       drawGlints(g, glints, Math.floor(t * 33), -ART * px, -ART * px, px, ART, ART, 6 * ART, 6 * ART);
     });
+  }
+
+  // Steam: the live puffs over the server's bake of a vent in cave stone,
+  // at two zooms -- a puff is 2x2 art-pixels and must not shrink to specks.
+  {
+    const ground = await loadCanvas('/help/vent_ground.png');
+    if (ground) {
+      for (const DC of [280, 140]) {
+        const px = DC / (5 * ART);
+        pair(steamSec, `steam at ${Math.round(px * ART)} px a tile`, DC, DC, (g, t) => {
+          g.imageSmoothingEnabled = false;
+          g.drawImage(ground, 0, 0, DC, DC);
+          g.fillStyle = '#ffffff';
+          steamBlocks(2 * ART + 6, 2 * ART + 4, t, 1, (bx, by, a) => {
+            g.globalAlpha = a;
+            g.fillRect(Math.round(bx * px), Math.round(by * px), Math.ceil(px * 2), Math.ceil(px * 2));
+          });
+          g.globalAlpha = 1;
+        });
+      }
+    }
   }
 
   // Moving water: a reach of each tier from the live world, the flow layer over

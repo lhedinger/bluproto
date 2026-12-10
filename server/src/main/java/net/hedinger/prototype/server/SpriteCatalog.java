@@ -109,6 +109,7 @@ final class SpriteCatalog {
 		concealGround("pool", Tile.TileType.TYPE_POOL);
 		concealGround("mire", Tile.TileType.TYPE_MIRE);
 		bedGround();
+		ventGround();
 	}
 
 	/**
@@ -129,6 +130,20 @@ final class SpriteCatalog {
 		int ts = ResourceManager.tileSize;
 		BufferedImage img = frame(w, LayerBaker.chunkRenderer(w));
 		assets.put("fungus_bed_ground.png", png(img.getSubimage(2 * ts, 2 * ts, 4 * ts, 4 * ts)));
+	}
+
+	/** A 5x5 crop of cave stone with one vent mouth in the middle, for the
+	 *  web catalog's steam: the puffs drawn over the ground they rise from. */
+	private void ventGround() {
+		World w = stage(7, 7);
+		for (int x = 1; x <= 5; x++) {
+			for (int y = 1; y <= 5; y++) {
+				w.setTile(x, y, 0, x == 3 && y == 3 ? Tile.TileType.TYPE_VENT : Tile.TileType.TYPE_STONE);
+			}
+		}
+		w.alignTiles();
+		int ts = ResourceManager.tileSize;
+		assets.put("vent_ground.png", png(frame(w, LayerBaker.chunkRenderer(w)).getSubimage(ts, ts, 5 * ts, 5 * ts)));
 	}
 
 	private void concealGround(String name, Tile.TileType type) {

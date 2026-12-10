@@ -14,7 +14,7 @@ import { GLRenderer, PRESENT_FS, TILE_FS } from './gl';
 import { setFlora, type FloraRow } from './flora';
 import { GLINT_FS } from './fx';
 import { FLOW_FS } from './flow';
-import { VEG_KIND_MASK, VEIL_FS, advanceGait, overlayUsed, setFlowGrid, drawClimateLayer, drawWaterGlints, drawSenseHeat, render, renderGL, setLowMapSource, type ClimateField, type ClimateRange, type WorldMeta } from './render';
+import { VEG_KIND_MASK, VEIL_FS, advanceGait, overlayUsed, setFlowGrid, drawClimateLayer, drawWaterGlints, drawSteam, drawSenseHeat, render, renderGL, setLowMapSource, type ClimateField, type ClimateRange, type WorldMeta } from './render';
 import { WorldState } from './state';
 import { flagOff, flagOn } from './flags';
 import {
@@ -455,6 +455,19 @@ async function fetchCover(): Promise<void> {
   }
 }
 
+// Static vent mask (one byte per tile: 1 a vent mouth), fetched once per
+// level, for the steam over the vents.
+let ventGrid: Uint8Array | null = null;
+async function fetchVents(): Promise<void> {
+  ventGrid = null;
+  try {
+    const g = await fetchLevelGrid('/api/world/vents');
+    if (g) ventGrid = g.bytes;
+  } catch {
+    /* transient; the vents stay quiet until the next fetch */
+  }
+}
+
 // Static water mask (one byte per tile: 1 water, 2 shallows, 3 pool, 4 mire)
 // fetched once per level, so the renderer can twinkle each water its own way.
 let waterGrid: Uint8Array | null = null;
@@ -683,6 +696,7 @@ function onMsg(m: ServerMsg, receivedAt: number): void {
       startVegPolling();
       fetchCover();
       fetchWater();
+      fetchVents();
       fetchFlow();
       fetchFlora();
       fetchClimate();
@@ -1851,6 +1865,7 @@ function goToLevel(z: number): void {
   startVegPolling(); // grass grid is per-level
   fetchCover(); // cover mask is per-level
   fetchWater(); // so is the water mask
+  fetchVents(); // and where the vents breathe
   fetchFlow(); // and which way it moves
   fetchFlora(); // and what grows on it
   fetchClimate(); // and so is the climate field
@@ -2600,6 +2615,8 @@ function frame(now: number): void {
       vegGrid, vegVersion, coverGrid, playTick, now, currentLevel, sel);
     { const gw = glintWater(); if (gw && meta) drawWaterGlints(g, cam, gw, meta.cols, meta.rows, state.tick); }
   }
+  // Steam is air over the world, so it rides above the bodies in both paths.
+  if (ventGrid && meta && !(glr && glLost)) drawSteam(g, cam, ventGrid, meta.cols, meta.rows, playTick);
   if (climChoice && climGrid && climRange && meta) {
     drawClimateLayer(g, cam, climChoice, climGrid, climRange, meta.cols, meta.rows);
     overlayUsed();
