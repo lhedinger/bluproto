@@ -4389,6 +4389,11 @@ public final class Worlds {
 	 *  {@link #MAGMA_POOL} it is molten; and within {@link #MAGMA_CHANNEL} of
 	 *  the lane field's mid-line, inside the basalt, a magma channel runs. */
 	static final double BASALT_FIELD = 0.64, MAGMA_POOL = 0.8, MAGMA_CHANNEL = 0.02;
+	/** Bare underdark stone above these is crusted with glow lichen, or a
+	 *  dried salt pan; each its own slow field, so the two lie apart. */
+	static final double LICHEN_FIELD = 0.7, SALT_FIELD = 0.74;
+	/** What a lichen crust can hold: a little over half a fungus bed's. */
+	static final double LICHEN_FERTILITY = 0.35;
 
 	private static void carveDeepCaverns(World w, int cols, int rows) {
 		for (int x = 1; x < cols - 1; x++) {
@@ -4410,6 +4415,10 @@ public final class Worlds {
 					t = pool < 0.06 ? Tile.TileType.TYPE_CRYSTAL
 							: pool < 0.11 ? Tile.TileType.TYPE_CRYSTAL_BED
 							: Tile.TileType.TYPE_CRYSTAL_SPARSE;
+				} else if (Utils.noise2(x + 7100, y + 300, 0.09) > SALT_FIELD) {
+					t = Tile.TileType.TYPE_SALT; // a pan that dried: crust where a lake was
+				} else if (Utils.noise2(x + 6200, y + 4100, 0.15) > LICHEN_FIELD) {
+					t = Tile.TileType.TYPE_LICHEN; // the deep's slow second food, on bare rock
 				} else {
 					t = Tile.TileType.TYPE_STONE;
 				}
@@ -4428,7 +4437,7 @@ public final class Worlds {
 				}
 				w.setTile(x, y, DEEP_Z, t);
 				w.getTile(x, y, DEEP_Z).setFertility(
-						t == Tile.TileType.TYPE_FUNGUS ? 0.6 : 0);
+						t == Tile.TileType.TYPE_FUNGUS ? 0.6 : t == Tile.TileType.TYPE_LICHEN ? LICHEN_FERTILITY : 0);
 			}
 		}
 	}

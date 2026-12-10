@@ -16836,6 +16836,56 @@ public class SimTests {
 	}
 
 	/**
+	 * Two more of the underdark's own grounds. Glow lichen crusts bare rock: it
+	 * feeds a grazer like a fungus bed, holds less and regrows at half the
+	 * pace, in the dark as in the light. Salt flats are dried pans: ground to
+	 * walk on where nothing grows. Both lie in the underdark alone.
+	 */
+	static class TheDeepGrowsLichenAndDriesToSalt extends Scenario {
+		@Override
+		public void run() {
+			for (long s : new long[] { 7, 42 }) {
+				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				int deep = w.getSurfaceZ() - 2, open = 0, lichen = 0, salt = 0, above = 0;
+				double lichenCap = 0;
+				for (int z = 0; z < w.getLevels(); z++) {
+					for (int x = 0; x < w.getColums(); x++) {
+						for (int y = 0; y < w.getRows(); y++) {
+							Tile t = w.getTile(x, y, z);
+							boolean mine = t.getType() == Tile.TileType.TYPE_LICHEN || t.getType() == Tile.TileType.TYPE_SALT;
+							if (z != deep) {
+								above += mine ? 1 : 0;
+								continue;
+							}
+							open += t.isSolid() ? 0 : 1;
+							if (t.getType() == Tile.TileType.TYPE_LICHEN) {
+								lichen++;
+								lichenCap += t.vegetationCap();
+							}
+							salt += t.getType() == Tile.TileType.TYPE_SALT ? 1 : 0;
+						}
+					}
+				}
+				assertGreater("seed " + s + ": lichen crusts in the underdark (" + lichen + " of " + open + ")", lichen, open / 25);
+				assertGreater("seed " + s + ": and salt pans (" + salt + " of " + open + ")", salt, open / 25);
+				assertGreater("seed " + s + ": the crusts hold food", lichenCap, 0);
+				assertEquals("seed " + s + ": both lie only in the underdark", 0, above);
+			}
+			seed(29);
+			World w = room(8, 4, 1);
+			w.setTile(1, 1, 0, Tile.TileType.TYPE_LICHEN);
+			w.setTile(2, 1, 0, Tile.TileType.TYPE_FUNGUS);
+			w.setTile(3, 1, 0, Tile.TileType.TYPE_SALT);
+			Tile lichen = w.getTile(1, 1, 0), fungus = w.getTile(2, 1, 0), salt = w.getTile(3, 1, 0);
+			assertTrue("lichen feeds a grazer", lichen.growsVegetation());
+			assertNear("and regrows at half the fungus's pace", fungus.regrowRate() / 2, lichen.regrowRate(), 1e-12);
+			assertNear("whatever the light", 1.0, lichen.sunlight(), 1e-12);
+			assertTrue("salt grows nothing", !salt.growsVegetation());
+			assertTrue("and is ground to walk", salt.isWalkable());
+		}
+	}
+
+	/**
 	 * The underdark has ground of its own: fields of basalt round pools and
 	 * channels of magma. Both lie only there, never on the caves or the
 	 * surface, and most of the underdark stays ground to walk.
@@ -23389,6 +23439,7 @@ public class SimTests {
 				new TheEscarpmentIsClimbedAllAlongItsLength(),
 				new MagmaBarsWalkersAndHeatsTheAir(),
 				new TheUnderdarkRunsHot(),
+				new TheDeepGrowsLichenAndDriesToSalt(),
 				new TheRavineIsCutButTheWorldHolds(),
 				new TheSkyIsMostlyEmptyAndNothingFloats(),
 				new AMesaEndsInACliff(),
