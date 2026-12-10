@@ -162,6 +162,13 @@ One sun, straight overhead-north. The grammar:
   Magma meets the ground by the **shoreline rule** (`Grid.meltAt`), and
   inside the bank it **cools**: crust, then the dark shade, dithered over the
   first half of the way to full melt, as shallows ring deep water.
+- **Glow lichen and salt** are the deep's quiet grounds. Lichen is lobed
+  **rosettes** on the rock (threads are the fungus's; the two must not read
+  as one bed), pale at the growing rim, and it glows fainter than a fungus
+  bed. What grazing does to it rides on the sprite layer: scraped 2x2 scars
+  of the cave stone's shadow shade, and fruit pixels on a crust left alone.
+  Salt is a dried pan's crust in **polygons**, each ridge lit north and sunk
+  south; it takes the dark like any rock.
 - **Things that hang** from the ceiling of a level -- roots under the trees
   above -- fall **south** on the floor, the way a shaft rises north: a thing in
   the air seen at a slant. Each strand takes its own place, length and wander,
