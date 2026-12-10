@@ -2001,6 +2001,96 @@ final class WorldHost {
 				"scavenger", p.scavenger(), "parasite", p.parasite());
 	}
 
+	/** The genes the census averages per role: the ones that say most about
+	 *  how a lineage lives (how it moves, eats, hunts, breeds, varies). */
+	static final String[] CENSUS_GENES = { "size", "speed", "pace", "los", "greed", "pred", "bold",
+			"xeno", "greg", "reproF", "sex", "mut", "maxAge" };
+
+	/**
+	 * Where each role lives and how far it has come, for {@code /api/census}:
+	 * per role, the count on each level (named as the viewer names them,
+	 * {@code z - surface}: 0 the surface, -1 the caves), how many were born
+	 * rather than seeded (generation above 0), the deepest and mean
+	 * generation, the mean colour distance from founder grey, and the mean of
+	 * {@link #CENSUS_GENES}.
+	 *
+	 * <p>Read-only and RNG-free on purpose: no founder is drawn here to compare
+	 * against, because a draw takes from the world's own random stream and
+	 * would change what happens next. The founder spread is the genome tool's
+	 * (GenomeReport), offline.
+	 */
+	static java.util.Map<String, Object> censusDetail(net.hedinger.prototype.engine.World w, long tick) {
+		int surface = w.getSurfaceZ();
+		java.util.Map<String, net.hedinger.prototype.entities.GeneSchema.Gene> genes = new java.util.HashMap<>();
+		for (net.hedinger.prototype.entities.GeneSchema.Gene g : net.hedinger.prototype.entities.GeneSchema.genes()) {
+			genes.put(g.key, g);
+		}
+		final class Acc {
+			int n, born, maxGen;
+			long sumGen;
+			double grey;
+			final java.util.TreeMap<Integer, Integer> levels = new java.util.TreeMap<>();
+			final double[] sums = new double[CENSUS_GENES.length];
+		}
+		java.util.Map<String, Acc> roles = new java.util.TreeMap<>();
+		for (net.hedinger.prototype.engine.Entity e : w.getEntities()) {
+			if (!(e instanceof net.hedinger.prototype.simtest.TestNPC tn) || tn.isDead() || tn.isRemoved()
+					|| tn.getGenome() == null) {
+				continue;
+			}
+			String role = tn.ecoRole();
+			if (!role.equals("herbivore") && !role.equals("predator") && !role.equals("scavenger")
+					&& !role.equals("parasite")) {
+				continue; // outside the ecosystem, as in censusOf
+			}
+			Acc a = roles.computeIfAbsent(role, k -> new Acc());
+			net.hedinger.prototype.entities.Genome g = tn.getGenome();
+			int gen = tn.generation();
+			a.n++;
+			a.born += gen > 0 ? 1 : 0;
+			a.maxGen = Math.max(a.maxGen, gen);
+			a.sumGen += gen;
+			a.levels.merge((int) Math.round(tn.getZ()) - surface, 1, Integer::sum);
+			double d = 0;
+			for (double m : g.markers) {
+				d += (m - net.hedinger.prototype.sim.Worlds.FOUNDER_GREY) * (m - net.hedinger.prototype.sim.Worlds.FOUNDER_GREY);
+			}
+			a.grey += Math.sqrt(d);
+			for (int i = 0; i < CENSUS_GENES.length; i++) {
+				a.sums[i] += genes.get(CENSUS_GENES[i]).get(g);
+			}
+		}
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		for (java.util.Map.Entry<String, Acc> en : roles.entrySet()) {
+			Acc a = en.getValue();
+			java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+			r.put("total", a.n);
+			java.util.Map<String, Integer> lv = new java.util.LinkedHashMap<>();
+			for (java.util.Map.Entry<Integer, Integer> l : a.levels.descendingMap().entrySet()) {
+				lv.put(String.valueOf(l.getKey()), l.getValue());
+			}
+			r.put("levels", lv);
+			r.put("born", a.n == 0 ? 0 : a.born);
+			r.put("maxGeneration", a.maxGen);
+			r.put("meanGeneration", Math.round(10.0 * a.sumGen / a.n) / 10.0);
+			r.put("colourFromGrey", Math.round(1000 * a.grey / a.n) / 1000.0);
+			java.util.Map<String, Double> gm = new java.util.LinkedHashMap<>();
+			for (int i = 0; i < CENSUS_GENES.length; i++) {
+				gm.put(CENSUS_GENES[i], Math.round(10000 * a.sums[i] / a.n) / 10000.0);
+			}
+			r.put("genes", gm);
+			out.put(en.getKey(), r);
+		}
+		return java.util.Map.of("tick", tick, "roles", out);
+	}
+
+	/** {@link #censusDetail} of the live world, taken under the runner's lock. */
+	java.util.Map<String, Object> census() {
+		synchronized (runner) {
+			return censusDetail(runner.world(), runner.snapshot().tick());
+		}
+	}
+
 	java.util.Map<String, Object> population() {
 		java.util.List<PopSample> h = popHistory;
 		long[] ticks = new long[h.size()];

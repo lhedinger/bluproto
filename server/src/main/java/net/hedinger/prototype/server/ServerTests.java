@@ -74,6 +74,7 @@ public final class ServerTests {
 		visitorLogReadsTheClientThroughTheProxy();
 		anEventIsNotInspectedAsABody();
 		populationCensusCountsEveryLivingRole();
+		theCensusPlacesEveryRoleByLevel();
 		theChartIsSentTheBoundsActuallyEnforced();
 		theButtonCountsThePopulation();
 		lineageCensusIsTheSameWorldFiner();
@@ -1135,6 +1136,47 @@ public final class ServerTests {
 			check(c.wireName() + " is floored below its ceiling",
 					steward.floor(c) < steward.ceiling(c));
 		}
+	}
+
+	/**
+	 * /api/census: per role, counts by level that add up to the population
+	 * census, levels named as the viewer names them (the surface is 0), and no
+	 * draw from the world's random stream -- reading where everything is must
+	 * not change what happens next.
+	 */
+	@SuppressWarnings("unchecked")
+	static void theCensusPlacesEveryRoleByLevel() {
+		net.hedinger.prototype.engine.Utils.seed(7);
+		net.hedinger.prototype.engine.World w = net.hedinger.prototype.sim.Worlds.demo(7, 64, 44);
+		WorldHost.PopSample s = WorldHost.censusOf(w, 5);
+		net.hedinger.prototype.engine.Utils.seed(99);
+		java.util.Map<String, Object> c = WorldHost.censusDetail(w, 5);
+		double next = net.hedinger.prototype.engine.Utils.random();
+		net.hedinger.prototype.engine.Utils.seed(99);
+		check("the census draws nothing from the world's random stream",
+				next == net.hedinger.prototype.engine.Utils.random());
+		java.util.Map<String, Object> roles = (java.util.Map<String, Object>) c.get("roles");
+		java.util.Map<String, Integer> want = java.util.Map.of("herbivore", s.herbivore(),
+				"predator", s.predator(), "scavenger", s.scavenger(), "parasite", s.parasite());
+		for (java.util.Map.Entry<String, Integer> en : want.entrySet()) {
+			java.util.Map<String, Object> r = (java.util.Map<String, Object>) roles.get(en.getKey());
+			check("the census has " + en.getKey(), r != null);
+			if (r == null) {
+				continue;
+			}
+			check(en.getKey() + " totals as the population census does", ((Integer) r.get("total")).equals(en.getValue()));
+			int onLevels = 0;
+			for (Object v : ((java.util.Map<String, Object>) r.get("levels")).values()) {
+				onLevels += (Integer) v;
+			}
+			check(en.getKey() + " is counted on exactly one level each", onLevels == en.getValue());
+			check(en.getKey() + " cannot have more born than living", (Integer) r.get("born") <= en.getValue());
+			check(en.getKey() + " carries every census gene",
+					((java.util.Map<String, Object>) r.get("genes")).keySet().containsAll(java.util.List.of(WorldHost.CENSUS_GENES)));
+		}
+		java.util.Map<String, Object> herb = (java.util.Map<String, Object>) roles.get("herbivore");
+		check("levels are named from the surface: the grazers' ground is level 0",
+				herb != null && ((java.util.Map<String, Object>) herb.get("levels")).containsKey("0"));
 	}
 
 	static void populationCensusCountsEveryLivingRole() {
