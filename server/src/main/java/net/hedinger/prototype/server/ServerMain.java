@@ -177,6 +177,11 @@ public final class ServerMain {
 		// toolbar's population button carries as its count.
 		app.get("/api/population/now", ctx -> ctx.json(host.headcount()));
 
+		// Where each role lives and how far it has come: counts by level, born
+		// against seeded, generations, colour drift and mean genes, per role.
+		// Read-only; a viewer's stream shows one level, this shows them all.
+		app.get("/api/census", ctx -> ctx.json(host.census()));
+
 		// The same census one level finer: headcount by SPECIES over time, so a
 		// viewer can watch a lineage thin out, die, and the niche get reseeded
 		// with a fresh one — none of which the four role lines can show.
