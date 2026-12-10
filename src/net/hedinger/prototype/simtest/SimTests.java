@@ -5941,6 +5941,42 @@ public class SimTests {
 	 * undisturbed cave air climbs at its own full pace.
 	 */
 	/**
+	 * A unit of fungus is worth half again a unit of grass: {@link
+	 * NPC#FUNGUS_DENSITY} against {@link NPC#PLANT_DENSITY}, the same share
+	 * crossing the gut. Two grazers, one on a meadow and one on a fungus bed,
+	 * each graze a while; the energy swallowed per unit eaten is the density
+	 * times the assimilation, for each.
+	 */
+	static class FungusIsRicherThanGrass extends Scenario {
+		private double perUnit(Tile.TileType ground) {
+			World w = room(7, 7);
+			for (int x = 1; x < 6; x++) {
+				for (int y = 1; y < 6; y++) {
+					w.setTile(x, y, 0, ground);
+					w.getTile(x, y, 0).setFertility(1.0);
+				}
+			}
+			TestNPC g = TestNPC.grazer(3.5, 3.5, 0, new Genome()).withHunger(0.9);
+			w.spawnEntity(g);
+			w.think();
+			tick(w, 400);
+			assertGreater("the grazer ate on " + ground, g.totalIntake(), 0);
+			return g.totalSwallowed() / g.totalIntake();
+		}
+
+		@Override
+		public void run() {
+			seed(15);
+			double grass = perUnit(Tile.TileType.TYPE_FLOOR);
+			double fungus = perUnit(Tile.TileType.TYPE_FUNGUS);
+			assertNear("grass is worth its density across the gut",
+					NPC.PLANT_DENSITY * NPC.PLANT_ASSIMILATION, grass, 1e-9);
+			assertNear("fungus is worth its own",
+					NPC.FUNGUS_DENSITY * NPC.PLANT_ASSIMILATION, fungus, 1e-9);
+		}
+	}
+
+	/**
 	 * The sward grows by its light, and the fungus does not.
 	 *
 	 * <p>Section 4.4 of the climate plan, the plant half: a saturating light
@@ -23655,6 +23691,7 @@ public class SimTests {
 				new ACarcassKeepsWhileFrozen(),
 				new ACarcassTurnsFasterInDampAir(),
 				new TheSwardGrowsByItsLight(),
+				new FungusIsRicherThanGrass(),
 				new ANightEyeSeesInDimLightAndPaysForIt(),
 				new ExploreNeverPicksBlockedGround(),
 				new ExploreLeansWhereItFaces(),

@@ -218,6 +218,7 @@ public final class Mechanics {
 		out.put("steps", steps);
 		List<Map<String, String>> src = new ArrayList<>();
 		src.add(Map.of("name", "PLANT_DENSITY", "value", num(NPC.PLANT_DENSITY) + " per unit of grass"));
+		src.add(Map.of("name", "FUNGUS_DENSITY", "value", num(NPC.FUNGUS_DENSITY) + " per unit of fungus"));
 		src.add(Map.of("name", "PLANT_ASSIMILATION", "value", pct(NPC.PLANT_ASSIMILATION)));
 		src.add(Map.of("name", "LEAN_DENSITY", "value", round(NPC.LEAN_DENSITY, 2) + " per mass"));
 		src.add(Map.of("name", "FLESH_ASSIMILATION", "value", pct(NPC.FLESH_ASSIMILATION)));
@@ -515,6 +516,10 @@ public final class Mechanics {
 				row("Grass", num(NPC.PLANT_DENSITY), "energy per unit grazed",
 						"Poor, but it does not run away. "
 						+ round(NPC.PLANT_DENSITY * NPC.PLANT_ASSIMILATION, 3) + " of it crosses the gut."),
+				row("Fungus", num(NPC.FUNGUS_DENSITY), "energy per unit grazed",
+						"The caves' plant: richer than grass, slower to regrow, and needs no "
+						+ "light. " + round(NPC.FUNGUS_DENSITY * NPC.PLANT_ASSIMILATION, 3)
+						+ " of it crosses the gut."),
 				row("Absorbed", pct(NPC.PLANT_ASSIMILATION) + " of plant, "
 						+ pct(NPC.FLESH_ASSIMILATION) + " of flesh", "of what is swallowed",
 						NPC.EGESTA_FERTILITY > 0

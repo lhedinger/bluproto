@@ -3450,6 +3450,24 @@ public abstract class NPC extends Entity {
 	public static double PLANT_DENSITY = 10.0;
 
 	/**
+	 * Energy in one unit of a fungus bed, the caves' plant: richer than grass,
+	 * the same share of it crossing the gut ({@link #PLANT_ASSIMILATION}). A bed
+	 * regrows at 60% of grass's pace and needs no light, so before this a cave
+	 * fed a grazer on 60% of what the same patch of meadow did; at 15 a unit
+	 * grazed below ground is worth half again a unit grazed above it, and a bed's
+	 * best daily yield in energy is 0.9 of a meadow tile's.
+	 */
+	@Unit("energy per vegetation")
+	public static double FUNGUS_DENSITY = 15.0;
+
+	/** Energy in one unit of what grows on {@code t}: {@link #FUNGUS_DENSITY} on
+	 *  a fungus bed, {@link #PLANT_DENSITY} on every sward. */
+	public static double plantDensity(net.hedinger.prototype.engine.Tile t) {
+		return t != null && t.getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_FUNGUS
+				? FUNGUS_DENSITY : PLANT_DENSITY;
+	}
+
+	/**
 	 * Grazes the tile underfoot: consumes up to {@code demand} vegetation from
 	 * the living substrate and returns how much <b>vegetation</b> was actually
 	 * eaten (0 on barren ground). This is the herbivore's link to the environment
@@ -3470,10 +3488,12 @@ public abstract class NPC extends Entity {
 		// the share of a mouthful that will actually get there).
 		// And it is bounded by the mouth's pace (swallowRate), the same for
 		// every food.
-		double room = gutRoom() / (PLANT_DENSITY * PLANT_ASSIMILATION);
-		double mouth = swallowRate() / (PLANT_DENSITY * PLANT_ASSIMILATION);
-		double eaten = w.getTile(X, Y, Z).graze(w.getTick(), Math.min(demand, Math.min(room, mouth)));
-		ingest(eaten * PLANT_DENSITY, PLANT_ASSIMILATION);
+		net.hedinger.prototype.engine.Tile tile = w.getTile(X, Y, Z);
+		double density = plantDensity(tile);
+		double room = gutRoom() / (density * PLANT_ASSIMILATION);
+		double mouth = swallowRate() / (density * PLANT_ASSIMILATION);
+		double eaten = tile.graze(w.getTick(), Math.min(demand, Math.min(room, mouth)));
+		ingest(eaten * density, PLANT_ASSIMILATION);
 		return eaten;
 	}
 
