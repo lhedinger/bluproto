@@ -66,7 +66,7 @@ public final class GroundTextures {
 			CLS_TALLGRASS = 49, CLS_SCRUB = 50,
 			CLS_TURBINE = 51, CLS_CONSOLE = 52, CLS_LIFT = 53,
 			CLS_PEAT = 54, CLS_SPHAGNUM = 55, CLS_POOL = 56, CLS_MIRE = 57, CLS_SEDGE = 58,
-			CLS_BASALT = 59, CLS_MAGMA = 60;
+			CLS_BASALT = 59, CLS_MAGMA = 60, CLS_LICHEN = 61, CLS_SALT = 62;
 	private static final int[][] RAMP = {
 			{ 0x1a3a60, 0x24568c, 0x3172b0 }, // water
 			{ 0x2a4d24, 0x3f7a38, 0x5f9850 }, // grass
@@ -162,6 +162,12 @@ public final class GroundTextures {
 			// yellow as a rare accent (MAGMA_CORE) above the ramp.
 			{ 0x1c1719, 0x2c2528, 0x3d3437 }, // basalt
 			{ 0x7a2010, 0xc4421a, 0xec7a2a }, // magma
+			// Glow lichen: a dull sulphur green, kept well off the waste
+			// sludge's acid green, so a crust in the dark never reads as a
+			// spill. Salt: a warm off-white, the brightest ground in the deep
+			// when a light pool finds it, and still grey in the dark.
+			{ 0x4d5228, 0x7f8a3a, 0xb9c25c }, // glow lichen
+			{ 0x8e8b84, 0xbdb9ae, 0xe2ded2 }, // salt flat
 	};
 	/** The design system's cover translucency: every concealment veil — the
 	 *  thicket canopy, reed stalks, the duct's ribbed lid — draws its
@@ -306,6 +312,10 @@ public final class GroundTextures {
 			return CLS_BASALT;
 		case TYPE_MAGMA:
 			return CLS_MAGMA;
+		case TYPE_LICHEN:
+			return CLS_LICHEN;
+		case TYPE_SALT:
+			return CLS_SALT;
 		case TYPE_RAIL:
 			return CLS_RAIL;
 		case TYPE_SERVER:
@@ -1600,6 +1610,73 @@ public final class GroundTextures {
 			return MAGMA_CORE;
 		}
 		return RAMP[CLS_MAGMA][heat > 0.5 ? 2 : heat > 0.3 ? 1 : 0];
+	}
+
+	/**
+	 * Glow lichen: rosettes on the rock. Colonies sit on a coarse 8-art-px
+	 * lattice, each hash-placed and sized (2.5-6 px) with a five-lobed rim; the
+	 * growing rim is pale, the old centre flecked with the shadow shade, and
+	 * the rock shows between colonies. Lobed rosettes, not threads: the fungus
+	 * mat is threads, and the two must not read as one bed.
+	 */
+	public static int lichen(double wx, double wy, int px, int py) {
+		double bd = 9;
+		int gx = Math.floorDiv(px, 8), gy = Math.floorDiv(py, 8);
+		for (int cy = gy - 1; cy <= gy + 1; cy++) {
+			for (int cx = gx - 1; cx <= gx + 1; cx++) {
+				if (hash01(cx, cy, 401) < 0.25) {
+					continue; // bare rock here
+				}
+				double ox = cx * 8 + hash01(cx, cy, 402) * 8, oy = cy * 8 + hash01(cx, cy, 403) * 8;
+				double r = 2.5 + hash01(cx, cy, 404) * 3.5;
+				double ex = px + 0.5 - ox, ey = py + 0.5 - oy;
+				double lobe = 1 + 0.18 * Math.sin(Math.atan2(ey, ex) * 5 + cx);
+				bd = Math.min(bd, Math.sqrt(ex * ex + ey * ey) / (r * lobe));
+			}
+		}
+		if (bd > 1) {
+			return quietGround(CLS_STONE, wx, wy, px, py); // the rock it grows on
+		}
+		if (bd > 0.78) {
+			return RAMP[CLS_LICHEN][2]; // the growing rim
+		}
+		if (bd < 0.4 && hash01(px >> 1, py >> 1, 406) < 0.3) {
+			return RAMP[CLS_LICHEN][0]; // the old centre, flecked
+		}
+		return RAMP[CLS_LICHEN][1];
+	}
+
+	/**
+	 * Salt flat: a dried pan's crust in polygons -- a world-absolute cellular
+	 * lattice of 9-art-px cells, each plate bounded by a raised ridge where the
+	 * crust buckled. The ridge is lit on the north side of a plate and sunk on
+	 * the south (§4's raised grammar); the plates carry a sparse 2-px glint.
+	 */
+	public static int salt(int px, int py) {
+		final int cs = 9;
+		double best = 1e9, second = 1e9, bestOy = 0;
+		int gx = Math.floorDiv(px, cs), gy = Math.floorDiv(py, cs);
+		for (int cy = gy - 1; cy <= gy + 1; cy++) {
+			for (int cx = gx - 1; cx <= gx + 1; cx++) {
+				double ox = cx * cs + hash01(cx, cy, 430) * cs, oy = cy * cs + hash01(cx, cy, 431) * cs;
+				double d = Math.hypot(px + 0.5 - ox, py + 0.5 - oy);
+				if (d < best) {
+					second = best;
+					best = d;
+					bestOy = oy;
+				} else if (d < second) {
+					second = d;
+				}
+			}
+		}
+		double ridge = second - best;
+		if (ridge < 1.0) {
+			return RAMP[CLS_SALT][2]; // the ridge's crest
+		}
+		if (ridge < 2.0) {
+			return py + 0.5 < bestOy ? RAMP[CLS_SALT][0] : RAMP[CLS_SALT][2]; // its flank: sunk south of a ridge, lit north
+		}
+		return hash01(px >> 1, py >> 1, 432) < 0.08 ? RAMP[CLS_SALT][2] : RAMP[CLS_SALT][1];
 	}
 
 	/**

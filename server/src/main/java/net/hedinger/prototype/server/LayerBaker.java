@@ -349,6 +349,7 @@ final class LayerBaker {
 				double s, r;
 				switch (w.getTile(x, y, z).getType()) {
 				case TYPE_FUNGUS -> { s = 0.5; r = 1.5; }
+				case TYPE_LICHEN -> { s = 0.35; r = 1.2; } // fainter than the fungus: a crust, not a bed
 				case TYPE_CRYSTAL -> { s = 0.75; r = 2.5; }
 				case TYPE_CRYSTAL_BED -> { s = 0.45; r = 1.3; }
 				default -> { continue; }

@@ -50,6 +50,12 @@ public class Tile {
 	 *  surface biodome grows exactly as one in a cave. */
 	@Unit("vegetation/tick")
 	public static double FUNGUS_REGROW = 0.0015;
+
+	/** The glow lichen's regrowth: half the fungus's pace. A crust on bare
+	 *  rock grows slowly; it is the deep's thin second food, not a second
+	 *  fungus bed. Like the fungus it does not read the light. */
+	@Unit("vegetation/tick")
+	public static double LICHEN_REGROW = 0.00075;
 	/** A tile grazed below {@link #DEPLETION_LEVEL} of its cap pauses this many
 	 *  ticks -- a day of world time, a minute of watching -- before it starts to
 	 *  recover; a tile with grass to spare resumes at once. */
@@ -275,7 +281,8 @@ public class Tile {
 	 *  ({@link #warmth}) and the light's ({@link #sunlight}): temperature and
 	 *  light set the pace of growth, water its bulk. */
 	public double regrowRate() {
-		return (type == TileType.TYPE_FUNGUS ? FUNGUS_REGROW : GRASS_REGROW) * warmth() * sunlight();
+		return (type == TileType.TYPE_FUNGUS ? FUNGUS_REGROW
+				: type == TileType.TYPE_LICHEN ? LICHEN_REGROW : GRASS_REGROW) * warmth() * sunlight();
 	}
 
 	/** The light at which the sward grows at half its full-sun pace, as a
@@ -303,7 +310,7 @@ public class Tile {
 	 * axis. 1 with no world to read.
 	 */
 	public double sunlight() {
-		if (world == null || type == TileType.TYPE_FUNGUS || PLANT_SHADE_K <= 0) {
+		if (world == null || type == TileType.TYPE_FUNGUS || type == TileType.TYPE_LICHEN || PLANT_SHADE_K <= 0) {
 			return 1.0;
 		}
 		double l = world.climate().lightOn(world, col + 0.5, row + 0.5, lvl);
@@ -370,7 +377,7 @@ public class Tile {
 		// have given it, so adding it moved no food. A cover tile that starved
 		// the herd would be a balance change wearing a texture's clothes.
 		return type == TileType.TYPE_FLOOR || type == TileType.TYPE_ROCKY
-				|| type == TileType.TYPE_FUNGUS || type == TileType.TYPE_TALLGRASS
+				|| type == TileType.TYPE_FUNGUS || type == TileType.TYPE_LICHEN || type == TileType.TYPE_TALLGRASS
 				|| type == TileType.TYPE_SPHAGNUM || type == TileType.TYPE_SEDGE;
 	}
 
@@ -1116,7 +1123,9 @@ public class Tile {
 		TYPE_SEDGE(60, true, "cotton grass"), // tussocks on peat: open cover, grazeable, and it hides a body
 		// ---- the deep: the underdark's own ground ----
 		TYPE_BASALT(61, true, "basalt"), // cooled lava in hex columns: ordinary ground, warm near the magma
-		TYPE_MAGMA(62, true, "magma"); // molten rock: open to flyers, closed to walkers, and it burns the air above it
+		TYPE_MAGMA(62, true, "magma"), // molten rock: open to flyers, closed to walkers, and it burns the air above it
+		TYPE_LICHEN(63, true, "glow lichen"), // rock crusted with a faintly glowing lichen: slow grazing in the deep
+		TYPE_SALT(64, true, "salt flat"); // a dried pan's crust: walkable, and nothing grows on it
 
 		private int value;
 		private boolean open;

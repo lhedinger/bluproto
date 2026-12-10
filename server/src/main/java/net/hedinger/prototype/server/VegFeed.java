@@ -73,6 +73,9 @@ final class VegFeed {
 	 *  wire value that can change again. */
 	static final int KIND_CACTUS = 0x40;
 
+	/** The glow lichen: the next index above the fungus (17), a deep plant like it. */
+	static final int KIND_LICHEN = 17 << 3;
+
 	/**
 	 * The surface floras: the meadow's one crop drawn as four plants
 	 * ({@link net.hedinger.prototype.engine.Tile#getFlora}). The field was two

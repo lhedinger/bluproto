@@ -1118,6 +1118,7 @@ final class WorldHost {
 		// same and nothing else about the card would say why they look different.
 		if (t.growsVegetation()) {
 			d.put("flora", t.getType() == Tile.TileType.TYPE_FUNGUS ? "fungus"
+					: t.getType() == Tile.TileType.TYPE_LICHEN ? "lichen"
 					: new String[] { "grass", "fern", "wildflowers", "heather", "moss" }[t.getFlora()]);
 		}
 		d.put("food", round(t.getVegetation(tick)));
@@ -1348,6 +1349,7 @@ final class WorldHost {
 				// IS that byte, shifted above the stage.
 				k[y * cols + x] = (byte) (t == null ? 0
 						: t.getType() == Tile.TileType.TYPE_FUNGUS ? VegFeed.KIND_FUNGUS
+						: t.getType() == Tile.TileType.TYPE_LICHEN ? VegFeed.KIND_LICHEN
 						: t.getType() == Tile.TileType.TYPE_CACTUS ? VegFeed.KIND_CACTUS
 						: t.getFlora() << VegFeed.KIND_SHIFT);
 			}

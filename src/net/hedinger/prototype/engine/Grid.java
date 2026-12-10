@@ -895,6 +895,10 @@ public class Grid {
 									}
 								}
 								col = GroundTextures.basalt(gx, gy, hot);
+							} else if (cl == GroundTextures.CLS_LICHEN) {
+								col = GroundTextures.lichen(wx, wy, gx, gy);
+							} else if (cl == GroundTextures.CLS_SALT) {
+								col = GroundTextures.salt(gx, gy);
 							} else if (cl == GroundTextures.CLS_MAGMA) {
 								double cut = meltCut(gx, gy); // how far past the smoothed bank: 0 on it, 1 where all is melt
 								double edge = (magmaCover(x, y, gx, gy, null) - cut) / (1 - cut);
@@ -1196,6 +1200,9 @@ public class Grid {
 		// Magma lies low like water and the ground laps over it; basalt ranks with stone.
 		case GroundTextures.CLS_MAGMA: return 12;
 		case GroundTextures.CLS_BASALT: return 80;
+		// Lichen laps like the fungus bed it neighbours; salt lies low, like sand.
+		case GroundTextures.CLS_LICHEN: return 125;
+		case GroundTextures.CLS_SALT: return 45;
 		case GroundTextures.CLS_SAND: return 50;
 		case GroundTextures.CLS_BONES: return 50;
 		case GroundTextures.CLS_SOIL: return 60;
