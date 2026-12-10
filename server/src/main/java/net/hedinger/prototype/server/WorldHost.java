@@ -1418,6 +1418,27 @@ final class WorldHost {
 	}
 
 	/**
+	 * Per-tile steam vents of level z (1 a vent mouth, 0 not), for the client's
+	 * steam: static for the life of the world, fetched once per level like the
+	 * water mask.
+	 */
+	byte[] vents(int z) {
+		net.hedinger.prototype.engine.World w = runner.world();
+		if (z < 0 || z >= w.getLevels()) {
+			return null;
+		}
+		int cols = w.getColums(), rows = w.getRows();
+		byte[] c = new byte[cols * rows];
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				c[y * cols + x] = (byte) (w.getTile(x, y, z).getType()
+						== net.hedinger.prototype.engine.Tile.TileType.TYPE_VENT ? 1 : 0);
+			}
+		}
+		return c;
+	}
+
+	/**
 	 * Per-tile moving water for the flow overlay: one byte per tile of level z,
 	 * packed as {@link net.hedinger.prototype.engine.World#getFlow} packs it
 	 * ({@code speed | dir << 2 | step << 5}, 0 still). Static for the life of
