@@ -368,6 +368,16 @@ final class WorldHost {
 		}
 	}
 
+	/** The stream's full frame over HTTP: the latest snapshot, one level
+	 *  ({@code z} as the stream counts it) or, with {@code z} null, every level.
+	 *  For tools that cannot hold a websocket; it reads the published snapshot,
+	 *  so it takes no lock and never touches the sim. */
+	String frame(Integer z) {
+		WorldSnapshot s = runner.snapshot();
+		var list = z == null ? s.entities() : onLevels(s, java.util.Set.of(z));
+		return Protocol.write(Protocol.Full.of(s.tick(), list, s.entities().size()));
+	}
+
 	private int surfaceLevel() {
 		return runner.world().getSurfaceZ();
 	}

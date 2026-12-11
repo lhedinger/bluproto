@@ -75,6 +75,7 @@ public final class ServerTests {
 		anEventIsNotInspectedAsABody();
 		populationCensusCountsEveryLivingRole();
 		theCensusPlacesEveryRoleByLevel();
+		theFrameMirrorsTheStreamOverHttp();
 		theChartIsSentTheBoundsActuallyEnforced();
 		theButtonCountsThePopulation();
 		lineageCensusIsTheSameWorldFiner();
@@ -1177,6 +1178,24 @@ public final class ServerTests {
 		java.util.Map<String, Object> herb = (java.util.Map<String, Object>) roles.get("herbivore");
 		check("levels are named from the surface: the grazers' ground is level 0",
 				herb != null && ((java.util.Map<String, Object>) herb.get("levels")).containsKey("0"));
+	}
+
+	static void theFrameMirrorsTheStreamOverHttp() throws Exception {
+		WorldHost h = hostAtTheSizeTheTestsWereWrittenFor(7);
+		var snap = h.runner().snapshot();
+		int z = h.runner().world().getSurfaceZ();
+		JsonNode all = Protocol.read(h.frame(null));
+		JsonNode one = Protocol.read(h.frame(z));
+		check("the frame is a full message", "full".equals(all.path("type").asText()));
+		check("with no level the frame carries every body",
+				all.path("entities").size() == all.path("total").asInt() && all.path("total").asInt() > 0);
+		boolean onlyThatLevel = one.path("entities").size() > 0;
+		for (JsonNode e : one.path("entities")) {
+			onlyThatLevel &= Math.round(e.path("z").asDouble()) == z;
+		}
+		check("a level's frame carries that level only", onlyThatLevel);
+		check("a level's frame still reports the world's total", one.path("total").asInt() == all.path("total").asInt());
+		check("the frame is the published snapshot", all.path("tick").asLong() >= snap.tick());
 	}
 
 	static void populationCensusCountsEveryLivingRole() {
