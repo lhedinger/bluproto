@@ -182,6 +182,14 @@ public final class ServerMain {
 		// Read-only; a viewer's stream shows one level, this shows them all.
 		app.get("/api/census", ctx -> ctx.json(host.census()));
 
+		// The stream's full frame as one GET (?z= for one level, as the stream
+		// counts levels; none for all): every body's id, kind and pose, for
+		// tools that cannot hold a websocket. Pair with /api/world/genome/{id}.
+		app.get("/api/world/frame", ctx -> {
+			String z = ctx.queryParam("z");
+			ctx.contentType("application/json").result(host.frame(z == null ? null : Integer.valueOf(z)));
+		});
+
 		// The same census one level finer: headcount by SPECIES over time, so a
 		// viewer can watch a lineage thin out, die, and the niche get reseeded
 		// with a fresh one — none of which the four role lines can show.
