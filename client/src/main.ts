@@ -1313,8 +1313,7 @@ function familyTree(d: Record<string, any>): string {
   const out: string[] = ['<div class="lin">'];
   const chain = L.chain as Array<Record<string, any>>;
   chain.forEach((n2, i) => {
-    out.push(linNode(n2, i === 0 ? '●' : '↑', i === 0 ? 'this creature'
-        : i === 1 ? 'parent' : 'grand'.repeat(i - 1) + 'parent', L.tick));
+    out.push(linNode(n2, i === 0 ? '●' : '↑', ancestorName(i), L.tick));
     if (n2.with !== undefined) {
       out.push(`<div class="lin end">— with mate #${n2.with}</div>`);
     }
@@ -1330,6 +1329,15 @@ function familyTree(d: Record<string, any>): string {
   for (const k of kids) out.push(linNode(k, '↓', 'child', L.tick));
   out.push('</div>');
   return out.join('');
+}
+
+/** What the i-th body up a line is to the creature. Past the great-
+ *  grandparent it is a count: 'grand'.repeat(i - 1) made one unbreakable
+ *  word as long as the line, and on a phone a long line pushed the row out
+ *  past the sheet, which then swiped sideways off the screen. */
+function ancestorName(i: number): string {
+  return i === 0 ? 'this creature' : i === 1 ? 'parent' : i === 2 ? 'grandparent'
+    : i === 3 ? 'great-grandparent' : `ancestor, ${i} up`;
 }
 
 /** One lineage row: swatch, species, id, generation, age-at/born, status.
