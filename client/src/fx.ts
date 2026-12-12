@@ -4,13 +4,12 @@
 import { ART, hash01 } from './artCore';
 import type { Camera } from './camera';
 import { chunkBoxes, screenRects } from './clip';
-import { flagOff } from './flags';
+import { MOTION_OFF, flagOff } from './flags';
 import type { Frame } from './frame';
 import { F_DEAD } from './protocol';
 import type { WorldState } from './state';
 
-const GLINTS_OFF = flagOff('glints'); // live glints on water
-const STEAM_OFF = flagOff('steam'); // steam over the vents
+const GLINTS_OFF = flagOff('glints') || MOTION_OFF; // live glints on water
 
 // ---- sense overlays ---------------------------------------------------------
 // Two heatmaps a viewer can switch on over the live world: smell (pheromone
@@ -431,7 +430,7 @@ let ventList: number[] = [];
  *  this on leaves every puff on the glass for good. */
 export function drawSteam(g: CanvasRenderingContext2D, cam: Camera,
     vents: Uint8Array, cols: number, rows: number, tick: number): boolean {
-  if (STEAM_OFF || cam.scale < ART) return false;
+  if (MOTION_OFF || cam.scale < ART) return false;
   if (vents !== ventSrc) {
     ventList = [];
     for (let i = 0; i < vents.length; i++) if (vents[i] === 1) ventList.push(i); // F_VENT

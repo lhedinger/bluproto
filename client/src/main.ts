@@ -360,6 +360,7 @@ const PERF_FLAGS: Array<[string, string]> = [
   ['sprites', 'creature sprites (off = dots)'],
   ['overlay', 'badges, rings & links'],
   ['minimap', 'minimap'],
+  ['motion', 'live ground: water, steam, magma, crystals'],
   ['glints', 'live glints on water'],
   ['parallax', 'below-floor parallax slide'],
   ['flora', 'trees and big shrubs'],

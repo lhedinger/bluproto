@@ -19,6 +19,12 @@ const params = typeof location !== 'undefined'
 /** Default-ON perf flag: true only when the URL says `<flag>=0`. */
 export const flagOff = (k: string): boolean => params.get(k) === '0';
 
+/** `motion=0`: every live layer over the ground still -- moving water, water
+ *  glints, steam, churning magma and glinting crystals. One switch for the
+ *  lot, so a frame can be judged without anything moving in it; `flow=0` and
+ *  `glints=0` stay as the finer switches for the water alone. */
+export const MOTION_OFF = flagOff('motion');
+
 /** Default-OFF view flag: true for `<flag>=1` or bare `?<flag>`, and NOT for
  *  an explicit `<flag>=0` — declining a panel must never open it. */
 export const flagOn = (k: string): boolean =>

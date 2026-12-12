@@ -32,11 +32,11 @@
 // a source pixel that is bank, or a different water, is never dragged in.
 
 import { ART, hash01 } from './artCore';
-import { flagOff } from './flags';
+import { MOTION_OFF, flagOff } from './flags';
 import { chunkBoxes, screenRects } from './clip';
 import type { Frame } from './frame';
 
-const FLOW_OFF = flagOff('flow');
+const FLOW_OFF = flagOff('flow') || MOTION_OFF;
 
 // The water and shallows ramps (GroundTextures.RAMP): what the marks are drawn in.
 const WATER = [0x1a3a60, 0x24568c, 0x3172b0];
