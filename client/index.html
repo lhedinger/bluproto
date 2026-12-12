@@ -419,6 +419,10 @@
     #inspect .bar { height: 8px; background: var(--lamp-h); padding: 2px; overflow: hidden; margin: 4px 2px 2px;
                     box-shadow: 0 -2px 0 0 var(--sh), 0 2px 0 0 var(--s2); }
     #inspect .bar > i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--lamp-l) 0 6px, transparent 6px 8px); }
+    /* Bulkhead's scale (bh-meter--scale): the same squares, each the colour of its place on the range */
+    #inspect .bar--scale > i { background: var(--scale); background-size: var(--span, 100%) 100%;
+                               -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+                               mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
     #minimap { position: fixed; right: max(8px, env(safe-area-inset-right));
                bottom: max(8px, env(safe-area-inset-bottom)); z-index: var(--z-minimap);
                border: 0; background: var(--lamp-h); box-shadow: 0 0 0 2px var(--sh), 0 0 0 4px var(--s1);
