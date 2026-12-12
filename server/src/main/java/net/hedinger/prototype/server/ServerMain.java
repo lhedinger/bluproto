@@ -653,9 +653,10 @@ public final class ServerMain {
 					"data", java.util.Base64.getEncoder().encodeToString(c)));
 		});
 
-		// Static per-tile vent mask (1 a vent mouth) for the client's steam.
-		app.get("/api/world/vents/{z}", ctx -> {
-			byte[] c = host.vents(Integer.parseInt(ctx.pathParam("z")));
+		// Static per-tile feature mask (WorldHost.features) for the client's
+		// steam, magma and crystal layers.
+		app.get("/api/world/features/{z}", ctx -> {
+			byte[] c = host.features(Integer.parseInt(ctx.pathParam("z")));
 			if (c == null) {
 				ctx.status(404);
 				return;

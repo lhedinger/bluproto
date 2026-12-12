@@ -1436,11 +1436,12 @@ final class WorldHost {
 	}
 
 	/**
-	 * Per-tile steam vents of level z (1 a vent mouth, 0 not), for the client's
-	 * steam: static for the life of the world, fetched once per level like the
-	 * water mask.
+	 * Per-tile live ground features of level z, for the client's animated
+	 * layers: 1 a vent mouth (steam), 2 magma (churn and bubbles), 3 a crystal
+	 * formation, 4 a crystal bed, 5 loose shards (glints); 0 none. Static for
+	 * the life of the world, fetched once per level like the water mask.
 	 */
-	byte[] vents(int z) {
+	byte[] features(int z) {
 		net.hedinger.prototype.engine.World w = runner.world();
 		if (z < 0 || z >= w.getLevels()) {
 			return null;
@@ -1449,8 +1450,14 @@ final class WorldHost {
 		byte[] c = new byte[cols * rows];
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
-				c[y * cols + x] = (byte) (w.getTile(x, y, z).getType()
-						== net.hedinger.prototype.engine.Tile.TileType.TYPE_VENT ? 1 : 0);
+				c[y * cols + x] = (byte) switch (w.getTile(x, y, z).getType()) {
+				case TYPE_VENT -> 1;
+				case TYPE_MAGMA -> 2;
+				case TYPE_CRYSTAL -> 3;
+				case TYPE_CRYSTAL_BED -> 4;
+				case TYPE_CRYSTAL_SPARSE -> 5;
+				default -> 0;
+				};
 			}
 		}
 		return c;
