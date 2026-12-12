@@ -21,6 +21,7 @@ import {
 import { VEG_KINDS, VEG_STAGES, VEG_STAGE_MASK, VEG_VARIANTS, drawVegetationTile, vegKindOf, vegetationTileFor, type VegKind } from './vegArt';
 import { chunkBoxes, screenRects } from './clip';
 import { drawFlowGL, flowLayers } from './flow';
+import { mineralLayers } from './minerals';
 import { floraAtlas, floraInView } from './flora';
 
 // The split-out drawing modules are part of this one's public face: callers
@@ -38,6 +39,12 @@ function flowInView(cam: Proj, w: number, h: number, chunkTiles: number, level: 
     getChunk: ChunkSource, tick: number) {
   const tl = cam.screenToWorld(0, 0), br = cam.screenToWorld(w, h);
   return flowLayers(cam.zoom, { x0: tl.x, y0: tl.y, x1: br.x, y1: br.y }, chunkTiles, level, getChunk, tick);
+}
+/** The live magma and crystals in view (minerals.ts), the same way. */
+function mineralsInView(cam: Proj, w: number, h: number, chunkTiles: number, level: number,
+    getChunk: ChunkSource, tick: number) {
+  const tl = cam.screenToWorld(0, 0), br = cam.screenToWorld(w, h);
+  return mineralLayers(cam.zoom, { x0: tl.x, y0: tl.y, x1: br.x, y1: br.y }, chunkTiles, level, getChunk, tick);
 }
 import type { Pose, WorldState } from './state';
 
@@ -790,6 +797,10 @@ export function render(
   if (chunkTiles > 0) {
     g.imageSmoothingEnabled = false;
     for (const f of flowInView(cam, cv.width, cv.height, chunkTiles, level, getChunk, state.tick)) {
+      const o = cam.worldToScreen(f.wx, f.wy);
+      g.drawImage(f.cv, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
+    }
+    for (const f of mineralsInView(cam, cv.width, cv.height, chunkTiles, level, getChunk, state.tick)) {
       const o = cam.worldToScreen(f.wx, f.wy);
       g.drawImage(f.cv, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
     }
@@ -1575,6 +1586,7 @@ const GL_LAYERS: Layer[] = [
   { name: 'bodies below', target: 'world', sec: 'secLayers', draw: drawBelowBodies },
   { name: 'ground and plants', target: 'world', sec: 'secLayers', draw: drawGroundAndPlants },
   { name: 'flowing water', target: 'world', sec: 'secLayers', draw: drawFlowGL },
+  { name: 'magma and crystals', target: 'world', sec: 'secLayers', draw: drawMineralsGL },
   { name: 'glints', target: 'world', sec: 'secLayers', draw: drawGlintsGL },
   { name: 'bodies', target: 'screen', sec: 'secEnts', draw: drawBodies },
   { name: 'veil', target: 'veil', sec: 'secTail', draw: drawVeil, drawn: () => veilClip },
@@ -1662,6 +1674,19 @@ function drawGroundAndPlants(f: Frame): void {
   glr.tileLayer('vegtile', vegIndex!, meta.cols, meta.rows, vegIndexRev,
     vegAtlas!, vegAtlasRev, vegAtlasAvg!, VEG_ATLAS_COLS, VEG_KINDS.length, ART, v.ox, v.oy, v.scale, v.zoom,
     1, under);
+}
+
+/** The live magma and crystals of the GL frame: minerals.ts's chunk canvases,
+ *  each a layer over the ground and under the bodies. */
+function drawMineralsGL(f: Frame): void {
+  if (!f.tiled) return;
+  const { glr, level, view: v, chunkTiles, getChunk, playTick } = f;
+  const x0 = -v.ox / v.scale, y0 = -v.oy / v.scale;
+  const view = { x0, y0, x1: x0 + v.w / v.scale, y1: y0 + v.h / v.scale };
+  for (const m of mineralLayers(v.zoom, view, chunkTiles, level, getChunk, Math.floor(playTick))) {
+    glr.layer('mineral:' + level + ':' + m.key, m.cv, m.rev, null,
+      v.ox + m.wx * v.scale, v.oy + m.wy * v.scale, chunkTiles * v.scale, chunkTiles * v.scale);
+  }
 }
 
 /** The bodies on this level, in painter's order: sprites, stamps and the dot

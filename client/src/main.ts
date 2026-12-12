@@ -13,6 +13,7 @@ import { Pacer } from './pacer';
 import { GLRenderer, PRESENT_FS, TILE_FS } from './gl';
 import { setFlora, type FloraRow } from './flora';
 import { GLINT_FS } from './fx';
+import { setMineralGrid } from './minerals';
 import { FLOW_FS } from './flow';
 import { VEG_KIND_MASK, VEIL_FS, advanceGait, overlayUsed, setFlowGrid, drawClimateLayer, drawWaterGlints, drawSteam, drawSenseHeat, render, renderGL, setLowMapSource, type ClimateField, type ClimateRange, type WorldMeta } from './render';
 import { WorldState } from './state';
@@ -456,14 +457,19 @@ async function fetchCover(): Promise<void> {
   }
 }
 
-// Static vent mask (one byte per tile: 1 a vent mouth), fetched once per
-// level, for the steam over the vents.
+// Static feature mask (one byte per tile: 1 a vent, 2 magma, 3-5 crystals --
+// WorldHost.features), fetched once per level, for the steam and for the live
+// magma and crystals.
 let ventGrid: Uint8Array | null = null;
 async function fetchVents(): Promise<void> {
   ventGrid = null;
+  setMineralGrid(null, 0, 0, -1);
   try {
-    const g = await fetchLevelGrid('/api/world/vents');
-    if (g) ventGrid = g.bytes;
+    const g = await fetchLevelGrid('/api/world/features');
+    if (g) {
+      ventGrid = g.bytes;
+      setMineralGrid(g.bytes, g.j.cols, g.j.rows, currentLevel);
+    }
   } catch {
     /* transient; the vents stay quiet until the next fetch */
   }
