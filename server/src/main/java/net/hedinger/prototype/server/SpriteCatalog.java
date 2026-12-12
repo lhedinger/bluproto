@@ -110,6 +110,7 @@ final class SpriteCatalog {
 		concealGround("mire", Tile.TileType.TYPE_MIRE);
 		bedGround();
 		ventGround();
+		mineralGrounds();
 	}
 
 	/**
@@ -144,6 +145,31 @@ final class SpriteCatalog {
 		w.alignTiles();
 		int ts = ResourceManager.tileSize;
 		assets.put("vent_ground.png", png(frame(w, LayerBaker.chunkRenderer(w)).getSubimage(ts, ts, 5 * ts, 5 * ts)));
+	}
+
+	/** 5x5 crops for the web catalog's live magma and crystals: a magma pool
+	 *  in a basalt bank, and a crystal formation in its bed and shards. */
+	private void mineralGrounds() {
+		int ts = ResourceManager.tileSize;
+		World w = stage(7, 7);
+		for (int x = 1; x <= 5; x++) {
+			for (int y = 1; y <= 5; y++) {
+				boolean pool = x >= 2 && x <= 4 && y >= 2 && y <= 4;
+				w.setTile(x, y, 0, pool || (x == 5 && y == 3) ? Tile.TileType.TYPE_MAGMA : Tile.TileType.TYPE_BASALT);
+			}
+		}
+		w.alignTiles();
+		assets.put("magma_ground.png", png(frame(w, LayerBaker.chunkRenderer(w)).getSubimage(ts, ts, 5 * ts, 5 * ts)));
+		World c = stage(7, 7);
+		for (int x = 1; x <= 5; x++) {
+			for (int y = 1; y <= 5; y++) {
+				int d = Math.max(Math.abs(x - 3), Math.abs(y - 3));
+				c.setTile(x, y, 0, d == 0 ? Tile.TileType.TYPE_CRYSTAL
+						: d == 1 ? Tile.TileType.TYPE_CRYSTAL_BED : Tile.TileType.TYPE_CRYSTAL_SPARSE);
+			}
+		}
+		c.alignTiles();
+		assets.put("crystal_ground.png", png(frame(c, LayerBaker.chunkRenderer(c)).getSubimage(ts, ts, 5 * ts, 5 * ts)));
 	}
 
 	private void concealGround(String name, Tile.TileType type) {
