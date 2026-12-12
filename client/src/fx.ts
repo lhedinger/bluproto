@@ -4,12 +4,12 @@
 import { ART, hash01 } from './artCore';
 import type { Camera } from './camera';
 import { chunkBoxes, screenRects } from './clip';
-import { MOTION_OFF, flagOff } from './flags';
+import { MOTION_OFF } from './flags';
 import type { Frame } from './frame';
 import { F_DEAD } from './protocol';
 import type { WorldState } from './state';
 
-const GLINTS_OFF = flagOff('glints') || MOTION_OFF; // live glints on water
+const GLINTS_OFF = MOTION_OFF; // live glints on water
 
 // ---- sense overlays ---------------------------------------------------------
 // Two heatmaps a viewer can switch on over the live world: smell (pheromone
