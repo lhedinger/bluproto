@@ -18,12 +18,13 @@
 //    cross and closes, and single facets that flare for a moment. Both add
 //    the crystal's own spark colour over the bake, on whole art-pixels, the
 //    water glints' idiom.
+//
+// `motion=0` stills it, with every other live layer over the ground (flags.ts).
 
 import { ART, hash01 } from './artCore';
-import { flagOff } from './flags';
+import { MOTION_OFF } from './flags';
 import { pixels } from './flow';
 
-const MINERALS_OFF = flagOff('minerals');
 
 /** GroundTextures.RAMP magma and its MAGMA_CORE accent; the basalt shades its crust wears. */
 const MAGMA = [0x7a2010, 0xc4421a, 0xec7a2a], CORE = 0xffc860;
@@ -115,7 +116,7 @@ export function mineralLayers(scale: number, view: { x0: number; y0: number; x1:
     chunkTiles: number, level: number, getChunk: ChunkSource, tick: number):
     Array<{ key: number; cv: HTMLCanvasElement; rev: number; wx: number; wy: number }> {
   const out: Array<{ key: number; cv: HTMLCanvasElement; rev: number; wx: number; wy: number }> = [];
-  if (MINERALS_OFF || !feat || level !== gridLevel || scale < ART || chunkTiles <= 0) return out;
+  if (MOTION_OFF || !feat || level !== gridLevel || scale < ART || chunkTiles <= 0) return out;
   index(chunkTiles);
   const cxN = Math.ceil(cols / chunkTiles);
   const cx0 = Math.max(0, Math.floor(view.x0 / chunkTiles)), cx1 = Math.floor(view.x1 / chunkTiles);
