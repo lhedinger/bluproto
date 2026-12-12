@@ -70,6 +70,11 @@ public final class GeneSchema {
 	 * four times sooner -- around generation 100 for a choosy line rather
 	 * than 400. The mate reach was left as it was on purpose.
 	 *
+	 * <p>Those figures were taken when a channel moved with the mutation rate
+	 * alone. It now moves about as often as the mind changes
+	 * ({@link #nudgeChance}), some seven times as often at a typical rate,
+	 * so lines show their colour, and part as species, sooner than this says.
+	 *
 	 * <p>The live world was reset when this step shipped, so every lineage
 	 * there has drifted at 0.04 from its founder: read its colours against
 	 * generation counts from that reset.
@@ -272,6 +277,44 @@ public final class GeneSchema {
 	}
 
 	/**
+	 * The chance that one colour channel moves at a birth: set so the colour
+	 * as a whole changes about as often as the mind does.
+	 *
+	 * <p>The mind is rewritten line by line: each of its L lines takes a hit
+	 * with probability {@code rate}, and a line is inserted or deleted with
+	 * {@code 1.5 * rate} each ({@link Brain#mutate}). So a birth leaves the
+	 * program unchanged with probability {@code (1-rate)^L (1-1.5 rate)^2}.
+	 * The colour has {@link Genome#MARKER_DIMS} channels; each moves with the
+	 * chance q that leaves all of them unchanged with that same probability.
+	 *
+	 * <p>When the channel moved with {@code rate} alone, a 27-line herbivore
+	 * changed its mind at 78% of births and its colour at 16%. After 100
+	 * generations two random herbivores shared 4% of their program, while
+	 * all of them were still one grey cloud (0.09 from grey, every one
+	 * "ashen"). Colour was meant to show how far a line had gone, and it
+	 * showed a fifth of it. The step a channel takes ({@link #NUDGE_STEP})
+	 * is unchanged; only how often it is taken.
+	 *
+	 * <p>A genome without a program (the network substrate, or none) is
+	 * counted at {@link #REF_PROGRAM_LINES}. The draw count is unchanged:
+	 * one coin per channel, and one step draw if it moves.
+	 */
+	public static double nudgeChance(Genome g, double rate) {
+		if (rate <= 0) {
+			return 0;
+		}
+		double r = Math.min(1, rate);
+		int lines = g.brain != null ? g.brain.length() : REF_PROGRAM_LINES;
+		double keep = Math.pow(1 - r, lines) * Math.pow(Math.max(0, 1 - 1.5 * r), 2);
+		return 1 - Math.pow(keep, 1.0 / Genome.MARKER_DIMS);
+	}
+
+	/** The program length a genome without one is counted at in
+	 *  {@link #nudgeChance}: the median of the live herbivores and hunters,
+	 *  measured at 27 lines (25 to 30). */
+	public static final int REF_PROGRAM_LINES = 27;
+
+	/**
 	 * Mutates every gene of {@code g} in place, drawing one seeded random per
 	 * drifting gene in declaration order. The single point where a genome's
 	 * magnitudes move; the drift mode and bounds come from the gene, never the
@@ -283,7 +326,7 @@ public final class GeneSchema {
 			case MULT -> gene.set(g, gene.get(g) * (1 + jitter(rate)));
 			case ADD -> gene.set(g, gene.get(g) + jitter(rate));
 			case NUDGE -> {
-				if (Utils.random() < rate) {
+				if (Utils.random() < nudgeChance(g, rate)) {
 					gene.set(g, gene.get(g) + (Utils.random() * 2 - 1) * NUDGE_STEP);
 				}
 			}

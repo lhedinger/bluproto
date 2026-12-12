@@ -10628,8 +10628,8 @@ public class SimTests {
 	/**
 	 * Every founder starts grey, and colour is what a lineage has drifted.
 	 * Founders of every clade carry 0.5 in each marker channel and are named
-	 * ashen; a birth moves a channel only with the lineage's mutation rate,
-	 * and then by at most {@link net.hedinger.prototype.entities.GeneSchema#NUDGE_STEP}. Mating is by colour:
+	 * ashen; a birth moves the colour about as often as it changes the mind
+	 * ({@link net.hedinger.prototype.entities.GeneSchema#nudgeChance}), and a channel by at most {@link net.hedinger.prototype.entities.GeneSchema#NUDGE_STEP}. Mating is by colour:
 	 * two creatures pair only when each finds the other's colour within its
 	 * own reach, which xenophobia shrinks.
 	 */
@@ -10657,7 +10657,12 @@ public class SimTests {
 				}
 			}
 			double share = moved / (3.0 * births);
-			assertNear("a channel moves at about the mutation rate (" + share + ")", 0.1, share, 0.03);
+			double want = net.hedinger.prototype.entities.GeneSchema.nudgeChance(g, g.mutationRate);
+			assertNear("a channel moves at the colour's share of the mind's rate (" + share + ")", want, share, 0.03);
+			double mindKeeps = Math.pow(1 - g.mutationRate, g.brain.length())
+					* Math.pow(1 - 1.5 * g.mutationRate, 2);
+			assertNear("so the colour as a whole changes as often as the mind",
+					1 - mindKeeps, 1 - Math.pow(1 - want, 3), 1e-9);
 			assertTrue("and only a little (" + biggest + ")", biggest <= net.hedinger.prototype.entities.GeneSchema.NUDGE_STEP + 1e-12);
 
 			Genome calm = new Genome(), wary = new Genome(), other = new Genome();

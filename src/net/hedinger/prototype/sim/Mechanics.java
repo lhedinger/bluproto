@@ -1183,7 +1183,8 @@ public final class Mechanics {
 						"The body's colour: close colours mean kin and possible mates. Founders "
 						+ "start at 0.5 each; at a birth each channel moves by up to "
 						+ num(net.hedinger.prototype.entities.GeneSchema.NUDGE_STEP)
-						+ " with the lineage's mutation rate, so colour shows drift from the founder."),
+						+ ", and the colour as a whole changes about as often as the mind does, "
+						+ "so colour shows how far a line has drifted from the founder."),
 				row("Drinks at", num(def.drainRate) + " host hp/tick", "",
 						"A parasite's feeding pace; no effect on other clades. Faster gives "
 						+ "nothing once the gut is full and kills the host sooner."),
