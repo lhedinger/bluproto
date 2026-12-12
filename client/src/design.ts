@@ -2,6 +2,8 @@
 // no dependencies, like the rest of the client.
 // @ts-nocheck -- page glue over the system's markup; the system itself is CSS.
 
+import { SCALES } from './scales';
+
 // ---- swatches
 const SW = [
   ['--sh', 'shadow', 'bevel dark edge'], ['--s0', 'steel', 'panel surface'], ['--s1', 'steel lit', 'header, button'], ['--s2', 'steel high', 'bevel lit edge'],
@@ -89,6 +91,10 @@ const P = {
     html: p => `<div class="bh-field">\n  <span class="bh-label" id="pl-segl">${esc(p.label)}</span>\n  <div class="bh-seg" role="radiogroup" aria-labelledby="pl-segl">\n${p.items.split(',').map(s => s.trim()).filter(Boolean).map((s, i) => `    <button role="radio" aria-checked="${i + 1 === p.sel}">${esc(s)}</button>`).join('\n')}\n  </div>\n</div>` },
   meter: { knobs: [K.text('label', 'Label', 'Energy'), K.num('value', 'Value', 64, 0, 100, 1), K.sel('tone', 'Tone', ['normal', 'warn', 'crit', 'busy'], 'normal')],
     html: p => `<div class="bh-meter${p.tone !== 'normal' ? ' bh-meter--' + p.tone : ''}" style="width:min(360px,100%)">\n  <span class="bh-label">${esc(p.label)}${p.tone === 'busy' ? '' : ` · ${p.value} of 100`}</span>\n  <div class="track" role="${p.tone === 'busy' ? 'progressbar' : 'meter'}"${p.tone === 'busy' ? '' : ` aria-valuenow="${p.value}" aria-valuemin="0" aria-valuemax="100"`} aria-label="${esc(p.label)}">\n    <div class="fill" style="width:${p.value}%"></div>\n  </div>\n</div>` },
+  scale: { knobs: [K.text('label', 'Label', 'Temperature'), K.num('value', 'Value', 41, 0, 80, 1), K.sel('range', 'Range', ['temperature', 'humidity', 'light'], 'temperature')],
+    html: p => { const r = SCALES[p.range as keyof typeof SCALES], max = r.max <= 1 ? 100 : r.max;
+      const v = Math.min(p.value, max), f = v / max;
+      return `<div class="bh-meter bh-meter--scale" style="width:min(360px,100%)">\n  <span class="bh-label">${esc(p.label)} · ${v}</span>\n  <div class="track" role="meter" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="${max}" aria-label="${esc(p.label)}">\n    <div class="fill" style="width:${(100 * f).toFixed(1)}%;--scale:${r.css};--span:${f > 0 ? (100 / f).toFixed(1) : 100}%"></div>\n  </div>\n</div>`; } },
   level: { knobs: [K.num('levels', 'Floors', 4, 2, 8, 1), K.num('at', 'Current floor (0 = deepest)', 1, 0, 7, 1), K.num('surface', 'Surface floor', 1, 0, 7, 1)],
     html: p => { const at = Math.min(p.at, p.levels - 1), d = at - p.surface, name = d > 0 ? `level +${d}` : `level ${d}`;
       return `<div class="bh-level" role="group" aria-label="level">\n  <div class="bh-updown">\n    <button class="bh-btn" aria-label="up a level"${at >= p.levels - 1 ? ' disabled' : ''}><i class="bh-arrow"></i></button>\n    <button class="bh-btn" aria-label="down a level"${at <= 0 ? ' disabled' : ''}><i class="bh-arrow bh-arrow--down"></i></button>\n  </div>\n  <span class="bh-level-name">${name}</span>\n</div>`; } },

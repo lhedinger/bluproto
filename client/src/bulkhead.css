@@ -216,6 +216,16 @@ select.bh-input { appearance: none; padding-right: 30px; cursor: pointer;
 .bh-meter--warn .fill { background: repeating-linear-gradient(90deg, var(--amb1) 0 6px, transparent 6px 8px); }
 .bh-meter--crit .fill { background: repeating-linear-gradient(90deg, var(--red1) 0 6px, transparent 6px 8px); }
 .bh-meter--busy .fill { width: 30% !important; animation: bh-sweep 1.4s steps(14) infinite; }
+
+/* --- scale: a meter on a coloured range. A meter says how full; a scale
+   says where -- cold to hot, dry to wet, dark to lit -- so its squares wear
+   the range's own colours (--scale, hard-stopped bands) instead of lamp
+   light, each square the colour of its place on the range. The fill is cut
+   to the value and its bands sized to the whole track (--span, the track as
+   a share of the fill), so a square keeps its colour however full the bar. */
+.bh-meter--scale .fill { background: var(--scale); background-size: var(--span, 100%) 100%;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
 @keyframes bh-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
 /* --- badge, lamp dot */

@@ -247,11 +247,12 @@ table.ref td:first-child { white-space: nowrap; }
         </div>
       </div></div>
 
-      <div class="spec"><div class="cap"><b>Meter · Badge · Readout</b><span>bh-meter · bh-badge · bh-kv</span></div><div class="box bh">
+      <div class="spec"><div class="cap"><b>Meter · Scale · Badge · Readout</b><span>bh-meter · bh-meter--scale · bh-badge · bh-kv</span></div><div class="box bh">
         <div class="bh-meter"><span class="bh-label">Energy · 64 of 100</span><div class="track" role="meter" aria-valuenow="64" aria-valuemin="0" aria-valuemax="100" aria-label="Energy"><div class="fill" style="width:64%"></div></div></div>
         <div class="bh-meter bh-meter--warn"><span class="bh-label">Thirst · 78 of 100</span><div class="track" role="meter" aria-valuenow="78" aria-valuemin="0" aria-valuemax="100" aria-label="Thirst"><div class="fill" style="width:78%"></div></div></div>
         <div class="bh-meter bh-meter--crit"><span class="bh-label">Health · 12 of 100</span><div class="track" role="meter" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100" aria-label="Health"><div class="fill" style="width:12%"></div></div></div>
         <div class="bh-meter bh-meter--busy"><span class="bh-label">Baking chunks</span><div class="track" role="progressbar" aria-label="Baking chunks"><div class="fill"></div></div></div>
+        <div class="bh-meter bh-meter--scale"><span class="bh-label">Temperature · 41.0 °C</span><div class="track" role="meter" aria-valuenow="41" aria-valuemin="0" aria-valuemax="80" aria-label="Temperature"><div class="fill" style="width:51%;--scale:linear-gradient(90deg,#3b6fd6 0 12.5%,#63becd 12.5% 18.75%,#5f9850 18.75% 31.25%,#d8b028 31.25% 50%,#e8442a 50% 77.5%,#ffd9c0 77.5%);--span:196%"></div></div></div>
         <div class="row"><span class="bh-badge bh-badge--live">Live</span><span class="bh-badge">Paused</span><span class="bh-badge bh-badge--warn">Lagging</span><span class="bh-badge bh-badge--crit">Starving</span></div>
         <dl class="bh-kv"><dt>Clade</dt><dd>marsh grazer</dd><dt>Size</dt><dd>9.4 px</dd><dt>Generation</dt><dd>212</dd><dt>Tick</dt><dd>2,004,817</dd></dl>
       </div></div>
@@ -326,7 +327,7 @@ table.ref td:first-child { white-space: nowrap; }
     <div class="play">
       <div class="props bh" id="props">
         <div class="bh-field"><label class="bh-label" for="p-comp">Component</label>
-          <select class="bh-input" id="p-comp"><option value="button">Button</option><option value="switch">Switch</option><option value="check">Checkbox / radio</option><option value="slider">Slider</option><option value="field">Text field</option><option value="select">Select</option><option value="level">Level stepper</option><option value="tabs">Tabs</option><option value="seg">Segmented</option><option value="meter">Meter</option><option value="badge">Badge</option><option value="toast">Toast</option><option value="dialog">Dialog</option></select></div>
+          <select class="bh-input" id="p-comp"><option value="button">Button</option><option value="switch">Switch</option><option value="check">Checkbox / radio</option><option value="slider">Slider</option><option value="field">Text field</option><option value="select">Select</option><option value="level">Level stepper</option><option value="tabs">Tabs</option><option value="seg">Segmented</option><option value="meter">Meter</option><option value="scale">Scale</option><option value="badge">Badge</option><option value="toast">Toast</option><option value="dialog">Dialog</option></select></div>
         <div id="p-knobs" style="display:grid;gap:14px"></div>
         <div class="bh-field"><span class="bh-label" id="p-wl">Frame width</span><div class="bh-seg" role="radiogroup" aria-labelledby="p-wl" id="p-w"><button role="radio" aria-checked="false" data-w="390">390</button><button role="radio" aria-checked="false" data-w="768">768</button><button role="radio" aria-checked="true" data-w="full">Fill</button></div></div>
         <label class="bh-switch"><input type="checkbox" id="p-world" checked><span class="knob"></span><span>World behind</span></label>
