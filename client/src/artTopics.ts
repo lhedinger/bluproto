@@ -13,6 +13,7 @@ export const ART_TOPICS: ArtTopic[] = [
   { id: 'vegetation', title: 'Vegetation', group: 'World art', sections: ['Vegetation sprites'] },
   { id: 'flora', title: 'Large flora', group: 'World art', sections: ['Large flora'] },
   { id: 'water', title: 'Water', group: 'World art', sections: ['Water glints', 'Moving water'] },
+  { id: 'deep', title: 'Steam, magma and crystals', group: 'World art', sections: ['Steam', 'Magma and crystals'] },
   { id: 'creatures', title: 'Creatures', group: 'Creature art', sections: ['Creatures'] },
   { id: 'bodies', title: 'Body shapes', group: 'Creature art',
     sections: ['Body plans', 'Herbivore bodies', 'Predator bodies', 'Scavenger bodies', 'Parasite bodies'] },
