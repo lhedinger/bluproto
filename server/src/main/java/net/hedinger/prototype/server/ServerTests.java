@@ -75,6 +75,7 @@ public final class ServerTests {
 		anEventIsNotInspectedAsABody();
 		populationCensusCountsEveryLivingRole();
 		theCensusPlacesEveryRoleByLevel();
+		theTileCardCarriesTheAir();
 		theFrameMirrorsTheStreamOverHttp();
 		theChartIsSentTheBoundsActuallyEnforced();
 		theButtonCountsThePopulation();
@@ -1178,6 +1179,23 @@ public final class ServerTests {
 		java.util.Map<String, Object> herb = (java.util.Map<String, Object>) roles.get("herbivore");
 		check("levels are named from the surface: the grazers' ground is level 0",
 				herb != null && ((java.util.Map<String, Object>) herb.get("levels")).containsKey("0"));
+	}
+
+	/** The tile card carries the air on the tile: temperature, humidity and
+	 *  light, read from the same climate fields every body senses. */
+	static void theTileCardCarriesTheAir() {
+		WorldHost h = hostAtTheSizeTheTestsWereWrittenFor(7);
+		var w = h.runner().world();
+		int z = w.getSurfaceZ(), x = w.getColums() / 2, y = w.getRows() / 2;
+		java.util.Map<String, Object> d = h.tileDetail(x, y, z);
+		net.hedinger.prototype.engine.Climate c = w.climate();
+		check("the tile card has a temperature", d.get("temperature") instanceof Double);
+		check("and it is the climate's, to a tenth of a degree",
+				Math.abs((Double) d.get("temperature") - c.temperatureAt(x + 0.5, y + 0.5, z)) <= 0.05);
+		check("the humidity is a share, 0..1",
+				d.get("humidity") instanceof Double && (Double) d.get("humidity") >= 0 && (Double) d.get("humidity") <= 1);
+		check("the light is a share of full sun, 0..1",
+				d.get("light") instanceof Double && (Double) d.get("light") >= 0 && (Double) d.get("light") <= 1);
 	}
 
 	static void theFrameMirrorsTheStreamOverHttp() throws Exception {
