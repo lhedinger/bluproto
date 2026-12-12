@@ -931,9 +931,12 @@ function renderTileInspect(d: Record<string, any>): void {
     row('fertility', Number(d.fertility).toFixed(3)),
     ...(d.flora ? [row('flora', String(d.flora))] : []),
     bar('food', `${food.toFixed(3)} / ${cap.toFixed(3)}`, pct),
+    ...(d.temperature !== undefined ? [row('temperature', `${Number(d.temperature).toFixed(1)} °C`)] : []),
+    ...(d.humidity !== undefined ? [row('humidity', `${Math.round(Number(d.humidity) * 100)} %`)] : []),
+    ...(d.light !== undefined ? [row('light', `${Math.round(Number(d.light) * 100)} % of full sun`)] : []),
   ];
   inspectEl.innerHTML =
-    `<h3>tile <span class="mono">${Number(d.x)},${Number(d.y)}</span> · L${Number(d.z)}` +
+    `<h3>tile <span class="mono">${Number(d.x)},${Number(d.y)}</span> · ${esc(levelName(Number(d.z)))}` +
     `${CLOSE_BTN}</h3>` +
     `<table>${rows.join('')}</table>`;
   showInspect('card');

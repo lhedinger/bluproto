@@ -1133,6 +1133,14 @@ final class WorldHost {
 		}
 		d.put("food", round(t.getVegetation(tick)));
 		d.put("foodCap", round(t.vegetationCap()));
+		// The air on the tile, read at its centre from the climate fields every
+		// body senses: degrees, relative humidity 0..1, and light as a share of
+		// full sun (the light that falls on the tile, which is what a plant grows
+		// by). A body's own warmth sense reads this temperature against its band.
+		net.hedinger.prototype.engine.Climate c = w.climate();
+		d.put("temperature", Math.round(c.temperatureAt(x + 0.5, y + 0.5, z) * 10) / 10.0);
+		d.put("humidity", round(c.humidityAt(x + 0.5, y + 0.5, z)));
+		d.put("light", round(c.lightOn(w, x + 0.5, y + 0.5, z)));
 		return d;
 	}
 
