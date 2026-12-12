@@ -159,6 +159,13 @@ One sun, straight overhead-north. The grammar:
   lights the field round it (`Climate.LIGHT_MAGMA`), so the floor beside it
   lifts by the same six steps as under a hole. Basalt is lightless hex
   columns, joints in its shadow shade; beside magma the joints glow ember.
+  Magma and crystals are **alive** in the browser (`client/src/minerals.ts`),
+  the moving water's way: magma churns by swirling the bake's own pixels (a
+  repainted heat field got the mix of shades wrong and showed its hand-over),
+  still at the bank, and bubbles -- a dome, a flash of the core, a dark ring;
+  crystals glint now and then and single facets flare, in the spark colour on
+  whole art-pixels. A baked pixel is matched by hue, never by exact colour:
+  the scanline overlay darkens every other row of the bake.
   Magma meets the ground by the **shoreline rule** (`Grid.meltAt`), and
   inside the bank it **cools**: crust, then the dark shade, dithered over the
   first half of the way to full melt, as shallows ring deep water.
