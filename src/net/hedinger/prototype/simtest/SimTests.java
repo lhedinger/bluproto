@@ -14773,6 +14773,68 @@ public class SimTests {
 	}
 
 	/**
+	 * Every section of the art catalog has a topic. art.ts throws on a section
+	 * that no topic in artTopics.ts lists, and the throw stops the whole page:
+	 * the Steam section shipped without one and every /help/art page went
+	 * blank, with nothing on the gate to say so.
+	 *
+	 * <p>Java cannot run {@code client/src/art.ts}, so this reads the two files:
+	 * each section title written out as a literal in art.ts has to appear in
+	 * artTopics.ts. Titles built in code (the clade body sections) are not
+	 * literals and are left to the page itself.
+	 */
+	static class EveryArtSectionHasATopic extends Scenario {
+		@Override
+		public void run() {
+			String art, topics;
+			try {
+				art = java.nio.file.Files.readString(java.nio.file.Path.of("client/src/art.ts"));
+				topics = java.nio.file.Files.readString(java.nio.file.Path.of("client/src/artTopics.ts"));
+			} catch (java.io.IOException e) {
+				throw new AssertionError("the art catalog is not where the guide says", e);
+			}
+			java.util.regex.Matcher m = java.util.regex.Pattern
+					.compile("section\\(\\s*(['\"])((?:(?!\\1).)+)\\1").matcher(art);
+			int seen = 0;
+			java.util.List<String> orphans = new java.util.ArrayList<>();
+			while (m.find()) {
+				seen++;
+				String title = m.group(2), q = m.group(1);
+				if (!topics.contains(q + title + q) && !topics.contains("'" + title + "'") && !topics.contains("\"" + title + "\"")) {
+					orphans.add(title);
+				}
+			}
+			assertGreater("the catalog's sections are found (" + seen + ")", seen, 10);
+			assertTrue("every art section has a topic; none for " + orphans, orphans.isEmpty());
+		}
+	}
+
+	/**
+	 * The live magma paints only with the magma ramp: a churned or bubbling
+	 * pixel in a picked orange is the palette-from-nowhere bug (§7) in a layer
+	 * the bake never sees. Reads {@code client/src/minerals.ts}.
+	 */
+	static class TheLiveMagmaIsPaintedFromItsRamp extends Scenario {
+		@Override
+		public void run() {
+			String src;
+			try {
+				src = java.nio.file.Files.readString(java.nio.file.Path.of("client/src/minerals.ts"));
+			} catch (java.io.IOException e) {
+				throw new AssertionError("the minerals layer is not where the guide says", e);
+			}
+			java.util.regex.Matcher m = java.util.regex.Pattern.compile("const MAGMA = \\[([^\\]]*)\\]").matcher(src);
+			assertTrue("the layer names its magma ramp", m.find());
+			String[] hex = m.group(1).split(",");
+			assertEquals("three shades", 3, hex.length);
+			for (int i = 0; i < 3; i++) {
+				assertEquals("shade " + i + " is the bake's", GroundTextures.rampColor(GroundTextures.CLS_MAGMA, i),
+						Integer.decode(hex[i].trim()));
+			}
+		}
+	}
+
+	/**
 	 * The moving-water layer paints only with the water and shallows ramps, and
 	 * reads the flow's directions in the order the engine packs them.
 	 *
@@ -23443,6 +23505,8 @@ public class SimTests {
 				new TheUnderdarksStairsFaceEveryWay(),
 				new TheEscarpmentIsClimbedAllAlongItsLength(),
 				new MagmaBarsWalkersAndHeatsTheAir(),
+				new EveryArtSectionHasATopic(),
+				new TheLiveMagmaIsPaintedFromItsRamp(),
 				new TheUnderdarkRunsHot(),
 				new TheDeepGrowsLichenAndDriesToSalt(),
 				new TheRavineIsCutButTheWorldHolds(),
