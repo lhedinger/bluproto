@@ -104,7 +104,7 @@ arithmetic, is what picked the number.
 - **Reproduce a visual bug on the live seed.** `/api/world` reports the seed;
   run the server locally with `SEED=<it>`, drive it at the reporter's viewport
   (phone: 412x915 at DPR 2) and floor, and compare before/after at the same
-  camera. Bisect with the client's flags (`parallax=0`, `gl=0`, `flow=0`):
+  camera. Bisect with the client's flags (`parallax=0`, `gl=0`, `motion=0`):
   whatever a flag makes vanish is where the fault lives.
 
 ## Pull requests
