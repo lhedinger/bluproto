@@ -22,6 +22,7 @@ import {
 import { fmtSpan } from './population';
 import { bodyScanCanvas, comfortWord, planFor, stateOf } from './bodyScan';
 import { giveUpIfStalled } from './stall';
+import { SCALES, scaleAt, type ScaleRange } from './scales';
 
 /** Every clock the viewer keeps, in ms, in one place. */
 const MS = {
@@ -931,9 +932,12 @@ function renderTileInspect(d: Record<string, any>): void {
     row('fertility', Number(d.fertility).toFixed(3)),
     ...(d.flora ? [row('flora', String(d.flora))] : []),
     bar('food', `${food.toFixed(3)} / ${cap.toFixed(3)}`, pct),
-    ...(d.temperature !== undefined ? [row('temperature', `${Number(d.temperature).toFixed(1)} °C`)] : []),
-    ...(d.humidity !== undefined ? [row('humidity', `${Math.round(Number(d.humidity) * 100)} %`)] : []),
-    ...(d.light !== undefined ? [row('light', `${Math.round(Number(d.light) * 100)} % of full sun`)] : []),
+    ...(d.temperature !== undefined
+      ? [scaleRow('temperature', `${Number(d.temperature).toFixed(1)} °C`, SCALES.temperature, Number(d.temperature))] : []),
+    ...(d.humidity !== undefined
+      ? [scaleRow('humidity', `${Math.round(Number(d.humidity) * 100)} %`, SCALES.humidity, Number(d.humidity))] : []),
+    ...(d.light !== undefined
+      ? [scaleRow('light', `${Math.round(Number(d.light) * 100)} % of full sun`, SCALES.light, Number(d.light))] : []),
   ];
   inspectEl.innerHTML =
     `<h3>tile <span class="mono">${Number(d.x)},${Number(d.y)}</span> · ${esc(levelName(Number(d.z)))}` +
@@ -1390,6 +1394,18 @@ function group(title: string, rows: string[]): string {
 function sated(need: unknown): [string, number] {
   const left = Math.max(0, Math.min(1, 1 - Number(need)));
   return [left.toFixed(2), left];
+}
+
+/** A row whose value sits on a coloured range (Bulkhead's bh-meter--scale):
+ *  the label and the number, then the food bar's squares up to the value,
+ *  each the colour of its place on the range. */
+function scaleRow(k: string, v: string, r: ScaleRange, value: number): string {
+  const f = scaleAt(r, value);
+  return row(k, v) +
+    `<tr><td colspan=2><div class="bar bar--scale" role="meter" aria-label="${esc(k)}"` +
+    ` aria-valuenow="${value}" aria-valuemin="${r.min}" aria-valuemax="${r.max}">` +
+    `<i style="width:${(f * 100).toFixed(1)}%;--scale:${r.css};--span:${f > 0 ? (100 / f).toFixed(1) : 100}%"></i>` +
+    `</div></td></tr>`;
 }
 
 function bar(k: string, v: unknown, pct: number): string {
