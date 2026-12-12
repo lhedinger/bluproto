@@ -55,6 +55,11 @@
        apart in the first place. */
     .panel { position: fixed; z-index: var(--z-panel); box-sizing: border-box;
              display: none; flex-direction: column; overflow-y: auto;
+             /* A panel scrolls down, never sideways: with overflow-y set, x would
+                compute to auto too, and one row too wide for a phone let a swipe
+                drag the whole sheet half off the screen. What must scroll
+                sideways (the tab bar, the population chart) has its own scroller. */
+             overflow-x: hidden;
              -webkit-overflow-scrolling: touch;
              /* Bulkhead steel: an opaque plate with a 2px bevel and its corners
                 left open, never a rounded translucent card. */
@@ -337,8 +342,10 @@
     #inspect .lin .node.link { cursor: pointer; }
     @media (hover: hover) { #inspect .lin .node.link:hover { background: #ffffff0a; } }
     #inspect .lin .up { opacity: .45; width: 14px; text-align: center; }
-    #inspect .lin .who { flex: 1; }
-    #inspect .lin .meta { opacity: .6; font-variant-numeric: tabular-nums; }
+    /* min-width: 0, or a flex item cannot shrink below its longest word and the
+       row pushes out past the sheet; a long species name wraps instead */
+    #inspect .lin .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    #inspect .lin .meta { opacity: .6; font-variant-numeric: tabular-nums; min-width: 0; }
     #inspect .lin .dead { opacity: .55; }
     #inspect .lin .end { opacity: .5; font-style: italic; padding: 4px 0 2px 21px; }
     /* A row is a label on the left and its value on the right, so the row has to
