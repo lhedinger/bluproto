@@ -2616,7 +2616,8 @@ function frame(now: number): void {
     { const gw = glintWater(); if (gw && meta) drawWaterGlints(g, cam, gw, meta.cols, meta.rows, state.tick); }
   }
   // Steam is air over the world, so it rides above the bodies in both paths.
-  if (ventGrid && meta && !(glr && glLost)) drawSteam(g, cam, ventGrid, meta.cols, meta.rows, playTick);
+  if (ventGrid && meta && !(glr && glLost)
+      && drawSteam(g, cam, ventGrid, meta.cols, meta.rows, playTick)) overlayUsed();
   if (climChoice && climGrid && climRange && meta) {
     drawClimateLayer(g, cam, climChoice, climGrid, climRange, meta.cols, meta.rows);
     overlayUsed();

@@ -388,11 +388,13 @@ const PUFF_CORE = 0.3, PUFF_EDGE = 0.18;
 /** Calls block(bx, by, a) for every 2x2 block of steam (bx, by its top-left
  *  art-pixel) over the vent whose mouth is at art-pixel (ox, oy), at time t
  *  seconds; `seed` sets the vent's phase. A block two puffs cover takes the
- *  stronger. */
+ *  stronger -- also across vents, when the caller passes one `seen` map for
+ *  all of them: steam never stacks past PUFF_CORE however many vents breathe
+ *  into the same air. */
 export function steamBlocks(ox: number, oy: number, t: number, seed: number,
-    block: (bx: number, by: number, a: number) => void): void {
+    block: ((bx: number, by: number, a: number) => void) | null,
+    seen: Map<number, number> = new Map()): void {
   const phase = hash01(seed, 7, 601) * PUFF_LIFE;
-  const seen = new Map<number, number>();
   for (let k = 0; k < PUFF_LIFE / PUFF_GAP; k++) {
     const tt = t + phase + k * PUFF_GAP;
     const age = tt % PUFF_LIFE, id = Math.floor(tt / PUFF_LIFE) * 4 + k;
@@ -403,14 +405,19 @@ export function steamBlocks(ox: number, oy: number, t: number, seed: number,
       for (let bx = Math.floor((cx - r) / 2); bx <= Math.floor((cx + r) / 2); bx++) {
         const d = Math.hypot(bx * 2 + 1 - cx, by * 2 + 1 - cy) / r;
         if (d > 1 || hash01(bx * 7 + id, by + seed, 603) > fade * 1.1) continue;
-        const a = d < 0.5 ? PUFF_CORE : PUFF_EDGE, key = by * 65536 + bx;
+        const a = d < 0.5 ? PUFF_CORE : PUFF_EDGE, key = (by + 32768) * 65536 + (bx + 32768);
         if ((seen.get(key) ?? 0) < a) seen.set(key, a);
       }
     }
   }
+  if (block) forSteam(seen, block);
+}
+
+/** Every block a `seen` map holds, as block(bx, by, a) in art-pixels. */
+function forSteam(seen: Map<number, number>, block: (bx: number, by: number, a: number) => void): void {
   for (const [key, a] of seen) {
-    const by = Math.floor(key / 65536), bx = key - by * 65536;
-    block(bx * 2, by * 2, a);
+    const kb = Math.floor(key / 65536);
+    block((key - kb * 65536 - 32768) * 2, (kb - 32768) * 2, a);
   }
 }
 
@@ -418,29 +425,36 @@ let ventSrc: Uint8Array | null = null;
 let ventList: number[] = [];
 
 /** Steam over every vent in view, at `tick` (33 a second). From the art
- *  scale up only, like the glints: below it a puff is under a screen pixel. */
+ *  scale up only, like the glints: below it a puff is under a screen pixel.
+ *  True when it drew anything: on the GPU path the 2D overlay is cleared
+ *  only after a frame that says it inked, so a caller that does not pass
+ *  this on leaves every puff on the glass for good. */
 export function drawSteam(g: CanvasRenderingContext2D, cam: Camera,
-    vents: Uint8Array, cols: number, rows: number, tick: number): void {
-  if (STEAM_OFF || cam.scale < ART) return;
+    vents: Uint8Array, cols: number, rows: number, tick: number): boolean {
+  if (STEAM_OFF || cam.scale < ART) return false;
   if (vents !== ventSrc) {
     ventList = [];
     for (let i = 0; i < vents.length; i++) if (vents[i]) ventList.push(i);
     ventSrc = vents;
   }
-  if (ventList.length === 0) return;
+  if (ventList.length === 0) return false;
   const o = cam.worldToScreen(0, 0);
   const px = cam.scale / ART, d = Math.ceil(px * 2);
   const W = g.canvas.width, H = g.canvas.height, t = tick / 33;
-  g.fillStyle = '#ffffff';
+  const seen = new Map<number, number>();
   for (const i of ventList) {
     const tx = i % cols, ty = (i - tx) / cols;
     if (ty >= rows) continue;
     const sx = o.x + tx * cam.scale, sy = o.y + ty * cam.scale;
     if (sx < -cam.scale || sx > W + cam.scale || sy < -cam.scale || sy > H + 4 * cam.scale) continue;
-    steamBlocks(tx * ART + 6, ty * ART + 4, t, i, (bx, by, a) => {
-      g.globalAlpha = a;
-      g.fillRect(Math.round(o.x + bx * px), Math.round(o.y + by * px), d, d);
-    });
+    steamBlocks(tx * ART + 6, ty * ART + 4, t, i, null, seen);
   }
+  if (seen.size === 0) return false;
+  g.fillStyle = '#ffffff';
+  forSteam(seen, (bx, by, a) => {
+    g.globalAlpha = a;
+    g.fillRect(Math.round(o.x + bx * px), Math.round(o.y + by * px), d, d);
+  });
   g.globalAlpha = 1;
+  return true;
 }
