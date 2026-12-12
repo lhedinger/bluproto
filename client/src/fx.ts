@@ -434,7 +434,7 @@ export function drawSteam(g: CanvasRenderingContext2D, cam: Camera,
   if (STEAM_OFF || cam.scale < ART) return false;
   if (vents !== ventSrc) {
     ventList = [];
-    for (let i = 0; i < vents.length; i++) if (vents[i]) ventList.push(i);
+    for (let i = 0; i < vents.length; i++) if (vents[i] === 1) ventList.push(i); // F_VENT
     ventSrc = vents;
   }
   if (ventList.length === 0) return false;

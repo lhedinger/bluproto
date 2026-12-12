@@ -26,6 +26,7 @@ import {
   ART, drawGlints, glintsFor, setFlowGrid, steamBlocks,
 } from './render';
 import { flowLayers } from './flow';
+import { F_CRYSTAL, F_CRYSTAL_BED, F_CRYSTAL_SPARSE, F_MAGMA, mineralLayers, setMineralGrid } from './minerals';
 import { FLORA_KINDS, FLORA_STAGES, floraInView, floraSprite, setFlora, type FloraRow } from './flora';
 import { ART_TOPICS, artTopicOf } from './artTopics';
 import { PLANS, SATED, bodyScanCanvas, type BodyState } from './bodyScan';
@@ -421,6 +422,10 @@ const steamSec = section('Steam',
   'Puffs over a vent mouth, drawn live over the bake: air, so they only add toward white. '
   + 'Four puffs a vent, each rising north, spreading and thinning to nothing.');
 
+const mineralSec = section('Magma and crystals',
+  'The live layer over the bake. Magma churns (its own pixels swirled, still at the bank) and '
+  + 'bubbles; crystals glint now and then, and single facets flare.');
+
 const moving = section('Moving water',
   'One reach of each kind from the running world, drawn by the live flow layer over its '
   + 'own bake. A river rises at a spring and falls over a lip into a plunge pool below.');
@@ -603,6 +608,36 @@ for (const [act, name, meaning] of EXPR) {
         });
       }
     }
+  }
+
+  // Magma and crystals: the live layer over a baked 5x5 of each, the bake
+  // brought down to its art resolution (what the world's chunks are), and the
+  // layer handed a one-chunk world of its own each frame.
+  for (const [name, grid] of [
+    ['magma', (x: number, y: number) => (x >= 1 && x <= 3 && y >= 1 && y <= 3) || (x === 4 && y === 2) ? F_MAGMA : 0],
+    ['crystal', (x: number, y: number) => {
+      const d = Math.max(Math.abs(x - 2), Math.abs(y - 2));
+      return d === 0 ? F_CRYSTAL : d === 1 ? F_CRYSTAL_BED : F_CRYSTAL_SPARSE;
+    }],
+  ] as const) {
+    const ground = await loadCanvas(`/help/${name}_ground.png`);
+    if (!ground) continue;
+    const art = document.createElement('canvas');
+    art.width = art.height = 5 * ART;
+    const ag = art.getContext('2d')!;
+    ag.imageSmoothingEnabled = false;
+    ag.drawImage(ground, 0, 0, 5 * ART, 5 * ART);
+    const mask = new Uint8Array(25);
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) mask[y * 5 + x] = grid(x, y);
+    const DC = 280;
+    pair(mineralSec, `${name}, live`, DC, DC, (g, t) => {
+      g.imageSmoothingEnabled = false;
+      g.drawImage(art, 0, 0, DC, DC);
+      setMineralGrid(mask, 5, 5, 0);
+      for (const m of mineralLayers(ART, { x0: 0, y0: 0, x1: 5, y1: 5 }, 5, 0, () => art, Math.floor(t * 33))) {
+        g.drawImage(m.cv, 0, 0, DC, DC);
+      }
+    });
   }
 
   // Moving water: a reach of each tier from the live world, the flow layer over

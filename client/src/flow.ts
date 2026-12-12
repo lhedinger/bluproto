@@ -162,7 +162,7 @@ function index(chunkTiles: number): void {
 
 // The bake's pixels, read back once per chunk canvas.
 const pixelsOf = new WeakMap<HTMLCanvasElement, Uint32Array>();
-function pixels(cv: HTMLCanvasElement): Uint32Array {
+export function pixels(cv: HTMLCanvasElement): Uint32Array {
   let p = pixelsOf.get(cv);
   if (!p) {
     const d = cv.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, cv.width, cv.height).data;
