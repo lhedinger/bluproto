@@ -351,6 +351,13 @@ public final class AgentIO {
 	}
 
 	// ---- actuators (mind -> body) -----------------------------------------
+	// Every act is idempotent: writing the same value again has the effect of
+	// writing it once. A mind writes most acts on every pass of its loop, so an
+	// act whose effect grew with each write would reward a repeated line, not
+	// what the line says. A repeated write holds the act's state (a call to
+	// rest during a rest is ignored); an act that fires does so at the body's
+	// own period, however often it is written. See CLAUDE.md, "Minds: acts are
+	// idempotent".
 	/**
 	 * Rest: stand still for a time. A write of v above 0 rests the body for v
 	 * of {@code TestNPC.REST_MAX} (half a day; v past 1 counts as 1). While it
