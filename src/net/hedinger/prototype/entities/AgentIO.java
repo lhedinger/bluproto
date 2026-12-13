@@ -528,7 +528,9 @@ public final class AgentIO {
 	 */
 	public static final int A_SEEK = 11;
 	/** <b>Remember here.</b> Above 0.5, latches the body's current position as its
-	 *  one waypoint; below -0.5, forgets it. Paired with {@code A_SEEK = ±4} and the
+	 *  one waypoint; below -0.5, forgets it. A mark while a waypoint is held is
+	 *  refused (status -1): the place stays until the mind clears it, so a held
+	 *  write does not drag the waypoint along behind the body. Paired with {@code A_SEEK = ±4} and the
 	 *  waypoint sensors, this is the whole of spatial memory: a creature can mark a
 	 *  good patch, wander off, and come back to it. The coordinate lives in the
 	 *  body — a mind that had to hold one in its registers could not do arithmetic

@@ -969,7 +969,8 @@ public final class Mechanics {
 								+ TestNPC.SPRAY_PERIOD + " ticks, however long it is held.")),
 				group("Memory, and things",
 						act(AgentIO.A_MARK, "Above 0.5, remember this spot as the one waypoint; "
-								+ "below −0.5, forget it. The body holds the coordinate, since a "
+								+ "below −0.5, forget it. A mark while one is held is refused "
+								+ "until it is forgotten. The body holds the coordinate, since a "
 								+ "mind has no divide or atan2 to use one."),
 						act(AgentIO.A_INTERACT, "Operate the fixture it stands at. Standing on a "
 								+ "button does nothing; pressing it is a choice."),
