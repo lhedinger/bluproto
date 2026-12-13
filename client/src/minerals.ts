@@ -24,7 +24,7 @@
 //    side. Only where no river runs, nor beside one: the river's own layer
 //    owns those pixels (flow.ts).
 //
-// `motion=0` stills it, with every other live layer over the ground (flags.ts).
+// `tilefx=0` stills it, with every other live layer over the ground (flags.ts).
 
 import { ART, hash01 } from './artCore';
 import { MOTION_OFF } from './flags';
