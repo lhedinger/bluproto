@@ -8772,11 +8772,11 @@ public class SimTests {
 	}
 
 	/**
-	 * Rest holds a body still for the time it asks: v of {@link TestNPC#REST_MAX}.
-	 * A walker that calls rest 0.1 at the start stands for a tenth of half a day
-	 * and then walks on; called again partway through, the second call is
-	 * ignored and the rest ends when the first said; a value past 1 rests half a
-	 * day and no more. While it
+	 * Rest holds a body still for the time it asks: v / 0.5 of {@link
+	 * TestNPC#REST_MAX}. A walker that calls rest 0.05 at the start stands for a
+	 * tenth of half a day and then walks on; called again partway through, the
+	 * second call is ignored and the rest ends when the first said; 0.5 rests
+	 * half a day and no more; a value below 0 ends the rest at once. While it
 	 * rests it still eats where it stands, a goal does not walk it, and the
 	 * call reads back as landed, the rest after it as under way.
 	 */
@@ -8817,36 +8817,70 @@ public class SimTests {
 			return moved;
 		}
 
+		/** A walker that rests half a day at the start and aborts it at {@code at}. */
+		private double[] walkThenAbort(long at, TestNPC[] out) {
+			World w = room(80, 9);
+			int[] t = { 0 };
+			Mind m = (sn, a) -> {
+				a[AgentIO.A_THROTTLE] = 1;
+				if (t[0] == 0) {
+					a[AgentIO.A_REST] = 0.5;
+				} else if (t[0] == at) {
+					a[AgentIO.A_REST] = -1;
+				}
+				t[0]++;
+			};
+			Genome g = new Genome();
+			g.pace = 1.0;
+			TestNPC body = TestNPC.minded(4.5, 4.5, 0, g, m).withHeading(0).withHunger(0.8);
+			out[0] = body;
+			w.spawnEntity(body);
+			w.think();
+			double x0 = body.getX();
+			double[] moved = new double[(int) at + 60];
+			for (int i = 0; i < moved.length; i++) {
+				tick(w, 1);
+				moved[i] = body.getX() - x0;
+			}
+			return moved;
+		}
+
 		@Override
 		public void run() {
 			seed(31);
 			long tenth = TestNPC.REST_MAX / 10;
 			TestNPC[] b = new TestNPC[1];
 			double[] status = new double[4];
-			double[] once = walk(new long[] { 0 }, 0.1, (int) tenth + 60, status, b, false, 0);
+			double[] once = walk(new long[] { 0 }, 0.05, (int) tenth + 60, status, b, false, 0);
 			assertNear("a tenth of the longest rest holds it still", 0, once[(int) tenth - 5], 1e-9);
 			assertGreater("and then it walks on", once[(int) tenth + 50], 0.5);
-			double[] fed = walk(new long[] { 0 }, 0.1, (int) tenth - 5, null, b, true, 0);
+			double[] fed = walk(new long[] { 0 }, 0.05, (int) tenth - 5, null, b, true, 0);
 			assertNear("an eater resting stays put", 0, fed[fed.length - 1], 1e-9);
 			assertGreater("and eats where it stands", b[0].totalIntake(), 0);
 			assertNear("the call reads back as landed", AgentIO.INTENT_DONE, status[0], 1e-12);
 			assertNear("and the rest after it as under way", AgentIO.INTENT_PENDING, status[2], 1e-12);
 
 			double[] twiceStatus = new double[(int) tenth / 2 + 2];
-			double[] twice = walk(new long[] { 0, tenth / 2 }, 0.1, (int) tenth + 60, twiceStatus, b, false, 0);
+			double[] twice = walk(new long[] { 0, tenth / 2 }, 0.05, (int) tenth + 60, twiceStatus, b, false, 0);
 			assertNear("called again halfway, the call is ignored: still under way",
 					AgentIO.INTENT_PENDING, twiceStatus[(int) tenth / 2], 1e-12);
 			assertNear("it stands until the first rest ends", 0, twice[(int) tenth - 5], 1e-9);
 			assertGreater("and the second call did not extend it", twice[(int) tenth + 50], 0.5);
 
-			double[] most = walk(new long[] { 0 }, 5.0, (int) TestNPC.REST_MAX + 60, null, b, false, 0);
-			assertNear("a value past 1 rests the longest rest", 0, most[(int) TestNPC.REST_MAX - 5], 1e-9);
+			double[] most = walk(new long[] { 0 }, 0.5, (int) TestNPC.REST_MAX + 60, null, b, false, 0);
+			assertNear("0.5 rests the longest rest", 0, most[(int) TestNPC.REST_MAX - 5], 1e-9);
 			assertGreater("and no longer", most[(int) TestNPC.REST_MAX + 50], 0.5);
+			assertTrue("and it rested, not slept", !"sleeping".equals(b[0].currentAction()));
+
+			// A value below 0 ends it: a half-day rest aborted after a tenth.
+			double[] aborted = walkThenAbort(tenth, b);
+			assertNear("resting until the abort", 0, aborted[(int) tenth - 5], 1e-9);
+			assertGreater("an abort ends the rest and it walks on", aborted[(int) tenth + 50], 0.5);
 
 			// A goal does not walk it either: a body seeking water it cannot see
 			// searches for it, unless it rests.
 			double[] search = walk(new long[] {}, 0, (int) tenth, null, b, false, AgentIO.WATER_INTENT);
-			double[] held = walk(new long[] { 0 }, 0.1, (int) tenth - 5, null, b, false, AgentIO.WATER_INTENT);
+			double[] held = walk(new long[] { 0 }, 0.05, (int) tenth - 5, null, b, false, AgentIO.WATER_INTENT);
 			double far = 0;
 			for (double d : search) {
 				far = Math.max(far, Math.abs(d));
@@ -8857,26 +8891,28 @@ public class SimTests {
 	}
 
 	/**
-	 * Sleep is rest with the mind switched off: a write below 0 sleeps the body
-	 * for |v| of {@link TestNPC#REST_MAX}. The mind is not run while it sleeps --
-	 * no senses, no acts, its program stopped -- and the body neither walks nor
-	 * eats; it mends {@link NPC#SLEEP_MEND} times as fast as a body resting
-	 * awake. A wound wakes it at once, and a call to sleep during a rest is
-	 * ignored, as a rest is.
+	 * Sleep: a rest value past 0.5 sleeps the body for (v - 0.5) / 0.5 of {@link
+	 * TestNPC#REST_MAX}. The mind still runs -- it senses and thinks -- but the
+	 * body neither walks nor eats, and of all the mind writes only the rest
+	 * slot is read: a value below 0 wakes it. It mends {@link NPC#SLEEP_MEND}
+	 * times as fast as a body resting awake. A wound wakes it, and a call to
+	 * sleep during a rest is ignored, as a rest is.
 	 */
-	static class SleepSwitchesTheMindOff extends Scenario {
-		/** A walker and eater that writes rest = v at tick 0 and counts how often
-		 *  its mind runs. */
-		private TestNPC sleeper(World w, double v, int[] thoughts, long[] callsAt) {
+	static class SleepStillsTheBody extends Scenario {
+		/** A walker (and an eater, if asked: a body that ate last tick sits at
+		 *  its food) that writes rest = v at its first thought, and -1 at tick
+		 *  {@code wakeAt} if that is not negative, counting how often its mind
+		 *  runs. */
+		private TestNPC sleeper(World w, double v, int[] thoughts, long wakeAt, boolean eat) {
 			int[] t = { 0 };
 			Mind m = (sn, a) -> {
 				thoughts[0]++;
 				a[AgentIO.A_THROTTLE] = 1;
-				a[AgentIO.A_EAT] = 1;
-				for (long c : callsAt) {
-					if (t[0] == c) {
-						a[AgentIO.A_REST] = v;
-					}
+				a[AgentIO.A_EAT] = eat ? 1 : 0;
+				if (t[0] == 0) {
+					a[AgentIO.A_REST] = v;
+				} else if (t[0] == wakeAt) {
+					a[AgentIO.A_REST] = -1;
 				}
 				t[0]++;
 			};
@@ -8894,33 +8930,42 @@ public class SimTests {
 			long tenth = TestNPC.REST_MAX / 10;
 			World w = room(80, 9);
 			int[] thoughts = { 0 };
-			TestNPC b = sleeper(w, -0.1, thoughts, new long[] { 0 });
+			TestNPC b = sleeper(w, 0.55, thoughts, -1, true);
 			tick(w, 3);
 			int before = thoughts[0];
 			double x = b.getX(), ate = b.totalIntake();
 			tick(w, (int) tenth - 10);
-			assertEquals("asleep, the mind does not run", before, thoughts[0]);
-			assertNear("nor does the body walk", x, b.getX(), 1e-9);
+			assertGreater("asleep, the mind still runs", thoughts[0], before + (int) tenth / 2);
+			assertNear("but the body does not walk", x, b.getX(), 1e-9);
 			assertNear("nor eat", ate, b.totalIntake(), 1e-12);
 			assertTrue("and it says so", "sleeping".equals(b.currentAction()));
-			tick(w, 20);
-			assertGreater("when the sleep runs out, the mind runs again", thoughts[0], before);
+			tick(w, 60);
+			assertGreater("when the sleep runs out, it eats again", b.totalIntake(), ate);
+
+			// The mind wakes it: a value below 0, while it sleeps.
+			World w1 = room(80, 9);
+			TestNPC b1 = sleeper(w1, 1.0, new int[1], tenth, false);
+			tick(w1, 1); // the call's own tick: the sleep starts on the next
+			double x1 = b1.getX();
+			tick(w1, (int) tenth - 6);
+			assertNear("asleep for a tenth of a half-day sleep", x1, b1.getX(), 1e-9);
+			tick(w1, 60);
+			assertGreater("an abort wakes it and it walks", b1.getX() - x1, 0.5);
 
 			// A wound wakes it.
 			World w2 = room(80, 9);
-			int[] t2 = { 0 };
-			TestNPC b2 = sleeper(w2, -1.0, t2, new long[] { 0 });
+			TestNPC b2 = sleeper(w2, 1.0, new int[1], -1, false);
 			tick(w2, 5);
-			int asleepAt = t2[0];
+			double x2 = b2.getX();
 			b2.damage(1, "test");
-			tick(w2, 3);
-			assertGreater("a wound wakes it", t2[0], asleepAt);
+			tick(w2, 60);
+			assertGreater("a wound wakes it", b2.getX() - x2, 0.5);
 
 			// It mends faster asleep than resting awake.
 			double[] mended = new double[2];
 			for (int k = 0; k < 2; k++) {
 				World wm = room(20, 9);
-				TestNPC body = sleeper(wm, k == 0 ? -1.0 : 1.0, new int[1], new long[] { 0 });
+				TestNPC body = sleeper(wm, k == 0 ? 1.0 : 0.5, new int[1], -1, false);
 				body.damage(40, "test");
 				int h0 = body.getHealth();
 				tick(wm, (int) TestNPC.REST_MAX - 10);
@@ -8930,19 +8975,15 @@ public class SimTests {
 
 			// A call to sleep during a rest is ignored: the body stays awake.
 			World wr = room(80, 9);
-			int[] tr = { 0 };
-			TestNPC br = sleeper(wr, 0, tr, new long[] {});
-			wr.think();
 			int[] calls = { 0 };
 			Mind restThenSleep = (sn, a) -> {
 				calls[0]++;
-				a[AgentIO.A_REST] = calls[0] == 1 ? 0.5 : calls[0] == 20 ? -0.5 : 0;
+				a[AgentIO.A_REST] = calls[0] == 1 ? 0.5 : calls[0] == 20 ? 0.75 : 0;
 			};
 			TestNPC both = TestNPC.minded(40.5, 4.5, 0, new Genome(), restThenSleep).withHunger(0.1);
 			wr.spawnEntity(both);
 			tick(wr, 60);
 			assertTrue("a sleep call during a rest is ignored", !"sleeping".equals(both.currentAction()));
-			assertGreater("and the mind keeps running", calls[0], 40);
 		}
 	}
 
@@ -23917,7 +23958,7 @@ public class SimTests {
 				new AnActReturnsHowItWent(),
 				new AListingMarksRetiredSlots(),
 				new RestHoldsTheBodyStill(),
-				new SleepSwitchesTheMindOff(),
+				new SleepStillsTheBody(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),

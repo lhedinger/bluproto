@@ -359,23 +359,26 @@ public final class AgentIO {
 	// own period, however often it is written. See CLAUDE.md, "Minds: acts are
 	// idempotent".
 	/**
-	 * Rest: stand still for a time. A write of v above 0 rests the body for v
-	 * of {@code TestNPC.REST_MAX} (half a day; v past 1 counts as 1). While it
-	 * rests nothing walks it: the throttle, every seek -- water and flight
-	 * included -- the search walk and the walk to a mate all stand down, and
-	 * what it does in place (eat, drink at water, a bite in reach, a mating
-	 * exchange with a partner beside it, deposit, call) goes on. Each write is
-	 * a call: the body takes the value and clears the slot. A call during a
-	 * rest is ignored -- that rest is already under way and keeps its end -- so
-	 * a mind that writes rest on every pass rests, wakes for a tick, and rests
-	 * again.
-	 *
-	 * <p>A write below 0 is sleep, for |v| of the same half day: the mind
-	 * senses nothing and runs nothing -- its program stops where it was -- and
-	 * the body does nothing at all, not even drink; it burns half its waking
-	 * rate and mends three times as fast ({@code NPC.SLEEP_METABOLISM},
-	 * {@code NPC.SLEEP_MEND}). Any damage wakes it at once. A call to rest or to
-	 * sleep while a rest runs is ignored.
+	 * Rest and sleep: stand still for a time, or end it. One slot, three
+	 * meanings by the value v a write leaves (v past 1 counts as 1):
+	 * <ul>
+	 * <li><b>Below 0, abort:</b> a rest or a sleep that is running ends now.</li>
+	 * <li><b>0 to 0.5, rest</b> for v / 0.5 of {@code TestNPC.REST_MAX} (half a
+	 * day): nothing walks the body -- the throttle, every seek (water and
+	 * flight included), the search walk and the walk to a mate all stand down
+	 * -- and what it does in place (eat, drink at water, a bite in reach, a
+	 * mating exchange with a partner beside it, deposit, call) goes on.</li>
+	 * <li><b>Past 0.5, sleep</b> for (v - 0.5) / 0.5 of the same half day: the
+	 * mind still senses and thinks, but the body does nothing at all, not even
+	 * drink; only this slot is read, so the mind can end its sleep. It burns
+	 * half its waking rate and mends three times as fast ({@code
+	 * NPC.SLEEP_METABOLISM}, {@code NPC.SLEEP_MEND}), and any damage wakes it
+	 * at once.</li>
+	 * </ul>
+	 * Each write is a call: the body takes the value and clears the slot. A
+	 * call to rest or to sleep while either runs is ignored -- the running one
+	 * is under way and keeps its end -- and an abort with nothing running does
+	 * nothing, so a repeated write changes nothing.
 	 *
 	 * <p>Takes over the retired turn slot. Steering had been the body's for a
 	 * while -- the body steers to a target it can see, along its search walk and

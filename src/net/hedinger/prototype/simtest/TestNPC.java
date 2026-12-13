@@ -427,7 +427,7 @@ public class TestNPC extends NPC {
 	/** The tick this body's rest runs until ({@link AgentIO#A_REST}); a tick in
 	 *  the past (the start) is no rest. */
 	private long restUntil = Long.MIN_VALUE;
-	/** The tick this body's sleep runs until (a negative {@link AgentIO#A_REST});
+	/** The tick this body's sleep runs until ({@link AgentIO#A_REST} past 0.5);
 	 *  a tick in the past is awake. Any damage wakes it at once. */
 	private long sleepUntil = Long.MIN_VALUE;
 
@@ -436,9 +436,55 @@ public class TestNPC extends NPC {
 		return getWorld() != null && getWorld().getTick() < sleepUntil;
 	}
 
-	/** Damage wakes a sleeper at once: a body that senses nothing and does
-	 *  nothing would otherwise be a free kill, and a pegged need's wound too
-	 *  is a reason to be up. */
+	/** The rest slot's line between rest and sleep ({@link AgentIO#A_REST}):
+	 *  up to it a call rests, past it a call sleeps. */
+	@Unit("act value")
+	public static final double REST_SLEEP_LINE = 0.5;
+
+	/**
+	 * Reads the rest slot ({@link AgentIO#A_REST}) and clears it -- each write
+	 * is one call -- and returns how the call went, on the intent values.
+	 * <ul>
+	 * <li>Below 0: abort. A rest or a sleep that is running ends now (landed);
+	 * with nothing running there is nothing to end (idle).</li>
+	 * <li>0 to {@link #REST_SLEEP_LINE}: rest, for v / 0.5 of {@link #REST_MAX}.</li>
+	 * <li>Past it: sleep, for (v - 0.5) / 0.5 of {@link #REST_MAX}; v past 1
+	 * counts as 1.</li>
+	 * </ul>
+	 * A call to rest or to sleep while either runs is ignored (under way): the
+	 * running one keeps its own end, so repeating the write changes nothing.
+	 */
+	private double takeRest(double[] a) {
+		long now = getWorld().getTick();
+		double v = a[AgentIO.A_REST];
+		a[AgentIO.A_REST] = 0;
+		boolean running = now < restUntil || now < sleepUntil;
+		if (Double.isNaN(v) || v == 0) {
+			return running ? AgentIO.INTENT_PENDING : AgentIO.INTENT_IDLE;
+		}
+		if (v < 0) {
+			if (!running) {
+				return AgentIO.INTENT_IDLE;
+			}
+			restUntil = Long.MIN_VALUE;
+			sleepUntil = Long.MIN_VALUE;
+			return AgentIO.INTENT_DONE;
+		}
+		if (running) {
+			return AgentIO.INTENT_PENDING;
+		}
+		double w = Math.min(1.0, v);
+		if (w <= REST_SLEEP_LINE) {
+			restUntil = now + Math.max(1, Math.round(w / REST_SLEEP_LINE * REST_MAX));
+		} else {
+			sleepUntil = now + Math.max(1, Math.round((w - REST_SLEEP_LINE) / (1 - REST_SLEEP_LINE) * REST_MAX));
+		}
+		return AgentIO.INTENT_DONE;
+	}
+
+	/** Damage wakes a sleeper at once: a body that does nothing would
+	 *  otherwise be a free kill, and a pegged need's wound too is a reason to
+	 *  be up. */
 	@Override
 	public void damage(int dmg) {
 		super.damage(dmg);
@@ -2634,14 +2680,21 @@ public class TestNPC extends NPC {
 			return;
 		}
 		if (asleep()) {
-			// Asleep: the mind senses nothing and runs nothing -- its program
-			// stops where it was -- and the body does nothing and holds still.
-			// It wakes when the sleep runs out or something hurts it.
+			// Asleep: the mind still senses and thinks -- it can count, remember
+			// and decide -- but the body does nothing and holds still. Of all it
+			// writes, only the rest slot is read, so a mind can end its sleep (a
+			// value below 0); the rest of its acts wait, latched, for it to wake.
+			// It also wakes when the sleep runs out or something hurts it.
+			senseInto(sensors);
+			mind.think(mindView(), actuators, actStatus);
+			double status = takeRest(actuators);
 			java.util.Arrays.fill(actStatus, AgentIO.INTENT_IDLE);
-			actStatus[AgentIO.A_REST] = AgentIO.INTENT_PENDING;
+			actStatus[AgentIO.A_REST] = status;
 			intentStatus = AgentIO.INTENT_IDLE;
 			lastThrottle = 0;
-			setAction("sleeping", false);
+			if (asleep()) {
+				setAction("sleeping", false);
+			}
 			return;
 		}
 		if (unstickIfPinned(speed * PRED_CRUISE, lastThrottle > 0.02, true)) {
@@ -3932,30 +3985,11 @@ public class TestNPC extends NPC {
 		if (betweenMeals) {
 			seekClass = AgentIO.SEEK_NONE;
 		}
-		// Rest. A write above 0 is a call: the body takes its duration -- v of
-		// REST_MAX, v past 1 counting as 1 -- and clears the slot. A call made
-		// while a rest is already running is ignored: that rest is under way, and
-		// it keeps its own end. While it rests nothing walks the body: no
+		// Rest (see takeRest). While it rests nothing walks the body: no
 		// throttle, no goal (water and flight included), no search, no walk to a
 		// mate. What it does in place goes on.
-		// A write below 0 is a call to sleep, for |v| of REST_MAX on the same
-		// terms; a call made while a rest runs is ignored, as a rest is.
 		long now = getWorld().getTick();
-		double restWish = a[AgentIO.A_REST];
-		boolean restCall = restWish != 0 && !Double.isNaN(restWish);
-		boolean restStarted = false;
-		if (restCall) {
-			if (now >= restUntil) {
-				long until = now + Math.max(1, Math.round(Math.min(1.0, Math.abs(restWish)) * REST_MAX));
-				if (restWish > 0) {
-					restUntil = until;
-				} else {
-					sleepUntil = until;
-				}
-				restStarted = true;
-			}
-			a[AgentIO.A_REST] = 0;
-		}
+		double restStatus = takeRest(a);
 		boolean resting = now < restUntil;
 		if (resting) {
 			seekClass = AgentIO.SEEK_NONE;
@@ -4032,10 +4066,7 @@ public class TestNPC extends NPC {
 			throttle = 0; // hold station: the exchange happens in place
 		}
 		java.util.Arrays.fill(actStatus, AgentIO.INTENT_IDLE);
-		// A call that started a rest landed; a rest still running -- a call
-		// during it included, which it ignored -- is under way.
-		actStatus[AgentIO.A_REST] = restStarted ? AgentIO.INTENT_DONE
-				: resting ? AgentIO.INTENT_PENDING : AgentIO.INTENT_IDLE;
+		actStatus[AgentIO.A_REST] = restStatus;
 		if (a[AgentIO.A_MARK] > 0.5) {
 			wpX = X; // remember here
 			wpY = Y;
