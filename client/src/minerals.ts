@@ -18,12 +18,17 @@
 //    cross and closes, and single facets that flare for a moment. Both add
 //    the crystal's own spark colour over the bake, on whole art-pixels, the
 //    water glints' idiom.
+//  - Still water breathes: a lake's own pixels sway on a slow swell (the
+//    churn's way, a pixel at most), and now and then a ripple widens from a
+//    point and fades -- flattened to the world's slant, lit on its north
+//    side. Only where no river runs, nor beside one: the river's own layer
+//    owns those pixels (flow.ts).
 //
 // `motion=0` stills it, with every other live layer over the ground (flags.ts).
 
 import { ART, hash01 } from './artCore';
 import { MOTION_OFF } from './flags';
-import { pixels } from './flow';
+import { pixels, shaded } from './flow';
 
 
 /** GroundTextures.RAMP magma and its MAGMA_CORE accent; the basalt shades its crust wears. */
@@ -55,7 +60,11 @@ function kept(rgb: number, f: number): number {
 const SPARK = 0xd0ecff;
 
 /** The feature mask's codes (WorldHost.features). */
-export const F_VENT = 1, F_MAGMA = 2, F_CRYSTAL = 3, F_CRYSTAL_BED = 4, F_CRYSTAL_SPARSE = 5;
+export const F_VENT = 1, F_MAGMA = 2, F_CRYSTAL = 3, F_CRYSTAL_BED = 4, F_CRYSTAL_SPARSE = 5,
+  F_LAKE = 6, F_LAKE_SHALLOW = 7;
+
+/** GroundTextures.RAMP water and shallows: what a ripple is drawn in. */
+const WATER = [0x1a3a60, 0x24568c, 0x3172b0], SHALLOWS = [0x2b6a78, 0x4093a6, 0x63becd];
 
 /** Rebuild at most every this many ticks: the churn is slow, a glint lasts 20. */
 const REBUILD_TICKS = 3;
@@ -106,7 +115,7 @@ function index(chunkTiles: number): void {
   }
 }
 
-type Layer = { cv: HTMLCanvasElement; img: ImageData; built: number; rev: number };
+type Layer = { cv: HTMLCanvasElement; img: ImageData; built: number; rev: number; swell: Uint8Array | null };
 const layers = new Map<number, Layer>();
 
 /** The live magma and crystals over the chunks in view, as art-resolution
@@ -131,7 +140,7 @@ export function mineralLayers(scale: number, view: { x0: number; y0: number; x1:
       if (!L) {
         const cv = document.createElement('canvas');
         cv.width = cv.height = chunkTiles * ART;
-        L = { cv, img: cv.getContext('2d')!.createImageData(cv.width, cv.height), built: -1e9, rev: 0 };
+        L = { cv, img: cv.getContext('2d')!.createImageData(cv.width, cv.height), built: -1e9, rev: 0, swell: null };
         layers.set(key, L);
       }
       if (tick - L.built >= REBUILD_TICKS || tick < L.built) {
@@ -180,6 +189,7 @@ function paint(L: Layer, tiles: number[], wx0: number, wy0: number, chunkTiles: 
     const tx = i % cols, ty = (i / cols) | 0, f = feat![i];
     const lx0 = (tx - wx0) * ART, ly0 = (ty - wy0) * ART;
     if (f === F_MAGMA) magmaTile(d, W, baked, tx, ty, lx0, ly0, t);
+    else if (f === F_LAKE || f === F_LAKE_SHALLOW) lakeTile(L, d, W, baked, tx, ty, lx0, ly0, t);
     else crystalTile(d, W, baked, tx, ty, lx0, ly0, t);
   }
   L.cv.getContext('2d')!.putImageData(L.img, 0, 0);
@@ -272,6 +282,75 @@ function crystalTile(d: Uint32Array, W: number, baked: (x: number, y: number) =>
   if (s > 0.25 && s < 0.75) {
     for (const [dx, dy, k] of [[1, 0, 0.8], [-1, 0, 0.8], [0, 1, 0.8], [0, -1, 0.8], [2, 0, 0.5], [-2, 0, 0.5], [0, 2, 0.5], [0, -2, 0.5]]) {
       put(si + dx, sj + dy, a * k);
+    }
+  }
+}
+
+/** Whether a baked pixel is water (flow.ts's test: blue well clear of red). */
+function wet(rgb: number): boolean {
+  const r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+  return b > 1.5 * r && b >= 0.75 * g;
+}
+/** Shallows (teal) rather than open water: the swell never mixes the two. */
+const tealish = (rgb: number) => ((rgb >> 8) & 255) > 0.77 * (rgb & 255);
+const isLake = (f: number) => f === F_LAKE || f === F_LAKE_SHALLOW;
+
+/** The swell: how far (art-px) a pixel's source sways, the swell's size and its pace (radians a second). */
+const SWELL_REACH = 1, SWELL_SCALE = 20, SWELL_PACE = 0.8;
+/** A tile's ripple comes round every 3 to 7 s and lives this long (s); its widest radius (art-px). */
+const RIPPLE_LIFE = 1.6, RIPPLE_REACH = 5;
+
+function lakeTile(L: Layer, d: Uint32Array, W: number, baked: (x: number, y: number) => number,
+    tx: number, ty: number, lx0: number, ly0: number, t: number): void {
+  let inner = true;
+  for (let dy = -1; dy <= 1 && inner; dy++) for (let dx = -1; dx <= 1 && inner; dx++) inner = isLake(featAt(tx + dx, ty + dy));
+  // Two art-px off the bank: a pixel moves only with water all round it.
+  const open = (lx: number, ly: number) => {
+    if (inner) return true;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      const x = lx + i, y = ly + j;
+      if (x < 0 || y < 0 || x >= W || y >= W || !wet(baked(x, y))) return false;
+    }
+    return true;
+  };
+  // The swell's phase per pixel, a smooth field: worked out once per chunk.
+  if (!L.swell) L.swell = new Uint8Array(W * W);
+  const ph = L.swell;
+  for (let aj = 0; aj < ART; aj++) {
+    for (let ai = 0; ai < ART; ai++) {
+      const lx = lx0 + ai, ly = ly0 + aj, p = ly * W + lx;
+      const c = baked(lx, ly);
+      if (!wet(c) || !open(lx, ly)) continue;
+      const gx = tx * ART + ai, gy = ty * ART + aj;
+      if (ph[p] === 0) ph[p] = 1 + Math.floor(vnoise(gx / SWELL_SCALE, gy / SWELL_SCALE, 910) * 254);
+      const ang = ph[p] / 255 * Math.PI * 4 + t * SWELL_PACE;
+      // Sideways only: the bake's scanline rows (View.renderEffects) darken every
+      // other row, and a sway up or down laid dark rows on light ones -- noise.
+      const sx = lx + Math.round(Math.cos(ang) * SWELL_REACH);
+      if (sx === lx) continue;
+      const src = baked(sx, ly);
+      if (src !== c && wet(src) && tealish(src) === tealish(c)) d[p] = ABGR(src);
+    }
+  }
+  // The ripple: now and then, a ring widens from a point and fades.
+  const per = 3 + hash01(tx, ty, 900) * 4, phs = hash01(tx, ty, 901) * per;
+  const s = ((t + phs) % per) / RIPPLE_LIFE;
+  if (s >= 1) return;
+  const id = Math.floor((t + phs) / per);
+  const ci = 2 + hash01(tx + id, ty, 902) * 8, cj = 2 + hash01(tx, ty + id, 903) * 8;
+  const ramp = featAt(tx, ty) === F_LAKE_SHALLOW ? SHALLOWS : WATER;
+  const r = 0.5 + s * (RIPPLE_REACH - 0.5);
+  for (let aj = Math.floor(cj - r) - 1; aj <= Math.ceil(cj + r) + 1; aj++) {
+    for (let ai = Math.floor(ci - r) - 1; ai <= Math.ceil(ci + r) + 1; ai++) {
+      const lx = lx0 + ai, ly = ly0 + aj;
+      if (lx < 0 || ly < 0 || lx >= W || ly >= W) continue;
+      const dd = Math.hypot(ai + 0.5 - ci, (aj + 0.5 - cj) * 1.4); // flattened: the world's slant
+      if (Math.abs(dd - r) >= 0.6) continue;
+      const gx = tx * ART + ai, gy = ty * ART + aj;
+      if (hash01(gx, gy + id, 904) >= 1 - s * s * 0.8) continue; // it breaks up as it fades
+      if (!wet(baked(lx, ly)) || !open(lx, ly)) continue;
+      const col = dd < 2 || aj + 0.5 < cj ? ramp[2] : ramp[0]; // lit north, sunk south
+      d[ly * W + lx] = ABGR(shaded(col, gx, gy));
     }
   }
 }

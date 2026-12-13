@@ -121,7 +121,7 @@ function lightMul(gx: number, gy: number): number {
 const RAMP_SET = new Set<number>([...WATER, ...SHALLOWS]);
 /** A mark's colour at (gx, gy): a ramp colour darkened by the light there. The
  *  drift's colours are the bake's own pixels, already darkened, and pass as they are. */
-function shaded(col: number, gx: number, gy: number): number {
+export function shaded(col: number, gx: number, gy: number): number {
   if (!lit || !RAMP_SET.has(col)) return col;
   const m = lightMul(gx, gy);
   if (m >= 1) return col;
