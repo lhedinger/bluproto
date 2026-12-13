@@ -84,6 +84,23 @@ cost was recalibrated, the ceiling turned out to be a founder predator's ability
 to run prey down at all — healthy at 0.8, gone by 1.0 — and that, not the
 arithmetic, is what picked the number.
 
+## Minds: acts are idempotent
+
+An act is a value a mind writes and the body reads. Writing the same value
+again must have the same effect as writing it once. A mind runs its program
+in a loop, so most acts are written on every pass: an act whose effect grows
+with each write (a timer that a second write extends, a count that a second
+write adds to) rewards a lineage for a line it repeats by accident, not for
+what the line means.
+
+- **Hold, do not stack:** a repeated write keeps the act in its state; it
+  does not add to it. `rest` is the example: a call during a rest is ignored,
+  so a second write cannot extend the rest.
+- **Rate limits are the body's:** an act that fires (`deposit`, `call`, a
+  bite) fires at the body's own period however often the mind writes it.
+- **Check it in the scenario:** a test for a new act writes it twice and
+  shows the second write changes nothing.
+
 ## Investigating
 
 - **Worldgen assertions belong in SimTests, over fixed seeds.** The server
