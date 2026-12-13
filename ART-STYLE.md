@@ -164,8 +164,12 @@ One sun, straight overhead-north. The grammar:
   repainted heat field got the mix of shades wrong and showed its hand-over),
   still at the bank, and bubbles -- a dome, a flash of the core, a dark ring;
   crystals glint now and then and single facets flare, in the spark colour on
-  whole art-pixels. A baked pixel is matched by hue, never by exact colour:
-  the scanline overlay darkens every other row of the bake.
+  whole art-pixels. Still water (no river in or beside the tile) sways
+  sideways by a pixel and now and then a ripple widens, flattened to the
+  world's slant and lit north; the sway is sideways only, because a sway up
+  or down laid the bake's dark scanline rows on its light ones. A baked pixel
+  is matched by hue, never by exact colour: the scanline overlay darkens
+  every other row of the bake.
   Magma meets the ground by the **shoreline rule** (`Grid.meltAt`), and
   inside the bank it **cools**: crust, then the dark shade, dithered over the
   first half of the way to full melt, as shallows ring deep water.
