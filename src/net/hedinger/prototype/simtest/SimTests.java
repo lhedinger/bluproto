@@ -10088,6 +10088,57 @@ public class SimTests {
 	}
 
 	/**
+	 * A waypoint is kept until the mind clears it. A mark held on every tick
+	 * keeps the first place (the later writes are refused, status -1), so the
+	 * body walking on does not drag the waypoint with it. A clear (below -0.5)
+	 * and a new mark then move it.
+	 */
+	static class MarkKeepsTheFirstPlace extends Scenario {
+		@Override
+		public void run() {
+			seed(92);
+			World w = room(30, 14);
+			Genome g = new Genome(); g.pace = 1.0;
+			g.size = 6;
+			double[] seen = new double[3];
+			Mind ctrl = new Mind() {
+				private int t = 0;
+
+				@Override
+				public void think(double[] s, double[] a) {
+				}
+
+				@Override
+				public void think(double[] s, double[] a, double[] status) {
+					// The status is last tick's: the first mark, a held mark, the mark after the clear.
+					double st = status == null ? 0 : status[AgentIO.A_MARK];
+					if (t >= 1 && t <= 3 && st == AgentIO.INTENT_DONE) seen[0] = 1;
+					if (t == 30) seen[1] = st;
+					if (t >= 282 && t <= 284 && st == AgentIO.INTENT_DONE) seen[2] = 1;
+					a[AgentIO.A_THROTTLE] = 1;
+					// Hold mark from the start; clear once at t = 280, then hold it again.
+					a[AgentIO.A_MARK] = t == 280 ? -1.0 : 1.0;
+					a[AgentIO.A_SEEK] = t >= 120 && t < 280 ? 4 : 0;
+					t++;
+				}
+			};
+			TestNPC body = TestNPC.minded(6.5, 7.5, 0, g, ctrl).withSpeed(0.08).withHeading(0);
+			w.spawnEntity(body);
+			w.think();
+			tick(w, 120);
+			double away = Math.hypot(body.getX() - 6.5, body.getY() - 7.5);
+			assertGreater("the body walked on while it held the mark", away, 5.0);
+			tick(w, 160);
+			double back = Math.hypot(body.getX() - 6.5, body.getY() - 7.5);
+			assertLess("seek went back to the first place, not to where the mark was last held", back, 2.0);
+			tick(w, 10);
+			assertTrue("the first mark landed", seen[0] == 1);
+			assertNear("a mark while one is held is refused", AgentIO.INTENT_INVALID, seen[1], 1e-9);
+			assertTrue("after a clear, a mark lands again", seen[2] == 1);
+		}
+	}
+
+	/**
 	 * Wanting something you cannot see is a reason to go looking. A goal the body
 	 * cannot currently find puts it into a deterministic search — drifting on the
 	 * same oscillator the mind reads as S_CLOCK — rather than leaving it planted.
@@ -23973,6 +24024,7 @@ public class SimTests {
 				new OneIntentIsAWholeBehaviour(),
 				new HuntIntentClosesAndBites(),
 				new WaypointRemembersAPlace(),
+				new MarkKeepsTheFirstPlace(),
 				new SeekYieldsWhenItNamesNothing(),
 				new MindsChangeLevelByWalkingRamps(),
 				new RampsRunWhicheverWayTheyAreLaid(),

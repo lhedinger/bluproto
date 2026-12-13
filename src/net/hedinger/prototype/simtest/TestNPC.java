@@ -4068,10 +4068,16 @@ public class TestNPC extends NPC {
 		java.util.Arrays.fill(actStatus, AgentIO.INTENT_IDLE);
 		actStatus[AgentIO.A_REST] = restStatus;
 		if (a[AgentIO.A_MARK] > 0.5) {
-			wpX = X; // remember here
-			wpY = Y;
-			wpLvl = getLvl();
-			actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
+			if (wpLvl >= 0) {
+				// One waypoint, kept until cleared: a held write does not drag it
+				// along behind the body, and a second mark is refused.
+				actStatus[AgentIO.A_MARK] = AgentIO.INTENT_INVALID;
+			} else {
+				wpX = X; // remember here
+				wpY = Y;
+				wpLvl = getLvl();
+				actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
+			}
 		} else if (a[AgentIO.A_MARK] < -0.5) {
 			wpLvl = -1; // forget it
 			actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
