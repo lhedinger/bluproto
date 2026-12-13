@@ -19,11 +19,13 @@ const params = typeof location !== 'undefined'
 /** Default-ON perf flag: true only when the URL says `<flag>=0`. */
 export const flagOff = (k: string): boolean => params.get(k) === '0';
 
-/** `motion=0`: every live layer over the ground still -- moving water and its
+/** `tilefx=0`: every live effect on the tiles still -- moving water and its
  *  falls, water glints, steam, churning magma and glinting crystals. One
  *  switch for the lot, so a frame can be judged with nothing moving in it. It
- *  replaced a flag per layer (flow, glints, steam, minerals). */
-export const MOTION_OFF = flagOff('motion');
+ *  replaced a flag per layer (flow, glints, steam, minerals); it was briefly
+ *  `motion`, which read as if the creatures would stop too. The effects ride
+ *  on tiles, never on bodies, hence the name. */
+export const MOTION_OFF = flagOff('tilefx');
 
 /** Default-OFF view flag: true for `<flag>=1` or bare `?<flag>`, and NOT for
  *  an explicit `<flag>=0` — declining a panel must never open it. */
