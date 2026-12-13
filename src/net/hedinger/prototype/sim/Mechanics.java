@@ -928,13 +928,13 @@ public final class Mechanics {
 						+ "loudness, free."));
 		groups(s,
 				group("Moving",
-						act(AgentIO.A_REST, "Stand still for a time: v of half a day, at most "
-								+ "half a day. Nothing walks the body while it rests -- no seek, no "
-								+ "search, no walk to a mate -- and what it does in place goes on. "
-								+ "A call during a rest is ignored: the rest keeps its own end. "
-								+ "A value below 0 is sleep for the same time: the mind senses and "
-								+ "does nothing, the body burns half and mends "
-								+ num(NPC.SLEEP_MEND) + "× as fast, and any wound wakes it."),
+						act(AgentIO.A_REST, "Rest, sleep, or wake. Below 0 ends a rest or a sleep. "
+								+ "0 to 0.5 rests for up to half a day (0.5 is half a day): nothing "
+								+ "walks the body, and what it does in place goes on. Above 0.5 "
+								+ "sleeps for up to half a day (1 is half a day): the mind still "
+								+ "senses and thinks, the body does nothing, burns half and mends "
+								+ num(NPC.SLEEP_MEND) + "× as fast, and any wound wakes it. A call "
+								+ "during a rest or a sleep is ignored."),
 						act(AgentIO.A_THROTTLE, "Above 0.02, walk on along the heading when no "
 								+ "goal is named. The pace gene sets the speed; the body runs "
 								+ "flat out only to flee a threat or chase living quarry."),
