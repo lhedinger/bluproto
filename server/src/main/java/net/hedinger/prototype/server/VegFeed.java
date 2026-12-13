@@ -73,6 +73,11 @@ final class VegFeed {
 	 *  wire value that can change again. */
 	static final int KIND_CACTUS = 0x40;
 
+	/** Tussock grass: the grass of rocky grassland, tall grass and the cotton-grass
+	 *  bog, drawn in tufts where the meadow's is a carpet. Index 5, the next free
+	 *  one above the surface floras' own numbering. */
+	static final int KIND_TUSSOCK = 5 << 3; // KIND_SHIFT, declared below
+
 	/** The glow lichen: the next index above the fungus (17), a deep plant like it. */
 	static final int KIND_LICHEN = 17 << 3;
 
