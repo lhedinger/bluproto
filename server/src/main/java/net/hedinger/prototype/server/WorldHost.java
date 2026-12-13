@@ -1435,10 +1435,25 @@ final class WorldHost {
 		return c;
 	}
 
+	/** Water no river moves, nor any tile beside it: the river's own layer
+	 *  fades out into the still water round it, and two layers must not move
+	 *  the same pixels. */
+	private static boolean stillAround(net.hedinger.prototype.engine.World w, int x, int y, int z) {
+		for (int dy = -1; dy <= 1; dy++) {
+			for (int dx = -1; dx <= 1; dx++) {
+				if (w.getFlow(x + dx, y + dy, z) != 0) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	/**
 	 * Per-tile live ground features of level z, for the client's animated
 	 * layers: 1 a vent mouth (steam), 2 magma (churn and bubbles), 3 a crystal
-	 * formation, 4 a crystal bed, 5 loose shards (glints); 0 none. Static for
+	 * formation, 4 a crystal bed, 5 loose shards (glints), 6 still open water
+	 * and 7 still shallows (ripples and swell); 0 none. Static for
 	 * the life of the world, fetched once per level like the water mask.
 	 */
 	byte[] features(int z) {
@@ -1456,6 +1471,8 @@ final class WorldHost {
 				case TYPE_CRYSTAL -> 3;
 				case TYPE_CRYSTAL_BED -> 4;
 				case TYPE_CRYSTAL_SPARSE -> 5;
+				case TYPE_WATER -> stillAround(w, x, y, z) ? 6 : 0;
+				case TYPE_SHALLOWS -> stillAround(w, x, y, z) ? 7 : 0;
 				default -> 0;
 				};
 			}
