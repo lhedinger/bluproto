@@ -2064,8 +2064,9 @@ public final class ServerTests {
 			check("flora " + (k >> VegFeed.KIND_SHIFT) + " reaches the viewer " + seenFlora,
 					seenFlora.getOrDefault(k, 0) > 0);
 		}
+		check("tussock grass reaches the viewer " + seenFlora, seenFlora.getOrDefault(VegFeed.KIND_TUSSOCK, 0) > 0);
 		check("and no kind arrives that has no plant behind it " + seenFlora,
-				seenFlora.keySet().stream().allMatch(k -> k >= VegFeed.KIND_FERN && k <= VegFeed.KIND_MOSS));
+				seenFlora.keySet().stream().allMatch(k -> k >= VegFeed.KIND_FERN && k <= VegFeed.KIND_TUSSOCK));
 	}
 
 	/**

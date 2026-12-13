@@ -1129,6 +1129,7 @@ final class WorldHost {
 		if (t.growsVegetation()) {
 			d.put("flora", t.getType() == Tile.TileType.TYPE_FUNGUS ? "fungus"
 					: t.getType() == Tile.TileType.TYPE_LICHEN ? "lichen"
+					: tussock(t) ? "tussock grass"
 					: new String[] { "grass", "fern", "wildflowers", "heather", "moss" }[t.getFlora()]);
 		}
 		d.put("food", round(t.getVegetation(tick)));
@@ -1369,10 +1370,20 @@ final class WorldHost {
 						: t.getType() == Tile.TileType.TYPE_FUNGUS ? VegFeed.KIND_FUNGUS
 						: t.getType() == Tile.TileType.TYPE_LICHEN ? VegFeed.KIND_LICHEN
 						: t.getType() == Tile.TileType.TYPE_CACTUS ? VegFeed.KIND_CACTUS
+						: tussock(t) ? VegFeed.KIND_TUSSOCK
 						: t.getFlora() << VegFeed.KIND_SHIFT);
 			}
 		}
 		return k;
+	}
+
+	/** Grass that grows in tufts: on rocky grassland, in tall grass and in the
+	 *  cotton-grass bog. The meadow's grass is a carpet; a fern, flowers,
+	 *  heather or moss keeps its own plant. */
+	static boolean tussock(Tile t) {
+		var y = t.getType();
+		return t.getFlora() == Tile.FLORA_GRASS && (y == Tile.TileType.TYPE_ROCKY
+				|| y == Tile.TileType.TYPE_TALLGRASS || y == Tile.TileType.TYPE_SEDGE);
 	}
 
 	/** How many levels the world has, so a test can sweep all of them rather
