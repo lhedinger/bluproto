@@ -10139,6 +10139,104 @@ public class SimTests {
 	}
 
 	/**
+	 * A waypoint seek walks the body's own trail back, so it crosses levels by
+	 * the ramp the body came up, and it ends at the waypoint: the body stops
+	 * there and the seek reads done, and writing it again keeps the body still.
+	 */
+	static class WaypointSeekTakesTheRampBack extends Scenario {
+		@Override
+		public void run() {
+			seed(93);
+			World w = room(12, 6, 2);
+			// Climb east off (5,2,0); descend west off (5,2,1).
+			w.setTile(5, 2, 0, Tile.TileType.TYPE_RAMPUP);
+			w.setTile(5, 2, 1, Tile.TileType.TYPE_RAMPDOWN);
+			Genome g = new Genome(); g.pace = 1.0;
+			g.size = 6;
+			double[] st = new double[1];
+			double[] prox = new double[2];
+			Mind ctrl = new Mind() {
+				private int t = 0;
+
+				@Override
+				public void think(double[] s, double[] a) {
+				}
+
+				@Override
+				public void think(double[] s, double[] a, double[] status) {
+					st[0] = status == null ? 0 : status[AgentIO.A_SEEK];
+					if (t == 100) prox[0] = s[AgentIO.S_WAYPOINT_PROX]; // up the ramp, waypoint below
+					a[AgentIO.A_THROTTLE] = 1;
+					a[AgentIO.A_MARK] = t == 0 ? 1.0 : 0.0;
+					a[AgentIO.A_SEEK] = t < 110 ? 0 : 4; // walk east and up, then go back
+					t++;
+				}
+			};
+			TestNPC body = TestNPC.minded(2.5, 2.5, 0, g, ctrl).withSpeed(0.05).withHeading(0);
+			w.spawnEntity(body);
+			w.think();
+			tick(w, 110);
+			assertEquals("the body walked up the ramp", 1, body.getLvl());
+			assertGreater("the waypoint is sensed from the level above", prox[0], 0.0);
+			tick(w, 400);
+			assertEquals("the seek brought it down the ramp", 0, body.getLvl());
+			double d = Math.hypot(body.getX() - 2.5, body.getY() - 2.5);
+			assertLess("...to the waypoint", d, 1.01);
+			assertNear("the seek reads done at the waypoint", AgentIO.INTENT_DONE, st[0], 1e-9);
+			double x = body.getX(), y = body.getY();
+			tick(w, 50);
+			assertLess("a held seek keeps the body at the waypoint",
+					Math.hypot(body.getX() - x, body.getY() - y), 0.01);
+		}
+	}
+
+	/**
+	 * A waypoint is remembered for {@link TestNPC#TRAIL_MAX} tiles of trail. A
+	 * body that walks further loses it: the sense reads 0 and a new mark lands.
+	 */
+	static class WaypointIsLostPastTheTrail extends Scenario {
+		@Override
+		public void run() {
+			seed(94);
+			int far = TestNPC.TRAIL_MAX + 12;
+			World w = room(far + 6, 5);
+			Genome g = new Genome(); g.pace = 1.0;
+			g.size = 6;
+			double[] prox = new double[2];
+			double[] mark = new double[1];
+			boolean[] again = new boolean[1];
+			Mind ctrl = new Mind() {
+				private int t = 0;
+
+				@Override
+				public void think(double[] s, double[] a) {
+				}
+
+				@Override
+				public void think(double[] s, double[] a, double[] status) {
+					double x = s[AgentIO.S_WAYPOINT_PROX];
+					if (t == 100) prox[0] = x;
+					prox[1] = x;
+					if (status != null && t > 1) mark[0] = Math.max(mark[0], status[AgentIO.A_MARK]);
+					a[AgentIO.A_THROTTLE] = 1;
+					a[AgentIO.A_MARK] = t == 0 || again[0] ? 1.0 : 0.0; // mark, then mark again at the end
+					t++;
+				}
+			};
+			TestNPC body = TestNPC.minded(2.5, 2.5, 0, g, ctrl).withSpeed(0.2).withHeading(0);
+			w.spawnEntity(body);
+			w.think();
+			tick(w, 6000);
+			assertGreater("the body walked past the trail's reach", body.getX(), TestNPC.TRAIL_MAX + 4.0);
+			assertGreater("the waypoint is sensed on the way out", prox[0], 0.0);
+			assertNear("past the trail's reach the waypoint is lost", 0.0, prox[1], 1e-9);
+			again[0] = true;
+			tick(w, 10);
+			assertNear("a lost waypoint frees the mark", AgentIO.INTENT_DONE, mark[0], 1e-9);
+		}
+	}
+
+	/**
 	 * Wanting something you cannot see is a reason to go looking. A goal the body
 	 * cannot currently find puts it into a deterministic search — drifting on the
 	 * same oscillator the mind reads as S_CLOCK — rather than leaving it planted.
@@ -24025,6 +24123,8 @@ public class SimTests {
 				new HuntIntentClosesAndBites(),
 				new WaypointRemembersAPlace(),
 				new MarkKeepsTheFirstPlace(),
+				new WaypointSeekTakesTheRampBack(),
+				new WaypointIsLostPastTheTrail(),
 				new SeekYieldsWhenItNamesNothing(),
 				new MindsChangeLevelByWalkingRamps(),
 				new RampsRunWhicheverWayTheyAreLaid(),
