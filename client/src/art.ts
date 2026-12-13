@@ -393,6 +393,7 @@ for (const kind of VEG_KINDS) {
       ? [[0, '#98865c'], [D + 12, '#6e5f42']]
       : kind === 'moss' ? [[0, '#6b6353'], [D + 12, '#584430']]
       : kind === 'lichen' ? [[0, '#7f8a3a'], [D + 12, '#484d59']]
+      : kind === 'tussock' ? [[0, '#6b6353'], [D + 12, '#3f7a38']]
       : [[0, '#3f7a38'], [D + 12, '#584430']];
     for (const [gx, tone] of tones) {
       g.imageSmoothingEnabled = false;
