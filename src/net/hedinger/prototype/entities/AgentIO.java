@@ -93,10 +93,11 @@ public final class AgentIO {
 	 * policy can tell "my kind are far off that way" from "I am in the middle of
 	 * them". */
 	public static final int S_KIN_PROX = 25;
-	/** Proximity of the remembered waypoint, 1/(1+dist), 0 when none is marked or it
-	 * lies on another level. */
+	/** Proximity of the remembered waypoint, 1/(1+d), where d is the way back
+	 * along the body's own trail, on any level; 0 when none is marked. */
 	public static final int S_WAYPOINT_PROX = 26;
-	/** Relative bearing to the remembered waypoint, -1..1 (of PI). */
+	/** Relative bearing to the next tile back along the trail to the waypoint,
+	 * -1..1 (of PI). */
 	public static final int S_WAYPOINT_BEARING = 27;
 	/**
 	 * How the standing {@link #A_SEEK} intent is going — the only channel that tells
@@ -514,8 +515,8 @@ public final class AgentIO {
 	 * grazes, seeking prey bites whatever comes into reach, seeking an item takes
 	 * it. So "forage" is one instruction rather than a steering loop plus an eat
 	 * gate, which is what makes an intent worth its slot under one instruction per
-	 * tick. Goals with no unambiguous terminal act — kin, threat, waypoint — stay
-	 * pure steering, and <b>avoidance never acts</b>: running from something is not
+	 * tick. Goals with no unambiguous terminal act — kin, threat — stay
+	 * pure steering; the waypoint's act is to stop there, and <b>avoidance never acts</b>: running from something is not
 	 * a reason to bite it.
 	 *
 	 * <p><b>Speed is not the intent's business.</b> An intent says where to go and
@@ -530,7 +531,11 @@ public final class AgentIO {
 	/** <b>Remember here.</b> Above 0.5, latches the body's current position as its
 	 *  one waypoint; below -0.5, forgets it. A mark while a waypoint is held is
 	 *  refused (status -1): the place stays until the mind clears it, so a held
-	 *  write does not drag the waypoint along behind the body. Paired with {@code A_SEEK = ±4} and the
+	 *  write does not drag the waypoint along behind the body. From the mark on
+	 *  the body keeps its trail, the way it walked with the loops cut out, and a
+	 *  waypoint seek walks it back, across levels by the ramps it came by, and
+	 *  stops on arrival (status 1). Past {@code TestNPC.TRAIL_MAX} tiles of trail
+	 *  the waypoint is forgotten. Paired with {@code A_SEEK = ±4} and the
 	 *  waypoint sensors, this is the whole of spatial memory: a creature can mark a
 	 *  good patch, wander off, and come back to it. The coordinate lives in the
 	 *  body — a mind that had to hold one in its registers could not do arithmetic

@@ -873,7 +873,7 @@ public final class Mechanics {
 						sense(AgentIO.S_WATER_PROX, "The nearest drinkable shore, read from the "
 								+ "map."),
 						sense(AgentIO.S_WAYPOINT_PROX, "How far off the one remembered place "
-								+ "is."),
+								+ "is, by the way back, on any level."),
 						sense(AgentIO.S_ITEM_PROX, "The nearest inanimate object, apart from the "
 								+ "creature channels."),
 						sense(AgentIO.S_ITEM_KIND, "What it is: +1 edible, −1 dangerous, 0 "
@@ -970,8 +970,9 @@ public final class Mechanics {
 				group("Memory, and things",
 						act(AgentIO.A_MARK, "Above 0.5, remember this spot as the one waypoint; "
 								+ "below −0.5, forget it. A mark while one is held is refused "
-								+ "until it is forgotten. The body holds the coordinate, since a "
-								+ "mind has no divide or atan2 to use one."),
+								+ "until it is forgotten. The body keeps the way back, up to "
+								+ TestNPC.TRAIL_MAX + " tiles, and a waypoint seek walks it, across "
+								+ "levels too, and stops there."),
 						act(AgentIO.A_INTERACT, "Operate the fixture it stands at. Standing on a "
 								+ "button does nothing; pressing it is a choice."),
 						act(AgentIO.A_CALL, "Make a sound in its own voice, which carries its "
@@ -996,8 +997,8 @@ public final class Mechanics {
 				+ "thing, and while it is in sight the body steers to it, or away from it if "
 				+ "the value is negative.\n\n"
 				+ "On arrival the body does the obvious act: it grazes a patch, bites prey, "
-				+ "takes an object, presses a fixture. Kin, a threat and the waypoint get "
-				+ "steering only, and fleeing never attacks. A target out of sight starts a "
+				+ "takes an object, presses a fixture, stops at the waypoint. Kin and a "
+				+ "threat get steering only, and fleeing never attacks. A target out of sight starts a "
 				+ "search; walls stay the mind's problem.");
 		rows(s,
 				row("Cost of an intent", "1", "instruction",

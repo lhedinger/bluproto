@@ -626,6 +626,18 @@ public class TestNPC extends NPC {
 	private double wpX = 0, wpY = 0;
 	private int wpLvl = -1;
 
+	/** The longest way back to the waypoint a body keeps: past it the waypoint is
+	 *  forgotten, as though it had never been marked. */
+	@Unit("tiles")
+	public static final int TRAIL_MAX = 200;
+	/** The way back: every tile the body has stood on since the mark, the
+	 *  waypoint's tile first, as {@code World.hashCode} keys. A return to a tile
+	 *  already on it cuts the loop off, so it holds the way out with the detours
+	 *  taken out. The body walked it, so it is walkable, ramps included: this is
+	 *  how a waypoint seek crosses levels, with no search. Null until a first mark. */
+	private int[] trail;
+	private int trailLen = 0;
+
 	/** The forage patch this body is currently steering by, as tile coordinates;
 	 *  {@code forageCol < 0} means none was found on the last scan. Cached because
 	 *  the scan is O(r^2) tile reads and the answer changes slowly, while the
@@ -3820,17 +3832,81 @@ public class TestNPC extends NPC {
 		return AgentIO.INTENT_PENDING;
 	}
 
-	/** Fills the waypoint channel; zeros when nothing is marked or the mark is on
-	 *  another level, since a bearing across levels would point at nothing walkable. */
+	/** Fills the waypoint channel along the trail: proximity by the way left to
+	 *  walk, on any level, and the bearing to the next tile back (the waypoint
+	 *  itself on the last). Zeros when nothing is marked. */
 	private void senseWaypoint(double[] s) {
-		if (wpLvl != getLvl()) {
+		followTrail();
+		if (wpLvl < 0) {
 			s[AgentIO.S_WAYPOINT_PROX] = 0;
 			s[AgentIO.S_WAYPOINT_BEARING] = 0;
 			return;
 		}
-		double dx = wpX - X, dy = wpY - Y;
-		s[AgentIO.S_WAYPOINT_PROX] = 1.0 / (1.0 + len(dx, dy));
-		s[AgentIO.S_WAYPOINT_BEARING] = wrap(Math.atan2(dy, dx) - D) / Math.PI;
+		double tx = wpX, ty = wpY;
+		if (trailLen > 2) {
+			int next = trail[trailLen - 2];
+			tx = getWorld().hashCol(next) + 0.5;
+			ty = getWorld().hashRow(next) + 0.5;
+		}
+		double left = Math.max(0, trailLen - 2) + len(tx - X, ty - Y);
+		s[AgentIO.S_WAYPOINT_PROX] = 1.0 / (1.0 + left);
+		s[AgentIO.S_WAYPOINT_BEARING] = wrap(Math.atan2(ty - Y, tx - X) - D) / Math.PI;
+	}
+
+	/** Adds the tile the body stands on to the trail, or cuts the trail back to
+	 *  it when the body is on its own way again. Past {@link #TRAIL_MAX} tiles
+	 *  the waypoint is forgotten. One compare on a tick the body did not change
+	 *  tiles; a scan of at most {@code TRAIL_MAX} keys on one it did. */
+	private void followTrail() {
+		if (wpLvl < 0) {
+			return;
+		}
+		int here = getWorld().hashCode(X, Y, Z);
+		if (here < 0 || sameSpot(here, trail[trailLen - 1])) {
+			return;
+		}
+		for (int i = trailLen - 2; i >= 0; i--) {
+			if (sameSpot(trail[i], here)) {
+				trailLen = i + 1; // back on its own way: the loop is cut
+				return;
+			}
+		}
+		if (trailLen > TRAIL_MAX) {
+			forgetWaypoint(); // too far to find the way back
+			return;
+		}
+		trail[trailLen++] = here;
+	}
+
+	/** Whether two trail keys are one place. A ramp is one place on two levels:
+	 *  a body walks onto it from the floor below and off it on the floor above,
+	 *  so its column and row on adjacent levels match when either key is the ramp. */
+	private boolean sameSpot(int a, int b) {
+		if (a == b) {
+			return true;
+		}
+		net.hedinger.prototype.engine.World w = getWorld();
+		if (w.hashCol(a) != w.hashCol(b) || w.hashRow(a) != w.hashRow(b)
+				|| Math.abs(w.hashLvl(a) - w.hashLvl(b)) != 1) {
+			return false;
+		}
+		return isRamp(w.getTile(w.hashCol(a), w.hashRow(a), w.hashLvl(a)))
+				|| isRamp(w.getTile(w.hashCol(b), w.hashRow(b), w.hashLvl(b)));
+	}
+
+	private static boolean isRamp(net.hedinger.prototype.engine.Tile t) {
+		return t != null && (t.getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_RAMPUP
+				|| t.getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_RAMPDOWN);
+	}
+
+	private void forgetWaypoint() {
+		wpLvl = -1;
+		trailLen = 0;
+	}
+
+	/** Whether the body stands at its waypoint: within a tile of it, on its level. */
+	private boolean atWaypoint() {
+		return wpLvl >= 0 && wpLvl == getLvl() && len(wpX - X, wpY - Y) <= 1.0;
 	}
 
 	/** 1 if a one-tile step along {@code heading} lands on impassable ground, else 0. */
@@ -4004,7 +4080,12 @@ public class TestNPC extends NPC {
 		boolean pursuing = false; // the goal is named AND the body can see one
 		boolean searching = false; // the goal is named and the body cannot see one yet
 		boolean explored = false; // explore steered and moved the body this tick
-		if (seekClass != AgentIO.SEEK_NONE) {
+		// A waypoint seek ends at the waypoint: the body stops there and the seek
+		// is done, and writing it again keeps the body standing.
+		boolean arrived = seekClass == AgentIO.SEEK_WAYPOINT && !away && atWaypoint();
+		if (arrived) {
+			throttle = 0;
+		} else if (seekClass != AgentIO.SEEK_NONE) {
 			double bearing = seekBearing(seekClass);
 			if (!Double.isNaN(bearing)) {
 				pursuing = true;
@@ -4072,14 +4153,21 @@ public class TestNPC extends NPC {
 				// One waypoint, kept until cleared: a held write does not drag it
 				// along behind the body, and a second mark is refused.
 				actStatus[AgentIO.A_MARK] = AgentIO.INTENT_INVALID;
+			} else if (getWorld().hashCode(X, Y, Z) < 0) {
+				actStatus[AgentIO.A_MARK] = AgentIO.INTENT_INVALID; // off the map: nowhere to remember
 			} else {
 				wpX = X; // remember here
 				wpY = Y;
 				wpLvl = getLvl();
+				if (trail == null) {
+					trail = new int[TRAIL_MAX + 1];
+				}
+				trail[0] = getWorld().hashCode(X, Y, Z);
+				trailLen = 1;
 				actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
 			}
 		} else if (a[AgentIO.A_MARK] < -0.5) {
-			wpLvl = -1; // forget it
+			forgetWaypoint(); // forget it
 			actStatus[AgentIO.A_MARK] = AgentIO.INTENT_DONE;
 		}
 		interactIntent = a[AgentIO.A_INTERACT] > 0.5; // deliberately operate a fixture
@@ -4237,6 +4325,8 @@ public class TestNPC extends NPC {
 			intentStatus = mateStatus; // wanted to breed, and could not
 		} else if (seekClass == AgentIO.SEEK_NONE) {
 			intentStatus = AgentIO.INTENT_IDLE;
+		} else if (arrived) {
+			intentStatus = AgentIO.INTENT_DONE; // at the waypoint
 		} else if (searching) {
 			intentStatus = AgentIO.INTENT_INVALID;
 		} else if ((intentGraze && eaten > 0) || (intentBite && bit) || (intentTake && (ateItem || itemInReach() != null))
