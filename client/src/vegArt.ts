@@ -25,10 +25,10 @@ export const VEG_KIND_MASK = 0xF8;
 /** The low bits: growth stage, 0 = nothing stands here, 1..5. For a crop that
  *  is how much has grown; for a cactus it is how old the plant is. */
 export const VEG_STAGE_MASK = 0x07;
-export type VegKind = 'grass' | 'mushroom' | 'cactus' | 'fern' | 'wildflowers' | 'heather' | 'moss' | 'lichen';
-export const VEG_KINDS: VegKind[] = ['grass', 'fern', 'wildflowers', 'heather', 'moss', 'mushroom', 'cactus', 'lichen'];
+export type VegKind = 'grass' | 'tussock' | 'mushroom' | 'cactus' | 'fern' | 'wildflowers' | 'heather' | 'moss' | 'lichen';
+export const VEG_KINDS: VegKind[] = ['grass', 'fern', 'wildflowers', 'heather', 'moss', 'mushroom', 'cactus', 'lichen', 'tussock'];
 const VEG_KIND_BY_INDEX: Record<number, VegKind> = {
-  0: 'grass', 1: 'fern', 2: 'wildflowers', 3: 'heather', 4: 'moss', 8: 'cactus', 16: 'mushroom', 17: 'lichen',
+  0: 'grass', 1: 'fern', 2: 'wildflowers', 3: 'heather', 4: 'moss', 5: 'tussock', 8: 'cactus', 16: 'mushroom', 17: 'lichen',
 };
 
 /** Which plant a vegetation byte describes. An index no painter knows draws
@@ -162,23 +162,13 @@ export function drawVegetationTile(g: CanvasRenderingContext2D, kind: VegKind,
     drawFlora(kind, stage, variant, p);
     return;
   }
-  if (kind === 'grass') {
+  if (kind === 'grass' || kind === 'tussock') {
     if (stage <= 1) {
       trampled(p, rnd);
       return;
     }
-    // Growing: upright tufts — more and taller with each stage.
-    const tufts = [0, 0, 3, 4, 6, 7][stage];
-    const maxH = [0, 0, 1, 2, 3, 3][stage];
-    for (let i = 0; i < tufts; i++) {
-      const bx = 1 + Math.floor(rnd(i) * 10);
-      const by = 3 + Math.floor(rnd(i + 10) * 8);
-      const h = 1 + Math.floor(rnd(i + 20) * maxH);
-      const blade = GRASS_BLADE[Math.floor(rnd(i + 30) * 3)];
-      for (let k = 0; k < h; k++) p(bx, by - k, blade);
-      if (h >= 2 && stage >= 4) p(bx, by - h, GRASS_TIP); // lit tip on tall blades
-      if (stage >= 3 && rnd(i + 40) > 0.55) p(bx + 1, by, GRASS_BLADE[0]); // base spread
-    }
+    if (kind === 'grass') meadowCarpet(p, stage, variant);
+    else tussocks(p, stage, variant, rnd);
   } else {
     if (stage <= 1) {
       // Kicked-over remains: a toppled stem and a scatter of spores.
@@ -275,6 +265,60 @@ type Px = (ax: number, ay: number, col: string) => void;
 /** Trampled leftovers, the same for every surface crop: flattened dry strokes
  *  lying sideways, a few crumbs. What a grazer leaves does not say what stood
  *  there, so stage 1 is shared and the plant only shows once it regrows. */
+/** The grass ramp's shadow (GroundTextures.RAMP grass[0]): a blade's foot. */
+const GRASS_FOOT = '#2a4d24';
+
+/**
+ * The meadow's grass: a carpet. Short blades on every other row, more of them
+ * at each stage -- a tenth of the cells at stage 2, over a third at 5 -- each a
+ * lit top over its blade and a dark foot, and at stages 4 and 5 some stand a
+ * pixel taller. The density IS the food: a grazed meadow thins visibly where
+ * the old strokes looked the same from stage 2 to 5.
+ */
+function meadowCarpet(p: Px, stage: number, variant: number): void {
+  const dens = [0, 0, 0.1, 0.18, 0.27, 0.36][stage];
+  for (let j = 1; j < 12; j += 2) {
+    for (let i = 0; i < 12; i++) {
+      const h = hash01(i + variant * 13, j + variant * 7, 61);
+      if (h >= dens) continue;
+      p(i, j, GRASS_BLADE[1]);
+      p(i, j - 1, h < dens * 0.5 ? GRASS_TIP : GRASS_BLADE[2]);
+      if (stage >= 4 && h < dens * 0.35) p(i, j - 2, GRASS_TIP);
+      p(i, j + 1, GRASS_FOOT);
+    }
+  }
+}
+
+/** Tussocks, authored: a fan of blades, lit tips (t), lit blades (h), the
+ *  blade (b) and a dark foot (d). Small, medium, large. */
+const TUFTS = [
+  ['..t..', '.bhb.', 'bb.bb', '.ddd.'],
+  ['.t.t.', '.h.h.', 'bhbhb', '.bbb.', '.ddd.'],
+  ['t..t..t', 'h.th.h.', '.bhbhb.', 'b.bbb.b', '.bbbbb.', '..ddd..'],
+];
+
+/**
+ * Bunch grass: the grass of rocky ground, tall grass and the bog grows in
+ * tufts. More and bigger tufts at each stage, placed on a 3x3 lattice of the
+ * tile with a jitter per variant, so a field of them never lines up in rows
+ * (scattered freely, they lined up at stages 4 and 5).
+ */
+function tussocks(p: Px, stage: number, variant: number, rnd: (n: number) => number): void {
+  const plan = [[], [], [0, 0], [1, 0, 0], [2, 1, 0], [2, 2, 1, 0]][stage];
+  plan.forEach((size, i) => {
+    const cx = (i * 5 + variant * 3) % 3, cy = (i * 2 + variant) % 3;
+    const x = cx * 4 - 1 + Math.floor(rnd(i + 50) * 3), y = cy * 4 - 1 + Math.floor(rnd(i + 59) * 3);
+    const form = TUFTS[size], mirror = rnd(i + 70) > 0.5;
+    for (let j = 0; j < form.length; j++) {
+      for (let k = 0; k < form[j].length; k++) {
+        const c = form[j][mirror ? form[j].length - 1 - k : k];
+        const col = c === 't' ? GRASS_TIP : c === 'h' ? GRASS_BLADE[2] : c === 'b' ? GRASS_BLADE[1] : c === 'd' ? GRASS_FOOT : '';
+        if (col) p(x + k, y + j, col);
+      }
+    }
+  });
+}
+
 function trampled(p: Px, rnd: (n: number) => number): void {
   for (let i = 0; i < 4; i++) {
     const sx = 1 + Math.floor(rnd(i) * 8), sy = 2 + Math.floor(rnd(i + 10) * 8);
