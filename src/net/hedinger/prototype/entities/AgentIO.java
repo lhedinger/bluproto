@@ -370,6 +370,13 @@ public final class AgentIO {
 	 * a mind that writes rest on every pass rests, wakes for a tick, and rests
 	 * again.
 	 *
+	 * <p>A write below 0 is sleep, for |v| of the same half day: the mind
+	 * senses nothing and runs nothing -- its program stops where it was -- and
+	 * the body does nothing at all, not even drink; it burns half its waking
+	 * rate and mends three times as fast ({@code NPC.SLEEP_METABOLISM},
+	 * {@code NPC.SLEEP_MEND}). Any damage wakes it at once. A call to rest or to
+	 * sleep while a rest runs is ignored.
+	 *
 	 * <p>Takes over the retired turn slot. Steering had been the body's for a
 	 * while -- the body steers to a target it can see, along its search walk and
 	 * to a mate -- and of 1,970 live minds 6 still wrote turn, one of them above

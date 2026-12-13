@@ -930,7 +930,10 @@ public final class Mechanics {
 						act(AgentIO.A_REST, "Stand still for a time: v of half a day, at most "
 								+ "half a day. Nothing walks the body while it rests -- no seek, no "
 								+ "search, no walk to a mate -- and what it does in place goes on. "
-								+ "A call during a rest is ignored: the rest keeps its own end."),
+								+ "A call during a rest is ignored: the rest keeps its own end. "
+								+ "A value below 0 is sleep for the same time: the mind senses and "
+								+ "does nothing, the body burns half and mends "
+								+ num(NPC.SLEEP_MEND) + "× as fast, and any wound wakes it."),
 						act(AgentIO.A_THROTTLE, "Above 0.02, walk on along the heading when no "
 								+ "goal is named. The pace gene sets the speed; the body runs "
 								+ "flat out only to flee a threat or chase living quarry."),
