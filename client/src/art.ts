@@ -26,7 +26,7 @@ import {
   ART, drawGlints, glintsFor, setFlowGrid, steamBlocks,
 } from './render';
 import { flowLayers } from './flow';
-import { F_CRYSTAL, F_CRYSTAL_BED, F_CRYSTAL_SPARSE, F_MAGMA, mineralLayers, setMineralGrid } from './minerals';
+import { F_CRYSTAL, F_CRYSTAL_BED, F_CRYSTAL_SPARSE, F_LAKE, F_MAGMA, mineralLayers, setMineralGrid } from './minerals';
 import { FLORA_KINDS, FLORA_STAGES, floraInView, floraSprite, setFlora, type FloraRow } from './flora';
 import { ART_TOPICS, artTopicOf } from './artTopics';
 import { PLANS, SATED, bodyScanCanvas, type BodyState } from './bodyScan';
@@ -422,9 +422,10 @@ const steamSec = section('Steam',
   'Puffs over a vent mouth, drawn live over the bake: air, so they only add toward white. '
   + 'Four puffs a vent, each rising north, spreading and thinning to nothing.');
 
-const mineralSec = section('Magma and crystals',
+const mineralSec = section('Magma, crystals and still water',
   'The live layer over the bake. Magma churns (its own pixels swirled, still at the bank) and '
-  + 'bubbles; crystals glint now and then, and single facets flare.');
+  + 'bubbles; crystals glint now and then, and single facets flare; still water sways sideways '
+  + 'and ripples now and then.');
 
 const moving = section('Moving water',
   'One reach of each kind from the running world, drawn by the live flow layer over its '
@@ -619,6 +620,7 @@ for (const [act, name, meaning] of EXPR) {
       const d = Math.max(Math.abs(x - 2), Math.abs(y - 2));
       return d === 0 ? F_CRYSTAL : d === 1 ? F_CRYSTAL_BED : F_CRYSTAL_SPARSE;
     }],
+    ['water', () => F_LAKE],
   ] as const) {
     const ground = await loadCanvas(`/help/${name}_ground.png`);
     if (!ground) continue;
