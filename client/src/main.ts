@@ -1753,7 +1753,7 @@ const SENSOR_KIND: Record<string, string> = {
   item_kind: 'item_kind', carried: 'carried',
 };
 const ACT_KIND: Record<string, string> = {
-  turn: 'bip', throttle: 'mag', struggle: 'mag',
+  rest: 'mag', throttle: 'mag', struggle: 'mag',
   eat: 'gate', deposit: 'gate', attack: 'gate', mate: 'gate',
   grab: 'gate', attach: 'gate', sprint: 'gate',
   vertical: 'vert',

@@ -5886,7 +5886,6 @@ public class SimTests {
 				@Override
 				public void think(double[] s, double[] a) {
 					a[AgentIO.A_THROTTLE] = 1;
-					a[AgentIO.A_TURN] = 0;
 				}
 			}).grown().withHeading(0).withSpeed(0.05);
 			w.spawnEntity(b);
@@ -8455,7 +8454,7 @@ public class SimTests {
 		public void run() {
 			// An LGP "pursue the smaller body" program: name prey as the goal and
 			// the body steers there itself. It wrote the turn from the neighbour's
-			// bearing; steering is the body's now (A_TURN is read no longer).
+			// bearing; steering is the body's now (turn was read no longer).
 			int[][] pursue = {
 					{ Brain.SET, 0, 8, 0 },                        // R0 = 0.5 (const[8]): prey
 					{ Brain.WRITE, AgentIO.A_SEEK, 0, 0 },         // seek = R0
@@ -8748,26 +8747,112 @@ public class SimTests {
 	}
 
 	/**
-	 * A listing says when a line does nothing. A write to the retired turn act
-	 * and a sense of a retired channel read "(retired)" in the disassembly the
-	 * inspector shows; a live act and a live sense do not.
+	 * A listing says when a line does nothing. A sense of a retired channel
+	 * reads "(retired)" in the disassembly the inspector shows, by whichever
+	 * operand lands on it; a live act -- rest included, in the slot turn left --
+	 * and a live sense do not.
 	 */
 	static class AListingMarksRetiredSlots extends Scenario {
 		@Override
 		public void run() {
 			Brain b = new Brain(new int[][] {
-					{ Brain.WRITE, AgentIO.A_TURN, 8, 0 },
-					{ Brain.WRITE, AgentIO.A_TURN + AgentIO.NUM_ACT, 8, 0 }, // the same slot, by wrap
+					{ Brain.WRITE, AgentIO.A_REST, 8, 0 },
+					{ Brain.SENSE, 2, AgentIO.S_PREY_BEARING + AgentIO.NUM_SENSORS, 0 }, // by wrap
 					{ Brain.WRITE, AgentIO.A_EAT, 3, 0 },
 					{ Brain.SENSE, 2, AgentIO.S_PREY_BEARING, 0 },
 					{ Brain.SENSE, 2, AgentIO.S_PREY_PROX, 0 },
 			});
 			String[] l = b.disassemble(AgentIO.SENSOR_NAMES, AgentIO.ACT_NAMES);
-			assertTrue("turn is marked: " + l[0], l[0].contains("act turn (retired) = R8"));
-			assertTrue("by any operand that lands on it: " + l[1], l[1].contains("(retired)"));
+			assertTrue("rest is a live act: " + l[0], l[0].contains("act rest = R8") && !l[0].contains("retired"));
+			assertTrue("a retired sense by any operand that lands on it: " + l[1], l[1].contains("(retired)"));
 			assertTrue("eat is not: " + l[2], !l[2].contains("retired"));
 			assertTrue("a retired sense is marked: " + l[3], l[3].contains("sense prey_bearing (retired)"));
 			assertTrue("a live one is not: " + l[4], !l[4].contains("retired"));
+		}
+	}
+
+	/**
+	 * Rest holds a body still for the time it asks: v of {@link TestNPC#REST_MAX}.
+	 * A walker that calls rest 0.1 at the start stands for a tenth of half a day
+	 * and then walks on; called again partway through, the second call is
+	 * ignored and the rest ends when the first said; a value past 1 rests half a
+	 * day and no more. While it
+	 * rests it still eats where it stands, a goal does not walk it, and the
+	 * call reads back as landed, the rest after it as under way.
+	 */
+	static class RestHoldsTheBodyStill extends Scenario {
+		/** A walker on open grass that writes rest at the given ticks, at the given
+		 *  value, and otherwise asks to walk (and to eat, if asked: a body that ate
+		 *  last tick sits at its food, so the eater is only for the eating check).
+		 *  Returns how far it went, sampled every tick. */
+		private double[] walk(long[] callsAt, double v, int ticks, double[] statusOut, TestNPC[] out, boolean eat, double seek) {
+			World w = room(80, 9);
+			int[] t = { 0 };
+			Mind m = (sn, a) -> {
+				a[AgentIO.A_THROTTLE] = 1;
+				a[AgentIO.A_EAT] = eat ? 1 : 0;
+				a[AgentIO.A_SEEK] = seek;
+				for (long c : callsAt) {
+					if (t[0] == c) {
+						a[AgentIO.A_REST] = v;
+					}
+				}
+				t[0]++;
+			};
+			Genome g = new Genome();
+			g.pace = 1.0;
+			TestNPC body = TestNPC.minded(4.5, 4.5, 0, g, m).withHeading(0).withHunger(0.8);
+			out[0] = body;
+			w.spawnEntity(body);
+			w.think();
+			double x0 = body.getX();
+			double[] moved = new double[ticks];
+			for (int i = 0; i < ticks; i++) {
+				tick(w, 1);
+				moved[i] = body.getX() - x0;
+				if (statusOut != null && i < statusOut.length) {
+					statusOut[i] = body.actStatusSnapshot()[AgentIO.A_REST];
+				}
+			}
+			return moved;
+		}
+
+		@Override
+		public void run() {
+			seed(31);
+			long tenth = TestNPC.REST_MAX / 10;
+			TestNPC[] b = new TestNPC[1];
+			double[] status = new double[4];
+			double[] once = walk(new long[] { 0 }, 0.1, (int) tenth + 60, status, b, false, 0);
+			assertNear("a tenth of the longest rest holds it still", 0, once[(int) tenth - 5], 1e-9);
+			assertGreater("and then it walks on", once[(int) tenth + 50], 0.5);
+			double[] fed = walk(new long[] { 0 }, 0.1, (int) tenth - 5, null, b, true, 0);
+			assertNear("an eater resting stays put", 0, fed[fed.length - 1], 1e-9);
+			assertGreater("and eats where it stands", b[0].totalIntake(), 0);
+			assertNear("the call reads back as landed", AgentIO.INTENT_DONE, status[0], 1e-12);
+			assertNear("and the rest after it as under way", AgentIO.INTENT_PENDING, status[2], 1e-12);
+
+			double[] twiceStatus = new double[(int) tenth / 2 + 2];
+			double[] twice = walk(new long[] { 0, tenth / 2 }, 0.1, (int) tenth + 60, twiceStatus, b, false, 0);
+			assertNear("called again halfway, the call is ignored: still under way",
+					AgentIO.INTENT_PENDING, twiceStatus[(int) tenth / 2], 1e-12);
+			assertNear("it stands until the first rest ends", 0, twice[(int) tenth - 5], 1e-9);
+			assertGreater("and the second call did not extend it", twice[(int) tenth + 50], 0.5);
+
+			double[] most = walk(new long[] { 0 }, 5.0, (int) TestNPC.REST_MAX + 60, null, b, false, 0);
+			assertNear("a value past 1 rests the longest rest", 0, most[(int) TestNPC.REST_MAX - 5], 1e-9);
+			assertGreater("and no longer", most[(int) TestNPC.REST_MAX + 50], 0.5);
+
+			// A goal does not walk it either: a body seeking water it cannot see
+			// searches for it, unless it rests.
+			double[] search = walk(new long[] {}, 0, (int) tenth, null, b, false, AgentIO.WATER_INTENT);
+			double[] held = walk(new long[] { 0 }, 0.1, (int) tenth - 5, null, b, false, AgentIO.WATER_INTENT);
+			double far = 0;
+			for (double d : search) {
+				far = Math.max(far, Math.abs(d));
+			}
+			assertGreater("a thirsty searcher walks", far, 0.5);
+			assertNear("but resting, it does not", 0, held[held.length - 1], 1e-9);
 		}
 	}
 
@@ -8790,9 +8875,6 @@ public class SimTests {
 			Mind flee = new Mind() {
 				@Override
 				public void think(double[] s, double[] a) {
-					double b = s[AgentIO.S_THREAT_BEARING] * Math.PI; // relative bearing to threat
-					double away = Math.atan2(Math.sin(b + Math.PI), Math.cos(b + Math.PI));
-					a[AgentIO.A_TURN] = Math.max(-1, Math.min(1, away / (Math.PI * 0.5)));
 					a[AgentIO.A_THROTTLE] = 1.0;
 				}
 			};
@@ -8839,7 +8921,6 @@ public class SimTests {
 				@Override
 				public void think(double[] s, double[] a) {
 					a[AgentIO.A_THROTTLE] = pace > 0 ? 1 : 0; // walk, or stand
-					a[AgentIO.A_TURN] = 0;
 				}
 			};
 			TestNPC body = TestNPC.minded(3.5, 4.5, 0, g, ctrl).withMetabolic().withGlycogen(5.0);
@@ -8876,7 +8957,7 @@ public class SimTests {
 	 * a patch flees one by flipping a constant.
 	 *
 	 * <p>Both bodies start facing directly <i>away</i> from the only grass in the
-	 * room and never write A_TURN, so anything that arrives did so because the body
+	 * room and never steer by hand, so anything that arrives did so because the body
 	 * steered it.
 	 */
 
@@ -9839,8 +9920,6 @@ public class SimTests {
 	 * purpose — a mind could hold two numbers in registers but could never turn them
 	 * into a heading, since the instruction set has no divide and no atan2.
 	 *
-	 * <p>The return leg also jams A_TURN hard the wrong way, which is what pins the
-	 * precedence: while a seek has something to steer by, it is the steering.
 	 */
 	static class WaypointRemembersAPlace extends Scenario {
 		@Override
@@ -9858,10 +9937,8 @@ public class SimTests {
 					a[AgentIO.A_MARK] = t == 0 ? 1.0 : 0.0; // remember here, once
 					if (t < 120) {
 						a[AgentIO.A_SEEK] = 0; // walk straight off
-						a[AgentIO.A_TURN] = 0;
 					} else {
-						a[AgentIO.A_SEEK] = 4; // go back...
-						a[AgentIO.A_TURN] = 1; // ...against a hard contrary turn
+						a[AgentIO.A_SEEK] = 4; // go back
 					}
 					t++;
 				}
@@ -9903,7 +9980,6 @@ public class SimTests {
 				public void think(double[] s, double[] a) {
 					a[AgentIO.A_THROTTLE] = 1;
 					a[AgentIO.A_SEEK] = 4; // the waypoint... which was never marked
-					a[AgentIO.A_TURN] = 0;
 				}
 			};
 			TestNPC body = TestNPC.minded(6.5, 7.5, 0, g, ctrl).withSpeed(0.08).withHeading(0);
@@ -10335,7 +10411,6 @@ public class SimTests {
 				@Override
 				public void think(double[] s, double[] a) {
 					a[AgentIO.A_THROTTLE] = 1.0; // full ahead, never steering
-					a[AgentIO.A_TURN] = 0;
 				}
 			};
 			TestNPC body = TestNPC.minded(4.5, 4.5, 0, g, ram); // heading east, into the wall
@@ -13117,7 +13192,6 @@ public class SimTests {
 					{ Brain.SET, 2, 9, 0 },                       // R2 = 1.0
 					{ Brain.WRITE, AgentIO.A_EAT, 2, 0 },         // eat = 1
 					{ Brain.SENSE, 1, AgentIO.S_CLOCK, 0 },       // R1 = clock
-					{ Brain.WRITE, AgentIO.A_TURN, 1, 0 },        // turn = clock (wander)
 					{ Brain.WRITE, AgentIO.A_THROTTLE, 2, 0 },    // throttle = 1
 					{ Brain.WRITE, AgentIO.A_MATE, 2, 0 },        // reproduce (asexual: spread out)
 			};
@@ -13731,8 +13805,7 @@ public class SimTests {
 			// whatever heading it happened to start on.
 			int[][] walk = { { Brain.SENSE, 0, AgentIO.S_BIAS, 0 },
 					{ Brain.WRITE, AgentIO.A_THROTTLE, 0, 0 },
-					{ Brain.SET, 1, 6, 0 }, // r1 = 0.1 (const[6])
-					{ Brain.WRITE, AgentIO.A_TURN, 1, 0 } };
+					{ Brain.NOP, 0, 0, 0 } }; // turn was read no longer; its slot is rest now
 			int[][] cling = { { Brain.SENSE, 0, AgentIO.S_BIAS, 0 },
 					{ Brain.WRITE, AgentIO.A_ATTACH, 0, 0 } };
 			Genome fG = Genome.phenotype(8, 0.12, 5, 6, Math.PI * 2, 100000);
@@ -17956,7 +18029,6 @@ public class SimTests {
 				public void think(double[] s, double[] a) {
 					a[AgentIO.A_THROTTLE] = 0.25; // the starter lineage's amble
 					a[AgentIO.A_SEEK] = 0;
-					a[AgentIO.A_TURN] = 0; // never steers: a degenerate straight line
 				}
 			};
 			TestNPC body = TestNPC.minded(8.5, 2.5, 0, g, ctrl).withSpeed(0.08)
@@ -23763,6 +23835,7 @@ public class SimTests {
 				new AScentKnowsItsKin(),
 				new AnActReturnsHowItWent(),
 				new AListingMarksRetiredSlots(),
+				new RestHoldsTheBodyStill(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),

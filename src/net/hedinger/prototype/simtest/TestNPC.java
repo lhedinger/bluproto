@@ -422,6 +422,15 @@ public class TestNPC extends NPC {
 	/** How far a nester can smell its nest when homing to breed. */
 	@Unit("tiles")
 	public static final int NEST_SENSE_R = 8;
+
+	/** The longest rest one call buys ({@link AgentIO#A_REST}): half a day. A
+	 *  write of v rests the body v of this; a call during a rest is ignored. */
+	@Unit("ticks")
+	public static final long REST_MAX = NPC.days(0.5);
+
+	/** The tick this body's rest runs until ({@link AgentIO#A_REST}); a tick in
+	 *  the past (the start) is no rest. */
+	private long restUntil = Long.MIN_VALUE;
 	/** How close (tiles, on top of touching) a mater must be to a partner to breed. */
 	private static final double MATE_REACH = 0.5;
 
@@ -3868,7 +3877,7 @@ public class TestNPC extends NPC {
 
 	private void actFrom(double[] a) {
 		// The body steers itself: at a target it can see, along its search walk,
-		// to a mate. A_TURN is read no longer. A steering value a program writes
+		// to a mate. Turn is read no longer (its slot is rest's now). A steering value a program writes
 		// breaks the way programs do: on the live world a hunter lineage carried
 		// "act turn = R8", with the seed's drink threshold of 1.0 in R8, and every
 		// one of them spun right on the spot whenever it had no goal. With no goal
@@ -3881,10 +3890,10 @@ public class TestNPC extends NPC {
 		// below.
 		double throttle = clampUnit(a[AgentIO.A_THROTTLE]) > 0.02 ? pace() : 0;
 		// Intent steering. A_SEEK names a kind of thing rather than a turn rate; when
-		// the body can see one, it works out the turn and A_TURN is ignored. A
+		// the body can see one, it works out the turn. A
 		// negative value means the same target repels instead of attracting, so
 		// running from a threat and running at prey are the same instruction with a
-		// different sign. Naming something absent changes nothing, and A_TURN stands.
+		// different sign. Naming something absent changes nothing.
 		double seekWish = a[AgentIO.A_SEEK];
 		int seekClass = AgentIO.seekTarget(seekWish);
 		boolean away = seekWish < 0;
@@ -3896,6 +3905,27 @@ public class TestNPC extends NPC {
 		boolean betweenMeals = !away && !feedingNow && namesFood(seekClass);
 		if (betweenMeals) {
 			seekClass = AgentIO.SEEK_NONE;
+		}
+		// Rest. A write above 0 is a call: the body takes its duration -- v of
+		// REST_MAX, v past 1 counting as 1 -- and clears the slot. A call made
+		// while a rest is already running is ignored: that rest is under way, and
+		// it keeps its own end. While it rests nothing walks the body: no
+		// throttle, no goal (water and flight included), no search, no walk to a
+		// mate. What it does in place goes on.
+		long now = getWorld().getTick();
+		boolean restCall = a[AgentIO.A_REST] > 0;
+		boolean restStarted = false;
+		if (restCall) {
+			if (now >= restUntil) {
+				restUntil = now + Math.max(1, Math.round(Math.min(1.0, a[AgentIO.A_REST]) * REST_MAX));
+				restStarted = true;
+			}
+			a[AgentIO.A_REST] = 0;
+		}
+		boolean resting = now < restUntil;
+		if (resting) {
+			seekClass = AgentIO.SEEK_NONE;
+			throttle = 0;
 		}
 		// A meal or a drink is a sitting. A body that swallowed last tick and is
 		// still feeding stays at its food, and one mid-drink at water stays at
@@ -3960,7 +3990,7 @@ public class TestNPC extends NPC {
 			throttle = 0;
 			lastThrottle = 0;
 		}
-		if (mating && !Double.isNaN(mateSteer)) {
+		if (mating && !resting && !Double.isNaN(mateSteer)) {
 			t = clamp(mateSteer / MAX_TURN, -1, 1); // walk to the partner
 			throttle = pace();
 		}
@@ -3968,6 +3998,10 @@ public class TestNPC extends NPC {
 			throttle = 0; // hold station: the exchange happens in place
 		}
 		java.util.Arrays.fill(actStatus, AgentIO.INTENT_IDLE);
+		// A call that started a rest landed; a rest still running -- a call
+		// during it included, which it ignored -- is under way.
+		actStatus[AgentIO.A_REST] = restStarted ? AgentIO.INTENT_DONE
+				: resting ? AgentIO.INTENT_PENDING : AgentIO.INTENT_IDLE;
 		if (a[AgentIO.A_MARK] > 0.5) {
 			wpX = X; // remember here
 			wpY = Y;
@@ -4124,7 +4158,9 @@ public class TestNPC extends NPC {
 		// the guards failing, which covers both "there is no such thing here" and "the
 		// thing I was chasing is gone". Nothing reports a plain failure, because a
 		// latched intent never finishes losing: see AgentIO.S_INTENT.
-		if (wantsMate && mateStatus != AgentIO.INTENT_INVALID) {
+		if (resting && matingWith == null) {
+			intentStatus = AgentIO.INTENT_IDLE; // resting: no goal is being worked on
+		} else if (wantsMate && mateStatus != AgentIO.INTENT_INVALID) {
 			intentStatus = mateStatus; // a commitment outranks a preference
 		} else if (wantsMate && seekClass == AgentIO.SEEK_NONE) {
 			intentStatus = mateStatus; // wanted to breed, and could not
