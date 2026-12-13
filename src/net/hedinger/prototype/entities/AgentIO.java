@@ -190,13 +190,13 @@ public final class AgentIO {
 	 * {@link #S_SOUND_SIDE} carrying the sideways half. The same fact as
 	 * the old sound bearing in Cartesian form, and that redundancy is the
 	 * point: a linear program cannot unwrap an angle, but "turn toward the
-	 * scream" is a single multiply from the side channel to {@link #A_TURN} —
+	 * scream" is a single multiply from the side channel to the old turn act —
 	 * the cheapest homing reflex evolution could possibly find.
 	 */
 	public static final int S_SOUND_FWD = 38;
 	/** The sideways component of the unit vector toward the heard sound:
 	 *  positive off the body's right hand (the same sense as a positive
-	 *  {@link #A_TURN}), negative off its left, 0 dead ahead or behind. */
+	 *  old turn act), negative off its left, 0 dead ahead or behind. */
 	public static final int S_SOUND_SIDE = 39;
 	/** WHAT was heard, as a signed hint (the {@link #S_ITEM_KIND} convention):
 	 *  {@code +1} a kill — a carcass now exists where the scream was, a dinner
@@ -309,7 +309,7 @@ public final class AgentIO {
 	 * Sensor slots retired from the mind: every one reads 0 to a mind, whatever
 	 * the world holds. They are all direction relative to the heading -- a
 	 * bearing to a target, the sound's forward and side components, and what
-	 * lies straight ahead or 45 degrees off it -- and since {@link #A_TURN} is
+	 * lies straight ahead or 45 degrees off it -- and since turn was
 	 * not read, no mind can steer by a direction. Steering is the body's: a
 	 * mind names a kind of thing with {@link #A_SEEK} and the body goes there.
 	 * A mind thinks in places and distances (the {@code _prox} channels), not
@@ -351,12 +351,24 @@ public final class AgentIO {
 	}
 
 	// ---- actuators (mind -> body) -----------------------------------------
-	/** Read no longer: the body steers itself, at a target it can see, along
-	 *  its search walk and to a mate, and with no goal a body that walks keeps
-	 *  its heading. It was steering, -1..1 of the max turn rate, until a
-	 *  steering value a program wrote proved to break the way programs do. The
-	 *  slot stays so no other actuator's index moves. */
-	public static final int A_TURN = 0;
+	/**
+	 * Rest: stand still for a time. A write of v above 0 rests the body for v
+	 * of {@code TestNPC.REST_MAX} (half a day; v past 1 counts as 1). While it
+	 * rests nothing walks it: the throttle, every seek -- water and flight
+	 * included -- the search walk and the walk to a mate all stand down, and
+	 * what it does in place (eat, drink at water, a bite in reach, a mating
+	 * exchange with a partner beside it, deposit, call) goes on. Each write is
+	 * a call: the body takes the value and clears the slot. A call during a
+	 * rest is ignored -- that rest is already under way and keeps its end -- so
+	 * a mind that writes rest on every pass rests, wakes for a tick, and rests
+	 * again.
+	 *
+	 * <p>Takes over the retired turn slot. Steering had been the body's for a
+	 * while -- the body steers to a target it can see, along its search walk and
+	 * to a mate -- and of 1,970 live minds 6 still wrote turn, one of them above
+	 * 0.5. No other actuator's index moves.
+	 */
+	public static final int A_REST = 0;
 	/** Walk, with no goal named: above 0.02 the body walks on along its
 	 *  heading. Its size is not read -- speed is the body's own:
 	 *  {@code Genome.pace} to walk or search, flat out only to flee a threat or
@@ -467,7 +479,7 @@ public final class AgentIO {
 	/**
 	 * <b>Intent steering.</b> Names a <i>kind of thing to head for</i> instead of a
 	 * turn rate: while this is set and that thing is in sight, the body steers
-	 * toward it and {@link #A_TURN} is ignored. The sign flips it — a negative
+	 * toward it. The sign flips it — a negative
 	 * value steers directly away, so fleeing and chasing cost the same one
 	 * instruction. Throttle is still the mind's to choose, and walls are still the
 	 * mind's to get around: the body supplies a direction, not a route.
@@ -539,10 +551,10 @@ public final class AgentIO {
 	public static final int A_LOUDNESS = 15;
 	public static final int NUM_ACT = 16;
 
-	/** Act slots the body no longer reads: only {@link #A_TURN}. Sprint and
-	 *  vertical were retired too, and are back at work as {@link #A_TILE} and
-	 *  {@link #A_PREY}. A WRITE to a retired act does nothing. */
-	public static final int[] RETIRED_ACTS = { A_TURN };
+	/** Act slots the body no longer reads: none now. Sprint, vertical and turn
+	 *  were retired in their time, and are back at work as {@link #A_TILE},
+	 *  {@link #A_PREY} and {@link #A_REST}. A WRITE to a retired act does nothing. */
+	public static final int[] RETIRED_ACTS = {};
 
 	/** Whether act slot {@code i} is retired ({@link #RETIRED_ACTS}). */
 	public static boolean isRetiredAct(int i) {
@@ -554,7 +566,7 @@ public final class AgentIO {
 		return false;
 	}
 	public static final String[] ACT_NAMES = {
-			"turn", "throttle", "eat", "deposit", "attack", "mate", "grab", "attach", "struggle",
+			"rest", "throttle", "eat", "deposit", "attack", "mate", "grab", "attach", "struggle",
 			"tile", "prey", "seek", "mark", "interact", "call", "loudness" };
 
 	/** How many distinct calls a body can make ({@link #A_CALL}). */

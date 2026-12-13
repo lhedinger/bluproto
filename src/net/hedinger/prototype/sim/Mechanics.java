@@ -923,12 +923,14 @@ public final class Mechanics {
 						+ "(throttle, tile, prey, struggle, loudness) return 0; seek returns "
 						+ "the intent's status."),
 				row("Dials", "−1..1 or 0..1", "", "Struggle and loudness."),
-				row("Retired", "2", "slots",
-						"Sprint and vertical, now reused as tile and prey."));
+				row("Retired", "3", "slots",
+						"Sprint, vertical and turn, now reused as tile, prey and rest."));
 		groups(s,
 				group("Moving",
-						act(AgentIO.A_TURN, "Not read: the body steers itself, to a target it "
-								+ "sees, along its search walk and to a mate."),
+						act(AgentIO.A_REST, "Stand still for a time: v of half a day, at most "
+								+ "half a day. Nothing walks the body while it rests -- no seek, no "
+								+ "search, no walk to a mate -- and what it does in place goes on. "
+								+ "A call during a rest is ignored: the rest keeps its own end."),
 						act(AgentIO.A_THROTTLE, "Above 0.02, walk on along the heading when no "
 								+ "goal is named. The pace gene sets the speed; the body runs "
 								+ "flat out only to flee a threat or chase living quarry."),
@@ -1403,7 +1405,7 @@ public final class Mechanics {
 				+ "enforces exhaustion.");
 		rows(s,
 				row("Steering", "≤ " + num(TestNPC.MAX_TURN), "radians/tick",
-						"However hard A_TURN is held; an intent's auto-steer has the same cap."),
+						"The body's own steering, to a target, along a search or to a mate."),
 				row("Speed", "pace × the genome's top speed", "",
 						"Full speed only to flee or chase. Never past the engine's "
 						+ num(net.hedinger.prototype.engine.Entity.MAX_STEP)
