@@ -175,36 +175,32 @@ public class TestNPC extends NPC {
 	public static final double KILL_LOUDNESS = 12.0;
 
 	/**
-	 * How far the loudest call carries, in tiles per unit of the caller's lean
-	 * mass: a reference body's reaches twenty-four tiles and the largest body's
-	 * sixty. How much of that a call uses is the caller's choice
-	 * ({@link AgentIO#A_LOUDNESS}), scaling the reach down to
-	 * {@link #CALL_MIN_REACH}.
+	 * How far a call carries, in tiles per unit of the caller's lean mass: a
+	 * reference body's call reaches twelve tiles and the largest body's thirty,
+	 * the same as a kill's scream ({@link #KILL_LOUDNESS}). Every call is as loud
+	 * as its body: a small body calls short and a big one far.
 	 *
-	 * <p>Twice a scream's {@link #KILL_LOUDNESS}. A scream is involuntary and
-	 * free; a call is chosen and paid for, and paying for the most of it should
-	 * buy a sound that reaches past anything a body could see.
+	 * <p>A call's loudness used to be the mind's, an act of its own scaling the
+	 * reach from a whisper up to twenty-four tiles per lean mass at a price
+	 * rising with its square. Minds that never wrote it whispered at three
+	 * tiles; the act is retired and the call has one voice.
 	 */
 	@Unit("tiles earshot per lean mass")
-	public static final double CALL_REACH = 24.0;
+	public static final double CALL_REACH = 12.0;
 	/**
-	 * How far the quietest call carries, in tiles, whatever the body: a whisper
-	 * reaches its neighbours and no further. A floor rather than a share of the
-	 * reach, so a calf that whispers is heard by the mother standing by it.
+	 * How far the smallest body's call carries, in tiles, however small: a calf
+	 * that calls is heard by the mother standing by it.
 	 */
 	@Unit("tiles earshot")
 	public static final double CALL_MIN_REACH = 3.0;
-	/** What a whisper costs, as a share of the full glycogen store. */
-	@Unit("of the glycogen store")
-	public static final double CALL_COST_WHISPER = 0.01;
 	/**
-	 * What the loudest call costs, as a share of the full glycogen store. A
-	 * call between costs between, rising with the square of the loudness as
-	 * movement does with the speed, so the last stretch of reach is the dearest:
-	 * half loudness is half the reach for 0.07 of the store against 0.25.
+	 * What a call costs, as a share of the full glycogen store: what a twelve-
+	 * tile call cost a reference body when loudness was the mind's (a
+	 * hundredth for a whisper, a quarter for the loudest, rising with the
+	 * square), so the default call kept its price where it reached.
 	 */
 	@Unit("of the glycogen store")
-	public static final double CALL_COST_LOUD = 0.25;
+	public static final double CALL_COST = 0.07;
 	/**
 	 * The fewest ticks between two calls. A held actuator calls once per period
 	 * rather than every tick: two seconds, about three times a sound's travel,
@@ -4058,7 +4054,7 @@ public class TestNPC extends NPC {
 		}
 		int call = AgentIO.callType(a[AgentIO.A_CALL]);
 		if (call > 0) {
-			actStatus[AgentIO.A_CALL] = call(call, clampUnit(a[AgentIO.A_LOUDNESS]));
+			actStatus[AgentIO.A_CALL] = call(call);
 		}
 		lastThrottle = throttle; // the pace the body took: the unstick reflex reads this
 		if (!explored) {
@@ -4278,13 +4274,12 @@ public class TestNPC extends NPC {
 	}
 
 	/**
-	 * Makes a call of the given type and loudness (0..1) in this body's own
-	 * voice, if it can: not within {@link #CALL_PERIOD} of the last one, and not
-	 * collapsed. The loudness sets both the reach, from {@link #CALL_MIN_REACH}
-	 * up to {@link #CALL_REACH} per unit of lean mass, and the price, paid out
-	 * of glycogen.
+	 * Makes a call of the given type in this body's own voice, if it can: not
+	 * within {@link #CALL_PERIOD} of the last one, and not collapsed. It carries
+	 * {@link #CALL_REACH} per unit of lean mass (at least {@link
+	 * #CALL_MIN_REACH}) and costs {@link #CALL_COST} of the glycogen store.
 	 */
-	private double call(int type, double loud) {
+	private double call(int type) {
 		if (getWorld() == null || !canExert()) {
 			return AgentIO.INTENT_INVALID; // collapsed bodies are silent (VITALS.md)
 		}
@@ -4293,20 +4288,15 @@ public class TestNPC extends NPC {
 			return AgentIO.INTENT_PENDING; // still within the last call's period
 		}
 		calledAt = now;
-		glycogen = Math.max(0, glycogen - callCost(loud) * glycogenCapacity());
+		glycogen = Math.max(0, glycogen - CALL_COST * glycogenCapacity());
 		getWorld().spawnEntity(net.hedinger.prototype.entities.Sound.call(
-				this, callReach(loud), type, genome));
+				this, callReach(), type, genome));
 		return AgentIO.INTENT_DONE;
 	}
 
-	/** How far a call of this loudness carries from this body, in tiles. */
-	public double callReach(double loud) {
-		return Math.max(CALL_MIN_REACH, CALL_REACH * leanMass() * loud);
-	}
-
-	/** What a call of this loudness costs, as a share of the glycogen store. */
-	public static double callCost(double loud) {
-		return CALL_COST_WHISPER + (CALL_COST_LOUD - CALL_COST_WHISPER) * loud * loud;
+	/** How far this body's call carries, in tiles. */
+	public double callReach() {
+		return Math.max(CALL_MIN_REACH, CALL_REACH * leanMass());
 	}
 
 	/** Shakes at riders clinging to this creature. Bucking costs energy every tick;

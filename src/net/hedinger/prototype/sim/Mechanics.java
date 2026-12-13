@@ -922,9 +922,10 @@ public final class Mechanics {
 						"Writing an act returns how it went last tick, in R0. Settings "
 						+ "(throttle, tile, prey, struggle, loudness) return 0; seek returns "
 						+ "the intent's status."),
-				row("Dials", "−1..1 or 0..1", "", "Struggle and loudness."),
-				row("Retired", "3", "slots",
-						"Sprint, vertical and turn, now reused as tile, prey and rest."));
+				row("Dials", "−1..1 or 0..1", "", "Struggle."),
+				row("Retired", "4", "slots",
+						"Sprint, vertical and turn, now reused as tile, prey and rest; "
+						+ "loudness, free."));
 		groups(s,
 				group("Moving",
 						act(AgentIO.A_REST, "Stand still for a time: v of half a day, at most "
@@ -978,15 +979,12 @@ public final class Mechanics {
 								+ "below 0.175 is silence. Lineages settle what each call "
 								+ "means. A held call sounds once every " + TestNPC.CALL_PERIOD
 								+ " ticks; a collapsed body cannot call, the caller does not "
-								+ "hear itself, and hunters hear it too."),
-						act(AgentIO.A_LOUDNESS, "How loud a call is, 0 to 1. A whisper carries "
-								+ num(TestNPC.CALL_MIN_REACH) + " tiles; the loudest call "
-								+ num(TestNPC.CALL_REACH) + " tiles per unit of lean mass. "
-								+ "It costs a share of the glycogen store that rises with its "
-								+ "square: " + pct(TestNPC.CALL_COST_WHISPER) + " for a "
-								+ "whisper, " + pct(TestNPC.callCost(0.5)) + " at half, "
-								+ pct(TestNPC.CALL_COST_LOUD) + " for the loudest. A mind that "
-								+ "never writes here whispers.")));
+								+ "hear itself, and hunters hear it too. A call carries "
+								+ num(TestNPC.CALL_REACH) + " tiles per unit of lean mass (at "
+								+ "least " + num(TestNPC.CALL_MIN_REACH) + ") and costs "
+								+ pct(TestNPC.CALL_COST) + " of the glycogen store."),
+						act(AgentIO.A_LOUDNESS, "Retired: not read. Loudness was the mind's; "
+								+ "a call is now as loud as its body.")));
 		return s;
 	}
 
