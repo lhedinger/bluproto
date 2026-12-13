@@ -19569,7 +19569,8 @@ public class SimTests {
 		}
 
 		/** A grown caller of {@code size} px holding {@code call} on its call
-		 *  actuator and {@code loud} on its loudness for {@code ticks}, with a
+		 *  actuator (and {@code loud} on the retired loudness slot, which must
+		 *  change nothing) for {@code ticks}, with a
 		 *  herbivore ear at each of {@code distances} tiles east of it. */
 		private Heard stage(double call, double loud, double size, int ticks,
 				double glycogenShare, double... distances) {
@@ -19663,35 +19664,25 @@ public class SimTests {
 			Heard mute = stage(0.1, 0.5, 6, span, 0.8);
 			assertTrue("0.1 is below the first band: no call at all", mute.calls == 0);
 
-			// How far is the loudness's to choose, and the limits are three and
-			// sixty tiles: a whisper carries three whatever the body, and the
-			// loudest call carries twenty-four tiles per unit of lean mass, so a
-			// 6 px body's reaches eighteen and the largest body's sixty.
-			Heard whisper = stage(0.5, 0.0, 6, one, 0.8, 2.5, 4);
-			assertTrue("a whisper is heard at two and a half tiles", heard(whisper.at[0]));
-			assertTrue("and not at four: it carries three", !heard(whisper.at[1]));
-			Heard shout = stage(0.5, 1.0, 6, one, 0.8, 17, 19);
-			assertTrue("a 6 px body's loudest call is heard at seventeen tiles", heard(shout.at[0]));
-			assertTrue("and not at nineteen: it carries eighteen", !heard(shout.at[1]));
-			Heard roar = stage(0.5, 1.0, Genome.SIZE_MAX, one, 0.8, 58, 62);
-			assertTrue("the largest body's loudest call is heard at fifty-eight", heard(roar.at[0]));
-			assertTrue("and not at sixty-two: it carries sixty", !heard(roar.at[1]));
-			Heard half = stage(0.5, 0.5, 6, one, 0.8, 8, 10);
-			assertTrue("half loudness carries half as far: nine tiles, heard at eight",
-					heard(half.at[0]));
-			assertTrue("and not at ten", !heard(half.at[1]));
+			// A call is as loud as its body: twelve tiles per unit of lean mass,
+			// the scream's reach, so a 6 px body's carries nine and the largest
+			// body's thirty; the retired loudness slot changes nothing.
+			Heard six = stage(0.5, 0.0, 6, one, 0.8, 8, 10);
+			assertTrue("a 6 px body's call is heard at eight tiles", heard(six.at[0]));
+			assertTrue("and not at ten: it carries nine", !heard(six.at[1]));
+			Heard sixLoud = stage(0.5, 1.0, 6, one, 0.8, 8, 10);
+			assertTrue("loudness is read no longer: the same nine tiles",
+					heard(sixLoud.at[0]) && !heard(sixLoud.at[1]));
+			Heard roar = stage(0.5, 0.0, Genome.SIZE_MAX, one, 0.8, 28, 32);
+			assertTrue("the largest body's call is heard at twenty-eight", heard(roar.at[0]));
+			assertTrue("and not at thirty-two: it carries thirty", !heard(roar.at[1]));
 
-			// And the louder, the dearer: a call costs a share of the full
-			// glycogen store that rises with the square of the loudness, as
-			// moving costs the square of the speed -- a hundredth for a whisper,
-			// a quarter for the loudest call.
+			// Every call costs the same share of the full glycogen store.
 			Heard hush = stage(0.0, 0.0, 6, one, 0.8);
-			assertNear("a whisper costs a hundredth of the store",
-					0.01 * whisper.capacity, hush.glycogen - whisper.glycogen, 1e-6);
-			assertNear("half loudness a quarter of the way up the square: 0.07",
-					0.07 * half.capacity, hush.glycogen - half.glycogen, 1e-6);
-			assertNear("and the loudest call a quarter of the whole store",
-					0.25 * shout.capacity, hush.glycogen - shout.glycogen, 1e-6);
+			assertNear("a call costs " + TestNPC.CALL_COST + " of the store",
+					TestNPC.CALL_COST * six.capacity, hush.glycogen - six.glycogen, 1e-6);
+			assertNear("however loud it was asked to be",
+					TestNPC.CALL_COST * sixLoud.capacity, hush.glycogen - sixLoud.glycogen, 1e-6);
 
 			anOlderNetStillLoads();
 

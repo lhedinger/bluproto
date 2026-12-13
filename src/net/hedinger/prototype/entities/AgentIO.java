@@ -547,28 +547,28 @@ public final class AgentIO {
 	 * <p>What a call MEANS is not decided here: the types are four distinct
 	 * signals and nothing more, and whether one comes to mean "here is food",
 	 * "I am here" or "run" is for the lineages that make and hear them to
-	 * settle. How loud is {@link #A_LOUDNESS}'s to say. A call is priced,
-	 * because it is also heard by whatever would like to eat the caller: it
-	 * costs glycogen, the more the louder, a held actuator calls once per period
-	 * rather than every tick, and a collapsed body cannot call.
+	 * settle. A call is as loud as its body: it carries {@code
+	 * TestNPC.CALL_REACH} tiles per unit of lean mass. It is priced, because it
+	 * is also heard by whatever would like to eat the caller: it costs a share
+	 * of glycogen, a held actuator calls once per period rather than every
+	 * tick, and a collapsed body cannot call.
 	 */
 	public static final int A_CALL = 14;
 	/**
-	 * <b>How loud to call</b>, 0 (a whisper) .. 1 (as loud as the body can),
-	 * read when {@link #A_CALL} makes a call and not otherwise. Loudness is
-	 * reach: a whisper carries a few tiles whatever the body, the loudest call
-	 * carries in proportion to the body's mass. It is also the price, rising
-	 * with the square of the loudness as movement's does with speed, so being
-	 * heard far away is something a lineage pays for. A mind that never writes
-	 * here whispers.
+	 * Retired: not read. It set how loud a call was, from a whisper to twice a
+	 * scream's reach, at a price rising with its square; a mind that never
+	 * wrote it whispered at three tiles. A call now carries in proportion to its
+	 * body at one price. The slot stays so no other act's index moves, and is
+	 * free for a later act.
 	 */
 	public static final int A_LOUDNESS = 15;
 	public static final int NUM_ACT = 16;
 
-	/** Act slots the body no longer reads: none now. Sprint, vertical and turn
-	 *  were retired in their time, and are back at work as {@link #A_TILE},
-	 *  {@link #A_PREY} and {@link #A_REST}. A WRITE to a retired act does nothing. */
-	public static final int[] RETIRED_ACTS = {};
+	/** Act slots the body no longer reads: {@link #A_LOUDNESS}. Sprint, vertical
+	 *  and turn were retired in their time, and are back at work as {@link
+	 *  #A_TILE}, {@link #A_PREY} and {@link #A_REST}. A WRITE to a retired act
+	 *  does nothing. */
+	public static final int[] RETIRED_ACTS = { A_LOUDNESS };
 
 	/** Whether act slot {@code i} is retired ({@link #RETIRED_ACTS}). */
 	public static boolean isRetiredAct(int i) {
