@@ -431,6 +431,25 @@ public class TestNPC extends NPC {
 	/** The tick this body's rest runs until ({@link AgentIO#A_REST}); a tick in
 	 *  the past (the start) is no rest. */
 	private long restUntil = Long.MIN_VALUE;
+	/** The tick this body's sleep runs until (a negative {@link AgentIO#A_REST});
+	 *  a tick in the past is awake. Any damage wakes it at once. */
+	private long sleepUntil = Long.MIN_VALUE;
+
+	@Override
+	protected boolean asleep() {
+		return getWorld() != null && getWorld().getTick() < sleepUntil;
+	}
+
+	/** Damage wakes a sleeper at once: a body that senses nothing and does
+	 *  nothing would otherwise be a free kill, and a pegged need's wound too
+	 *  is a reason to be up. */
+	@Override
+	public void damage(int dmg) {
+		super.damage(dmg);
+		if (dmg > 0) {
+			sleepUntil = Long.MIN_VALUE;
+		}
+	}
 	/** How close (tiles, on top of touching) a mater must be to a partner to breed. */
 	private static final double MATE_REACH = 0.5;
 
@@ -2618,6 +2637,17 @@ public class TestNPC extends NPC {
 		if (mind == null) {
 			return;
 		}
+		if (asleep()) {
+			// Asleep: the mind senses nothing and runs nothing -- its program
+			// stops where it was -- and the body does nothing and holds still.
+			// It wakes when the sleep runs out or something hurts it.
+			java.util.Arrays.fill(actStatus, AgentIO.INTENT_IDLE);
+			actStatus[AgentIO.A_REST] = AgentIO.INTENT_PENDING;
+			intentStatus = AgentIO.INTENT_IDLE;
+			lastThrottle = 0;
+			setAction("sleeping", false);
+			return;
+		}
 		if (unstickIfPinned(speed * PRED_CRUISE, lastThrottle > 0.02, true)) {
 			return; // body override: shaking loose, the mind sits this tick out
 		}
@@ -3912,12 +3942,20 @@ public class TestNPC extends NPC {
 		// it keeps its own end. While it rests nothing walks the body: no
 		// throttle, no goal (water and flight included), no search, no walk to a
 		// mate. What it does in place goes on.
+		// A write below 0 is a call to sleep, for |v| of REST_MAX on the same
+		// terms; a call made while a rest runs is ignored, as a rest is.
 		long now = getWorld().getTick();
-		boolean restCall = a[AgentIO.A_REST] > 0;
+		double restWish = a[AgentIO.A_REST];
+		boolean restCall = restWish != 0 && !Double.isNaN(restWish);
 		boolean restStarted = false;
 		if (restCall) {
 			if (now >= restUntil) {
-				restUntil = now + Math.max(1, Math.round(Math.min(1.0, a[AgentIO.A_REST]) * REST_MAX));
+				long until = now + Math.max(1, Math.round(Math.min(1.0, Math.abs(restWish)) * REST_MAX));
+				if (restWish > 0) {
+					restUntil = until;
+				} else {
+					sleepUntil = until;
+				}
 				restStarted = true;
 			}
 			a[AgentIO.A_REST] = 0;
@@ -4353,8 +4391,8 @@ public class TestNPC extends NPC {
 	 * itself costlier to haul while tiring itself -- and communicate (lay a
 	 * distress pheromone). It cannot move, feed, fight, mate, or break free. */
 	private void struggleWhileHeld() {
-		if (mind == null) {
-			return; // a mindless captive just goes limp
+		if (mind == null || asleep()) {
+			return; // a mindless captive just goes limp, and so does a sleeping one
 		}
 		senseInto(sensors);
 		mind.think(mindView(), actuators, actStatus);

@@ -1269,6 +1269,21 @@ public abstract class NPC extends Entity {
 	 *  bonus for hitching a ride instead of walking). */
 	@Unit("x metabolism")
 	public static final double RIDER_METABOLISM = 0.5;
+	/** Fraction of normal metabolism a sleeping body pays: asleep, it does
+	 *  nothing and holds still, and burns half its waking rate. */
+	@net.hedinger.prototype.engine.Unit("of normal")
+	public static final double SLEEP_METABOLISM = 0.5;
+	/** How many times faster a sleeping body mends: {@link #MEND_PERIOD} is
+	 *  divided by this while it sleeps. */
+	@net.hedinger.prototype.engine.Unit("times")
+	public static final double SLEEP_MEND = 3.0;
+
+	/** Whether this body is asleep: senses nothing, does nothing, drinks
+	 *  nothing, burns {@link #SLEEP_METABOLISM} and mends {@link #SLEEP_MEND}
+	 *  times faster. A body that cannot sleep never is. */
+	protected boolean asleep() {
+		return false;
+	}
 	/** How far beyond touching a creature can reach to climb aboard a host, in
 	 *  tiles — the same margin biting, mating and grabbing already allow. */
 	protected static final double ATTACH_REACH = 0.5;
@@ -1570,7 +1585,7 @@ public abstract class NPC extends Entity {
 			if (thirst >= DRINK_ONSET) {
 				drinking = true; // dry enough to go and drink, and to stay till done
 			}
-			if (drinking && thirst > 0 && (nearWater() || drinksWithoutWater())) {
+			if (drinking && thirst > 0 && !asleep() && (nearWater() || drinksWithoutWater())) {
 				thirst = Math.max(0, thirst - 1.0 / drinkTicks());
 			}
 			if (thirst <= 0) {
@@ -1581,6 +1596,9 @@ public abstract class NPC extends Entity {
 			// (it is carried, not walking). A grabbed captive gets no such break.
 			if (getAttachTarget() != null && !isGrabbed()) {
 				base *= RIDER_METABOLISM;
+			}
+			if (asleep()) {
+				base *= SLEEP_METABOLISM;
 			}
 			// Grip: restraining an unwilling captive is work in its own right, and
 			// the only thing a captor pays that a ferry carrying a willing passenger
@@ -1700,7 +1718,7 @@ public abstract class NPC extends Entity {
 				damage(1, heat > 0 ? "heat" : "thirst");
 			}
 			if (health < 100 && hunger < NEED_LOW && thirst < NEED_LOW
-					&& age % Math.max(1, (int) Math.round(MEND_PERIOD / eff)) == 0) {
+					&& age % Math.max(1, (int) Math.round(MEND_PERIOD / eff / (asleep() ? SLEEP_MEND : 1))) == 0) {
 				// Flesh that was eaten is bought back at the meat price, one
 				// hundredth of the body per point, out of glycogen; a wound that
 				// took no flesh (starvation, thirst, poison) closes for free. Every

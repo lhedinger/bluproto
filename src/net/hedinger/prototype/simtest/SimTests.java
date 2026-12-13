@@ -8857,6 +8857,96 @@ public class SimTests {
 	}
 
 	/**
+	 * Sleep is rest with the mind switched off: a write below 0 sleeps the body
+	 * for |v| of {@link TestNPC#REST_MAX}. The mind is not run while it sleeps --
+	 * no senses, no acts, its program stopped -- and the body neither walks nor
+	 * eats; it mends {@link NPC#SLEEP_MEND} times as fast as a body resting
+	 * awake. A wound wakes it at once, and a call to sleep during a rest is
+	 * ignored, as a rest is.
+	 */
+	static class SleepSwitchesTheMindOff extends Scenario {
+		/** A walker and eater that writes rest = v at tick 0 and counts how often
+		 *  its mind runs. */
+		private TestNPC sleeper(World w, double v, int[] thoughts, long[] callsAt) {
+			int[] t = { 0 };
+			Mind m = (sn, a) -> {
+				thoughts[0]++;
+				a[AgentIO.A_THROTTLE] = 1;
+				a[AgentIO.A_EAT] = 1;
+				for (long c : callsAt) {
+					if (t[0] == c) {
+						a[AgentIO.A_REST] = v;
+					}
+				}
+				t[0]++;
+			};
+			Genome g = new Genome();
+			g.pace = 1.0;
+			TestNPC body = TestNPC.minded(4.5, 4.5, 0, g, m).withHeading(0).withHunger(0.1);
+			w.spawnEntity(body);
+			w.think();
+			return body;
+		}
+
+		@Override
+		public void run() {
+			seed(32);
+			long tenth = TestNPC.REST_MAX / 10;
+			World w = room(80, 9);
+			int[] thoughts = { 0 };
+			TestNPC b = sleeper(w, -0.1, thoughts, new long[] { 0 });
+			tick(w, 3);
+			int before = thoughts[0];
+			double x = b.getX(), ate = b.totalIntake();
+			tick(w, (int) tenth - 10);
+			assertEquals("asleep, the mind does not run", before, thoughts[0]);
+			assertNear("nor does the body walk", x, b.getX(), 1e-9);
+			assertNear("nor eat", ate, b.totalIntake(), 1e-12);
+			assertTrue("and it says so", "sleeping".equals(b.currentAction()));
+			tick(w, 20);
+			assertGreater("when the sleep runs out, the mind runs again", thoughts[0], before);
+
+			// A wound wakes it.
+			World w2 = room(80, 9);
+			int[] t2 = { 0 };
+			TestNPC b2 = sleeper(w2, -1.0, t2, new long[] { 0 });
+			tick(w2, 5);
+			int asleepAt = t2[0];
+			b2.damage(1, "test");
+			tick(w2, 3);
+			assertGreater("a wound wakes it", t2[0], asleepAt);
+
+			// It mends faster asleep than resting awake.
+			double[] mended = new double[2];
+			for (int k = 0; k < 2; k++) {
+				World wm = room(20, 9);
+				TestNPC body = sleeper(wm, k == 0 ? -1.0 : 1.0, new int[1], new long[] { 0 });
+				body.damage(40, "test");
+				int h0 = body.getHealth();
+				tick(wm, (int) TestNPC.REST_MAX - 10);
+				mended[k] = body.getHealth() - h0;
+			}
+			assertGreater("asleep it mends faster than resting awake", mended[0], mended[1] * 2);
+
+			// A call to sleep during a rest is ignored: the body stays awake.
+			World wr = room(80, 9);
+			int[] tr = { 0 };
+			TestNPC br = sleeper(wr, 0, tr, new long[] {});
+			wr.think();
+			int[] calls = { 0 };
+			Mind restThenSleep = (sn, a) -> {
+				calls[0]++;
+				a[AgentIO.A_REST] = calls[0] == 1 ? 0.5 : calls[0] == 20 ? -0.5 : 0;
+			};
+			TestNPC both = TestNPC.minded(40.5, 4.5, 0, new Genome(), restThenSleep).withHunger(0.1);
+			wr.spawnEntity(both);
+			tick(wr, 60);
+			assertTrue("a sleep call during a rest is ignored", !"sleeping".equals(both.currentAction()));
+			assertGreater("and the mind keeps running", calls[0], 40);
+		}
+	}
+
+	/**
 	 * The dedicated threat channel drives flight. A mind that steers away from
 	 * {@code S_THREAT_BEARING} opens the gap from a larger creature — the split
 	 * threat sense lets prey react to what could eat it, not merely to whatever is
@@ -23836,6 +23926,7 @@ public class SimTests {
 				new AnActReturnsHowItWent(),
 				new AListingMarksRetiredSlots(),
 				new RestHoldsTheBodyStill(),
+				new SleepSwitchesTheMindOff(),
 				new MindFleesViaThreatChannel(),
 				new PaceSetsSpeedAndCostsItsSquare(),
 				new ACorpseLingersByItsMass(),
