@@ -490,7 +490,108 @@ public class TestNPC extends NPC {
 		super.damage(dmg);
 		if (dmg > 0) {
 			sleepUntil = Long.MIN_VALUE;
+			if (getWorld() != null) {
+				hurtAt = getWorld().getTick();
+			}
 		}
+	}
+
+	// ---- Interface v2 trial (scavengers only, behind a flag) ----------------
+	// A planning prototype of the tri-state act interface: 12 slots, each read
+	// below 0 as inhibit, 0 as "the body's reflex decides", above 0 as do. It
+	// runs on top of the v1 body by translating to the v1 act vector each tick.
+	/** On for scavengers when set; off everywhere else and by default. */
+	public static boolean V2_SCAVENGERS = Boolean.getBoolean("bluproto.v2scav");
+	public static final int V_MODE = 0, V_GO = 1, V_PICK = 2, V_EAT = 3, V_BITE = 4, V_HOLD = 5,
+			V_RIDE = 6, V_USE = 7, V_MATE = 8, V_CALL = 9, V_SCENT = 10, V_MARK = 11, V_NUM = 12;
+	public static final String[] V_NAMES = { "mode", "go", "pick", "eat", "bite", "hold", "ride",
+			"use", "mate", "call", "scent", "mark" };
+	/** Ticks a wound drives the flinch and bite-back reflexes. */
+	@Unit("ticks")
+	public static final int V2_WOUND_TICKS = 30;
+	private final double[] acts2 = new double[V_NUM];
+	private final double[] status2 = new double[V_NUM];
+	private long hurtAt = Long.MIN_VALUE / 2;
+	private boolean v2NoEat = false, v2NoBite = false;
+
+	/** Whether this body runs the v2 trial interface. */
+	boolean v2() {
+		return V2_SCAVENGERS && mind != null && clade == Genome.Clade.SCAVENGER;
+	}
+
+	/** The v2 act bank, for the trial's audit. */
+	public double[] acts2() {
+		return acts2;
+	}
+
+	/** One tick of a v2 body: the mind writes the 12 slots, the reflexes fill
+	 *  every slot left at 0, and the result drives the v1 body. */
+	private void thinkV2() {
+		long now = getWorld().getTick();
+		senseInto(sensors);
+		mind.think(mindView(), acts2, status2);
+		java.util.Arrays.fill(status2, AgentIO.INTENT_IDLE);
+		double mode = acts2[V_MODE];
+		if (mode > 0.5) { // sleep, held for as long as the slot says so
+			sleepUntil = now + 2;
+			restUntil = Long.MIN_VALUE;
+			status2[V_MODE] = AgentIO.INTENT_PENDING;
+			intentStatus = AgentIO.INTENT_IDLE;
+			lastThrottle = 0;
+			setAction("sleeping", false);
+			return;
+		}
+		sleepUntil = Long.MIN_VALUE;
+		restUntil = mode > 0 ? now + 2 : Long.MIN_VALUE;
+		if (mode > 0) {
+			status2[V_MODE] = AgentIO.INTENT_PENDING;
+		}
+		boolean wounded = now - hurtAt <= V2_WOUND_TICKS;
+		double[] a = actuators;
+		java.util.Arrays.fill(a, 0);
+		double pick = acts2[V_PICK];
+		a[AgentIO.A_TILE] = pick > 0 ? pick : 0;
+		a[AgentIO.A_PREY] = pick > 0 ? pick : 0;
+		double go = acts2[V_GO];
+		if (go < 0) {
+			a[AgentIO.A_SEEK] = 0; // no walking, not even by reflex
+		} else if (wounded && sensors[AgentIO.S_THREAT_PROX] > 0) {
+			a[AgentIO.A_SEEK] = -1; // flinch: away from the threat, over the mind's go
+		} else if (go > 0) {
+			a[AgentIO.A_SEEK] = go;
+		} else if (thirst >= DRINK_ONSET || drinkingNow()) {
+			a[AgentIO.A_SEEK] = AgentIO.WATER_INTENT; // reflex go: thirst first
+		} else if (appetiteOpen()) {
+			a[AgentIO.A_SEEK] = INSTINCT_FORAGE; // then hunger
+		}
+		double eat = acts2[V_EAT];
+		v2NoEat = eat < 0;
+		a[AgentIO.A_EAT] = eat < 0 ? 0 : 1; // auto: the feed reflex, gated by appetite
+		double bite = acts2[V_BITE];
+		v2NoBite = bite < 0;
+		a[AgentIO.A_ATTACK] = bite > 0.5 || (bite == 0 && wounded) ? 1 : 0; // auto: bite back
+		double hold = acts2[V_HOLD];
+		a[AgentIO.A_GRAB] = hold > 0.5 || (hold == 0 && grabbing != null) ? 1 : 0;
+		double ride = acts2[V_RIDE];
+		a[AgentIO.A_ATTACH] = ride > 0.5 || (ride == 0 && getAttachTarget() != null && !isGrabbed()) ? 1 : 0;
+		a[AgentIO.A_INTERACT] = acts2[V_USE] > 0.5 ? 1 : 0;
+		double mate = acts2[V_MATE];
+		a[AgentIO.A_MATE] = mate < 0 ? 0 : 1; // auto: breed when the body's own gates allow
+		a[AgentIO.A_CALL] = acts2[V_CALL] > 0 ? acts2[V_CALL] : 0;
+		a[AgentIO.A_DEPOSIT] = acts2[V_SCENT] > 0.5 ? 1 : 0;
+		double mark = acts2[V_MARK];
+		a[AgentIO.A_MARK] = mark > 0.5 ? 1 : mark < 0 ? -1 : 0;
+		actFrom(a);
+		status2[V_GO] = actStatus[AgentIO.A_SEEK];
+		status2[V_EAT] = actStatus[AgentIO.A_EAT];
+		status2[V_BITE] = actStatus[AgentIO.A_ATTACK];
+		status2[V_HOLD] = actStatus[AgentIO.A_GRAB];
+		status2[V_RIDE] = actStatus[AgentIO.A_ATTACH];
+		status2[V_USE] = actStatus[AgentIO.A_INTERACT];
+		status2[V_MATE] = actStatus[AgentIO.A_MATE];
+		status2[V_CALL] = actStatus[AgentIO.A_CALL];
+		status2[V_SCENT] = actStatus[AgentIO.A_DEPOSIT];
+		status2[V_MARK] = actStatus[AgentIO.A_MARK];
 	}
 	/** How close (tiles, on top of touching) a mater must be to a partner to breed. */
 	private static final double MATE_REACH = 0.5;
@@ -2691,6 +2792,13 @@ public class TestNPC extends NPC {
 		if (mind == null) {
 			return;
 		}
+		if (v2()) {
+			if (unstickIfPinned(speed * PRED_CRUISE, lastThrottle > 0.02, true)) {
+				return;
+			}
+			thinkV2();
+			return;
+		}
 		if (asleep()) {
 			// Asleep: the mind still senses and thinks -- it can count, remember
 			// and decide -- but the body does nothing and holds still. Of all it
@@ -4216,13 +4324,13 @@ public class TestNPC extends NPC {
 		// a mouthful of grass — it is excluded here and answered by intentBite
 		// below. Without that a minded hunter walked its quarry down and then
 		// grazed the ground under it.
-		boolean intentGraze = chasing && seekClass == AgentIO.SEEK_FORAGE
+		boolean intentGraze = chasing && seekClass == AgentIO.SEEK_FORAGE && !v2NoEat
 				&& !niche().hunts()
 				&& (niche().scavenges() || tileWanted == AgentIO.TILE_FOOD);
 		boolean intentTake = chasing && seekClass == AgentIO.SEEK_ITEM;
 		// Either way of naming a quarry ends in the same act: SEEK_PREY says it
 		// outright, and for a hunter SEEK_FORAGE means the same thing.
-		boolean intentBite = chasing && (seekClass == AgentIO.SEEK_PREY
+		boolean intentBite = chasing && !v2NoBite && (seekClass == AgentIO.SEEK_PREY
 				|| (seekClass == AgentIO.SEEK_FORAGE && niche().hunts()));
 		// Seeking a fixture and reaching it presses it: arriving IS the act,
 		// so the intent carries through without the mind also having to hold
@@ -4515,7 +4623,13 @@ public class TestNPC extends NPC {
 			return; // a mindless captive just goes limp, and so does a sleeping one
 		}
 		senseInto(sensors);
-		mind.think(mindView(), actuators, actStatus);
+		if (v2()) {
+			mind.think(mindView(), acts2, status2);
+			actuators[AgentIO.A_STRUGGLE] = 0.5; // struggle reflex
+			actuators[AgentIO.A_DEPOSIT] = acts2[V_SCENT] >= 0 ? 1 : 0; // distress scent unless inhibited
+		} else {
+			mind.think(mindView(), actuators, actStatus);
+		}
 		double s = clampUnit(actuators[AgentIO.A_STRUGGLE]);
 		if (s > 0) {
 			if (getAttachTarget() instanceof NPC) {

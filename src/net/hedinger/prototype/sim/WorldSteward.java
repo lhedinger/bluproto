@@ -294,7 +294,11 @@ public final class WorldSteward extends Entity implements CullOrders {
 	 * has one), so the cave cohort persists instead of draining one-way to the
 	 * surface. The others live where the herds are.
 	 */
+	/** Reseeds by clade since start, for audits. */
+	public static final int[] SEEDED = new int[Genome.Clade.values().length];
+
 	private void seedGroup(Genome.Clade clade) {
+		SEEDED[clade.ordinal()]++;
 		int z = surfaceZ;
 		if (clade == Genome.Clade.HERBIVORE && caveZ >= 0) {
 			z = seedBelow ? caveZ : surfaceZ;
