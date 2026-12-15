@@ -341,7 +341,7 @@ public final class Brain {
 			if (hydration + waterTolerance() > threshold) {
 				set(x, 1);
 			} else {
-				if (act.length > AgentIO.A_SEEK) {
+				if (act.length == AgentIO.NUM_ACT) { // the v2 trial bank has no seek slot: the drink reflex covers it
 					act[AgentIO.A_SEEK] = AgentIO.WATER_INTENT;
 				}
 				set(x, 0);
