@@ -3998,4 +3998,12 @@ public abstract class NPC extends Entity {
 		}
 		age = (int) Math.round(savedAge);
 	}
+
+	@Override
+	protected void releaseReferences() {
+		super.releaseReferences();
+		grabbing = null; // a captive notices its carrier is gone and lets go itself
+		targets.clear();
+		focusTargets.clear();
+	}
 }
