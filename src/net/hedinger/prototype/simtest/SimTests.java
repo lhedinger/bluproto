@@ -15126,6 +15126,46 @@ public class SimTests {
 	}
 
 	/**
+	 * Open ground varies in soft patches, not camouflage: across a field the
+	 * shadow and base shades share it, the highlight is only the rare 2-px
+	 * grain, and the hand-over between patches is a wide dither -- along a
+	 * row, a run of one shade is broken by the other well before it would be
+	 * at a hard edge. (GroundTextures.gentle; ART-STYLE §3, soft patches.)
+	 */
+	static class OpenGroundVariesInSoftPatches extends Scenario {
+		@Override
+		public void run() {
+			int[] classes = { GroundTextures.CLS_STONE, GroundTextures.CLS_SOIL, GroundTextures.CLS_MUD };
+			for (int cls : classes) {
+				int n = 0, shadow = 0, high = 0, mixed = 0;
+				for (int py = 0; py < 240; py++) {
+					for (int px = 0; px < 240; px++) {
+						int c = GroundTextures.quietGround(cls, (px + 0.5) / 12, (py + 0.5) / 12, px, py);
+						n++;
+						shadow += c == GroundTextures.rampColor(cls, 0) ? 1 : 0;
+						high += c == GroundTextures.rampColor(cls, 2) ? 1 : 0;
+					}
+					// a dithered hand-over: rows where both shades meet within 4 px, often
+					for (int px = 0; px < 236; px += 4) {
+						java.util.Set<Integer> seen = new java.util.HashSet<>();
+						for (int k = 0; k < 4; k++) {
+							seen.add(GroundTextures.quietGround(cls, (px + k + 0.5) / 12, (py + 0.5) / 12, px + k, py));
+						}
+						mixed += seen.size() >= 2 ? 1 : 0;
+					}
+				}
+				assertGreater("class " + cls + ": the shadow shade makes patches (" + shadow * 100 / n + "%)", shadow, n / 8);
+				assertLess("class " + cls + ": but never takes the field", shadow, n * 3 / 4);
+				assertLess("class " + cls + ": the highlight is only grain (" + high * 100 / n + "%)", high, n / 20);
+				// Measured: 48% of 4-px runs mix both shades on the soft patches,
+				// 24% on the camouflage they replaced (hard cores, narrow rims).
+				assertGreater("class " + cls + ": the patches hand over by a wide dither (" + mixed * 100 / (240 * 59)
+						+ "% of 4-px runs mix both shades)", mixed, 240 * 59 * 0.38);
+			}
+		}
+	}
+
+	/**
 	 * Every section of the art catalog has a topic. art.ts throws on a section
 	 * that no topic in artTopics.ts lists, and the throw stops the whole page:
 	 * the Steam section shipped without one and every /help/art page went
@@ -23849,6 +23889,7 @@ public class SimTests {
 				new TheEscarpmentIsClimbedAllAlongItsLength(),
 				new MagmaBarsWalkersAndHeatsTheAir(),
 				new EveryArtSectionHasATopic(),
+				new OpenGroundVariesInSoftPatches(),
 				new TheLiveMagmaIsPaintedFromItsRamp(),
 				new TheUnderdarkRunsHot(),
 				new TheDeepGrowsLichenAndDriesToSalt(),
