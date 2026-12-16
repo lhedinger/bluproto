@@ -3055,6 +3055,9 @@ public class TestNPC extends NPC {
 				kept++;
 			}
 		}
+		// Slots past this pass's count still name whoever filled them last time,
+		// often a body long removed: clear them, or they keep it on the heap.
+		java.util.Arrays.fill(attnBody, kept, ATTENTION, null);
 		// What this pass sees becomes what the body perceives until the next:
 		// the one list the act path reads for touching, grabbing, boarding,
 		// mating and the nearest-neighbour channels (NPC.perceive). It used to
@@ -5880,5 +5883,23 @@ public class TestNPC extends NPC {
 			s.append(" hp").append(health);
 		}
 		return s.toString();
+	}
+
+	@Override
+	protected void releaseReferences() {
+		super.releaseReferences();
+		prey = null;
+		mates = null;
+		matingWith = null;
+		preyTarget = null;
+		spurned = null;
+		huntPick = null;
+		heldMate = null;
+		heldHost = null;
+		heldNear = null;
+		carrionTarget = null;
+		if (attnBody != null) {
+			java.util.Arrays.fill(attnBody, null);
+		}
 	}
 }
