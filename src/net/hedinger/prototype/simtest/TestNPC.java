@@ -514,6 +514,15 @@ public class TestNPC extends NPC {
 	private long hurtAt = Long.MIN_VALUE / 2;
 	private boolean v2NoEat = false, v2NoBite = false;
 
+	/** How far a reflex reaches: the body walks by itself only to what is this
+	 *  close. Past it, finding the thing is the mind's work (a go target). */
+	@Unit("tiles")
+	public static final double V2_REFLEX_REACH = Double.parseDouble(System.getProperty("bluproto.v2reach", "4"));
+
+	private boolean near(int proxSlot) {
+		return sensors[proxSlot] >= 1.0 / (1.0 + V2_REFLEX_REACH);
+	}
+
 	/** Whether this body runs the v2 trial interface. */
 	boolean v2() {
 		return V2_SCAVENGERS && mind != null && clade == Genome.Clade.SCAVENGER;
@@ -559,10 +568,10 @@ public class TestNPC extends NPC {
 			a[AgentIO.A_SEEK] = -1; // flinch: away from the threat, over the mind's go
 		} else if (go > 0) {
 			a[AgentIO.A_SEEK] = go;
-		} else if (thirst >= DRINK_ONSET || drinkingNow()) {
-			a[AgentIO.A_SEEK] = AgentIO.WATER_INTENT; // reflex go: thirst first
-		} else if (appetiteOpen()) {
-			a[AgentIO.A_SEEK] = INSTINCT_FORAGE; // then hunger
+		} else if ((thirst >= DRINK_ONSET || drinkingNow()) && near(AgentIO.S_WATER_PROX)) {
+			a[AgentIO.A_SEEK] = AgentIO.WATER_INTENT; // reflex go: thirst first, water close
+		} else if (appetiteOpen() && near(AgentIO.S_FORAGE_PROX)) {
+			a[AgentIO.A_SEEK] = INSTINCT_FORAGE; // then hunger, food close
 		}
 		double eat = acts2[V_EAT];
 		v2NoEat = eat < 0;
