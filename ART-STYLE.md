@@ -98,6 +98,14 @@ inventing new ones.
   threshold matrix indexed by world-absolute art-pixel (`bayer(px, py)`).
   Period 4 divides the 12-px tile, so every tile is in phase. Used for shade
   ramps, shore deepening, rim dropouts.
+- **Soft patches** — for *variation across a field of ground*: noise at
+  three sizes (`layered`; swirled for water, `warped`), handed between a
+  ramp's shadow and base across a wide dither band (`gentle`) -- never the
+  highlight, never a hard edge. One size of noise cut into flat tones drew
+  round blobs over every meadow, lake and cave floor: camouflage. A narrow
+  band still drew each patch with a rim; the wide one reads as soft light on
+  the ground. Directional (stretched) noise, cells, contours, rings and scales
+  were all tried and turned down for open ground.
 - **Hash scatter** — for *organic placement*: `hash01(x, y, salt)` gates
   grains, sparks, tufts. Grains come in 2-px clusters, **never lone pixels**
   (`quietGround`). A smell uses hash stipple, not Bayer — the ordered matrix
