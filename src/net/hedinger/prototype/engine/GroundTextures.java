@@ -405,9 +405,9 @@ public final class GroundTextures {
 	}
 
 	/**
-	 * Calm mineral ground: base-dominant, structured by coarse dithered
-	 * shadow patches (solid cores, dithered borders) and sparse 2-px grains
-	 * -- never lone pixels. The quiet interior shared by soil, mud and stone,
+	 * Calm mineral ground: base-dominant, structured by soft shadow patches
+	 * (layered noise, handed over by a wide dither -- {@link #gentle}) and
+	 * sparse 2-px grains -- never lone pixels. The quiet interior shared by soil, mud and stone,
 	 * over which the crack networks draw their seams.
 	 */
 	public static int quietGround(int cls, double wx, double wy, int px, int py) {
@@ -418,11 +418,36 @@ public final class GroundTextures {
 		if (g > 0.965) {
 			return RAMP[cls][2];
 		}
-		double sh = Utils.noise2(wx + 13, wy + 29, 0.8);
-		double p = (sh - 0.30) / 0.42;
-		p = p < 0 ? 0 : (p > 1 ? 1 : p);
-		p = p < 0.33 ? 0 : (p > 0.66 ? 1 : (p - 0.33) / 0.33); // sharpen
-		return ditherRamp(cls, p, px, py);
+		return ditherRamp(cls, gentle(layered(wx + 13, wy + 29, 0.45)), px, py);
+	}
+
+	/**
+	 * Noise at three sizes, each half the last and weaker: the edges of what
+	 * it draws come out ragged and natural. One size alone drew round blobs
+	 * cut into flat tones -- camouflage -- over every field of ground.
+	 */
+	public static double layered(double wx, double wy, double f) {
+		return 0.55 * Utils.noise2(wx, wy, f) + 0.3 * Utils.noise2(wx + 5.3, wy + 1.7, f * 2.1)
+				+ 0.15 * Utils.noise2(wx + 9.1, wy + 4.4, f * 4.3);
+	}
+
+	/** {@link #layered} with its coordinates swirled by a second field: the
+	 *  shapes flow and branch, as currents and wind lines on water do. */
+	public static double warped(double wx, double wy, double f) {
+		double k = 0.6 / f;
+		double ux = wx + k * (Utils.noise2(wx * 1.7 + 3, wy * 1.7, f) - 0.5);
+		double uy = wy + k * (Utils.noise2(wx * 1.7, wy * 1.7 + 7, f) - 0.5);
+		return layered(ux, uy, f);
+	}
+
+	/** A field as the share between a ramp's shadow (0) and base (1): two
+	 *  neighbouring shades only, handed over across a wide band that
+	 *  ditherRamp dithers, so one patch fades into the next. Gentle because it
+	 *  never reaches the highlight and never cuts a hard edge. A band of 0.12
+	 *  still drew patches with a rim; 0.3 reads as soft light on the ground. */
+	public static double gentle(double v) {
+		double t = (v - 0.45) / 0.3 + 0.5;
+		return t < 0 ? 0 : (t > 1 ? 1 : t);
 	}
 
 	// ---- grassland sward ---------------------------------------------------
@@ -483,11 +508,7 @@ public final class GroundTextures {
 		if (g > 0.97) {
 			return RAMP[CLS_GRASS][2];
 		}
-		double sh = Utils.noise2(wx + 23, wy + 47, 1.1);
-		double p = (sh - 0.30) / 0.42;
-		p = p < 0 ? 0 : (p > 1 ? 1 : p);
-		p = p < 0.33 ? 0 : (p > 0.66 ? 1 : (p - 0.33) / 0.33); // sharpen
-		return ditherRamp(CLS_GRASS, p, px, py);
+		return ditherRamp(CLS_GRASS, gentle(layered(wx + 23, wy + 47, 0.45)), px, py);
 	}
 
 	/**
@@ -675,9 +696,9 @@ public final class GroundTextures {
 	}
 
 	/**
-	 * Top-down water: a calm surface of broad shadow/base patches (coarse
-	 * noise, sharpened so patch cores stay solid and only their borders
-	 * dither) with rare 2-px sun glints near the shore. No directional
+	 * Top-down water: a calm surface of soft shadow/base patches (layered
+	 * noise, swirled so they flow like currents, handed over by a wide dither
+	 * -- {@link #gentle}) with rare 2-px sun glints near the shore. No directional
 	 * strokes -- from straight above, water has no profile to band.
 	 *
 	 * <p>{@code depth} in [0,1] is the distance-from-shore term: it pulls the
@@ -689,10 +710,7 @@ public final class GroundTextures {
 		if (depth < 0.55 && hash01(px >> 1, py, 14) > 0.992) {
 			return RAMP[CLS_WATER][2]; // sparse glint, 2 px wide, shallows only
 		}
-		double sh = Utils.noise2(wx + 31, wy + 17, 0.6);
-		double p = (sh - 0.24) / 0.44; // continuous shadow..base index
-		p = p < 0 ? 0 : (p > 1 ? 1 : p);
-		p = p < 0.33 ? 0 : (p > 0.66 ? 1 : (p - 0.33) / 0.33); // sharpen
+		double p = gentle(warped(wx + 31, wy + 17, 0.4)); // swirled: currents, not blobs
 		p -= depth * 1.7; // deeper water -> darker shades
 		if (p >= 0) {
 			return ditherRamp(CLS_WATER, p, px, py);
@@ -1200,11 +1218,7 @@ public final class GroundTextures {
 		if (hash01(px >> 1, py, 63) > 0.988) {
 			return RAMP[CLS_QUICKSAND][2]; // surfacing bubble
 		}
-		double sink = Utils.noise2(wx + 63, wy + 21, 0.8);
-		double p = (sink - 0.25) / 0.4;
-		p = p < 0 ? 0 : (p > 1 ? 1 : p);
-		p = p < 0.33 ? 0 : (p > 0.66 ? 1 : (p - 0.33) / 0.33); // sharpen
-		return ditherRamp(CLS_QUICKSAND, p, px, py);
+		return ditherRamp(CLS_QUICKSAND, gentle(layered(wx + 63, wy + 21, 0.45)), px, py);
 	}
 
 	// ---- the bog ------------------------------------------------------------
@@ -1226,9 +1240,8 @@ public final class GroundTextures {
 	}
 
 	/**
-	 * A tannin pool: the lake's own surface, in tea-black. The same broad
-	 * shadow/base patches off the same noise, sharpened the same way so the
-	 * cores stay solid and only their borders dither, and the same sparse
+	 * A tannin pool: the lake's own surface, in tea-black. The same soft,
+	 * swirled shadow/base patches off the same field, and the same sparse
 	 * 2-px glint in the highlight -- so it reads as water first and as dark
 	 * water second. No depth term: a bog pool is opaque at an inch.
 	 */
@@ -1236,11 +1249,7 @@ public final class GroundTextures {
 		if (hash01(px >> 1, py, 14) > 0.992) {
 			return RAMP[CLS_POOL][2]; // sparse glint, 2 px wide
 		}
-		double sh = Utils.noise2(wx + 31, wy + 17, 0.6);
-		double p = (sh - 0.24) / 0.44;
-		p = p < 0 ? 0 : (p > 1 ? 1 : p);
-		p = p < 0.33 ? 0 : (p > 0.66 ? 1 : (p - 0.33) / 0.33); // sharpen
-		return ditherRamp(CLS_POOL, p, px, py);
+		return ditherRamp(CLS_POOL, gentle(warped(wx + 31, wy + 17, 0.4)), px, py);
 	}
 
 	/** How far into the pool (negative tiles) and into the lake (positive)
