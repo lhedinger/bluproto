@@ -830,6 +830,11 @@ public class SimTests {
 	 * four and a half minutes or four and a half months is not.
 	 */
 	static class TheWorldKeepsOneClock extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		/** A duration in days, with the tolerance its rounding allows. */
 		private void inDays(String what, double days, double ticks) {
 			assertNear(what + " (" + String.format("%.0f", ticks) + " ticks)",
@@ -1354,6 +1359,11 @@ public class SimTests {
 	 * bill and runs out first. That is a consequence of the books, not a target.
 	 */
 	static class HowLongAFedBodyCanSprint extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		static final int WINDOW = NPC.days(3);
 		static final double SPRINT = 0.12; // three times the reference pace
 		static final double[] SIZES = { 4, 8, 20 };
@@ -2019,6 +2029,11 @@ public class SimTests {
 	 */
 	static class ABodyIsShapedByWhatItEats extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(38);
 			// One lineage, one set of markers, one size: everything the old body plan
@@ -2081,6 +2096,11 @@ public class SimTests {
 	 * collapses to the same body, at any radius a creature is drawn at.
 	 */
 	static class EveryCladeWearsEightBodies extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			for (Genome.Clade clade : Genome.Clade.values()) {
@@ -2160,6 +2180,11 @@ public class SimTests {
 	 */
 	static class EveryBodyStaysInItsCell extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			final int cell = 96;
 			final double art = cell * 0.18; // AtlasBaker's radius; the client's ART_RADIUS mirrors it
@@ -2210,6 +2235,11 @@ public class SimTests {
 	 * sun is.
 	 */
 	static class TheCreaturesAreCarvedFromTheirRamp extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			final int c = ProcCreature.NEUTRAL_COLOR, cell = 96, px = 4;
@@ -2297,6 +2327,11 @@ public class SimTests {
 	 * hole in the cover on the client and solid on the desktop.
 	 */
 	static class CoverVegetationHasVariety extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			final int A = net.hedinger.prototype.engine.GroundTextures.ART;
@@ -2424,6 +2459,11 @@ public class SimTests {
 	 * wearing a table, which is exactly what this replaced.
 	 */
 	static class TheDesertStandsCactiOfEveryAge extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			World w = net.hedinger.prototype.sim.Worlds.demo(42);
@@ -2748,6 +2788,11 @@ public class SimTests {
 	 * same things: the cadence costs no determinism.
 	 */
 	static class TheSenseClockReplays extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		private double[][] runOnce(int[] passes) {
 			seed(65);
 			World w = room(40, 40);
@@ -2871,6 +2916,11 @@ public class SimTests {
 	 */
 	static class TheSurfaceFloraIsPaintedFromRamps extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			int[] fern = { 0x14301f, 0x2c5a36, 0x4f8752 };
 			int[] thicket = { 0x1b3a16, 0x2b5422, 0x456c36 };
@@ -2933,6 +2983,11 @@ public class SimTests {
 	}
 
 	static class TheMeadowWearsFourFloras extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		/** The flora surfaceFlora picks at the given moisture, on a tile whose
 		 *  patch noise is high enough to carry a plant at all -- the bands are
 		 *  about moisture, and the patch is the separate question of whether this
@@ -3045,6 +3100,11 @@ public class SimTests {
 	 */
 	static class TheFungusBedLeavesRoomForItsCrop extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			final int A = net.hedinger.prototype.engine.GroundTextures.ART;
 			int shadow = GroundTextures.rampColor(GroundTextures.CLS_FUNGUS, 0);
@@ -3120,6 +3180,11 @@ public class SimTests {
 	 */
 	static class TheMushroomIsPaintedFromRamps extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			// Copied from render.ts: SHROOM_CAP, SHROOM_CAP_DARK, SHROOM_STEM,
 			// SHROOM_BUD, SHROOM_DEAD.
@@ -3168,6 +3233,11 @@ public class SimTests {
 	 * it; these bounds are what keeps that from coming back silently.
 	 */
 	static class TheTallAndTheDryAreOpenCover extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			final int A = net.hedinger.prototype.engine.GroundTextures.ART;
@@ -4029,6 +4099,11 @@ public class SimTests {
 	 * is a fact about this seed, not about the world's links working.
 	 */
 	static class DemoLevelsLinkSurfaceAndCave extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		private static final Tile.TileType HOLE = Tile.TileType.TYPE_HOLE;
 		private static final Tile.TileType RAMPUP = Tile.TileType.TYPE_RAMPUP;
 		private static final Tile.TileType FLOOR = Tile.TileType.TYPE_FLOOR;
@@ -4181,6 +4256,11 @@ public class SimTests {
 	 * is precisely the interesting part: one of them chose this.
 	 */
 	static class CarryingAndRidingWearDifferentBadges extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			seed(96);
@@ -4508,6 +4588,11 @@ public class SimTests {
 	 */
 	static class GenomeReactModel extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(17);
 			// A big predator: dissimilar markers to its prey, keen to hunt.
@@ -4773,6 +4858,11 @@ public class SimTests {
 	 * threshold and cost) is anchored on the adult body and so is unchanged.
 	 */
 	static class CreaturesGrowToAdultSize extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
 		/** Ticks for a body with the given adult size to finish growing. */
 		private int ticksToMature(double adultSize) {
 			seed(9);
@@ -4952,6 +5042,11 @@ public class SimTests {
 	 */
 	static class CladeIsOneConceptWithFrozenCodes extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			assertEquals("herbivore is code 0", 0, Genome.Clade.HERBIVORE.code());
 			assertEquals("predator is code 1", 1, Genome.Clade.PREDATOR.code());
@@ -4996,6 +5091,11 @@ public class SimTests {
 	 * orthogonal.
 	 */
 	static class SpeciesLabelIsDerivedNotStored extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			// A pure function of (clade, markers): same input, same label, always.
@@ -5221,6 +5321,11 @@ public class SimTests {
 	 * passes the fraction of the time the threshold says.
 	 */
 	static class AHashIsReplayableAndEven extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		@Override
 		public void run() {
 			double u = net.hedinger.prototype.engine.Hash.unit(1234L, 56L, 7);
@@ -5577,6 +5682,11 @@ public class SimTests {
 	 * the wire like every other gene.
 	 */
 	static class AFounderDrawsHowItStandsTheAir extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(37);
@@ -6416,6 +6526,11 @@ public class SimTests {
 	 */
 	static class EverySensorIsReachable extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(11);
 			java.util.Set<Integer> sensed = new java.util.HashSet<>();
@@ -6546,6 +6661,11 @@ public class SimTests {
 	 * part company the moment the constant behind it moves.
 	 */
 	static class MechanicsAreReadOffTheWorld extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			// The union of all three documentation pages (/help, /help/body,
@@ -6783,6 +6903,11 @@ public class SimTests {
 	 */
 	static class ActionGlyphsRideTheWire extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
+		@Override
 		public void run() {
 			seed(23);
 			World w = demoAtTheSizeItWasWrittenFor(23);
@@ -6880,6 +7005,11 @@ public class SimTests {
 	 */
 	static class ALineageCannotFossilise extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(9);
 			Genome line = new Genome();
@@ -6908,6 +7038,11 @@ public class SimTests {
 	 * here.
 	 */
 	static class TheEditorPutsBackWhatItTookApart extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		@SuppressWarnings("unchecked")
 		public void run() {
@@ -6972,6 +7107,11 @@ public class SimTests {
 	 */
 	static class TwoGenomesReadLikeADiff extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		@SuppressWarnings("unchecked")
 		public void run() {
 			seed(33);
@@ -7022,6 +7162,11 @@ public class SimTests {
 
 	/** Offspring inherit a mutated genome; crossover mixes two parents. */
 	static class GenomeInheritance extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(19);
@@ -7701,6 +7846,11 @@ public class SimTests {
 	 */
 	static class TheMesaCampusBuildsWholeAndEmpty extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			World w = net.hedinger.prototype.sim.BlackMesa.build(7);
 			assertEquals("four floors", 4, w.getLevels());
@@ -7998,6 +8148,11 @@ public class SimTests {
 	 */
 	static class StarvesWithoutFood extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
+		@Override
 		public void run() {
 			seed(30);
 			World w = room(5, 5);
@@ -8024,6 +8179,11 @@ public class SimTests {
 	 * inherit a mutated genome, so the lineage also drifts.
 	 */
 	static class PopulationGrowsWithFood extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		@Override
 		public void run() {
 			seed(31);
@@ -8153,6 +8313,11 @@ public class SimTests {
 	 */
 	static class BrainMemoryIsDeterministic extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
+		@Override
 		public void run() {
 			seed(60);
 			int[][] prog = {
@@ -8186,6 +8351,11 @@ public class SimTests {
 	 * by their lengths, so over equal ticks the short brain counts far higher.
 	 */
 	static class BrainLengthSetsThoughtRate extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(61);
@@ -8230,6 +8400,11 @@ public class SimTests {
 	 * {@code Brain.child} for what it did to a sexual grazer's calf.
 	 */
 	static class BrainHeredityCrossesAndMutates extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(62);
@@ -8753,6 +8928,11 @@ public class SimTests {
 	 * and a live sense do not.
 	 */
 	static class AListingMarksRetiredSlots extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			Brain b = new Brain(new int[][] {
@@ -9745,6 +9925,11 @@ public class SimTests {
 	 * {@code ticking()} tells the truth afterwards.
 	 */
 	static class AThrownTickStopsTheWorldLoudly extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		/** A world that fails on its nth tick, the way a real one fails: from
 		 *  inside think(), on the sim thread, with nobody catching it. */
 		private static final class FailingWorld extends World {
@@ -10314,6 +10499,11 @@ public class SimTests {
 	 * to agree they are one mass for the join to disappear.
 	 */
 	static class RockOwnsTheRampCutIntoIt extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		/** The tilecode digit for the neighbour at {@code (dx, dy)}: the
 		 *  3x3 keypad 123/405/678 the autotiler is written in. */
 		private static char digit(int dx, int dy) {
@@ -10729,6 +10919,11 @@ public class SimTests {
 	 * floors put none back after a wipe.
 	 */
 	static class TheWorldSeedsOnlyProgramMinds extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		private static int networks(World w) {
 			int n = 0;
 			for (Entity e : w.getEntities()) {
@@ -10799,6 +10994,11 @@ public class SimTests {
 	 * thousand ticks. An assertion that cannot fire proves nothing.
 	 */
 	static class MindedCohortSustainedBySteward extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		private int countMinded(World w) {
 			int c = 0;
 			for (Entity e : w.getEntities()) {
@@ -10923,6 +11123,11 @@ public class SimTests {
 	 */
 	static class AFounderDrawsItsPace extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(17);
 			double lo = Double.MAX_VALUE, hi = 0;
@@ -10951,6 +11156,11 @@ public class SimTests {
 	 * starts again at 0 and steps over any id still alive.
 	 */
 	static class AnIdIsASpawnCount extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		@Override
 		public void run() {
 			World w = room(12, 12);
@@ -10989,6 +11199,11 @@ public class SimTests {
 	 * own reach, which xenophobia shrinks.
 	 */
 	static class FoundersAreGreyAndColourIsDrift extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(71);
@@ -11075,6 +11290,11 @@ public class SimTests {
 
 	static class TheRunnerReportsItsWorstStall extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
+		@Override
 		public void run() {
 			net.hedinger.prototype.sim.SimulationRunner r = new net.hedinger.prototype.sim.SimulationRunner(
 					net.hedinger.prototype.sim.Worlds.demo(5, 32, 24));
@@ -11099,6 +11319,11 @@ public class SimTests {
 	}
 
 	static class AWorldSurvivesADeploy extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		@Override
 		public void run() {
 			seed(61);
@@ -11252,6 +11477,11 @@ public class SimTests {
 	 */
 	static class ASkipsZeroIsABand extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			int[][] gate = {
 					{ Brain.SET, 1, 9, 0 }, // R1 = 1
@@ -11285,6 +11515,11 @@ public class SimTests {
 	 */
 	static class TheCarryPassesTheLastResultOn extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			int[][] prog = {
 					{ Brain.SENSE, 3, 0, 0 }, // R3 = 0.5, and so is the carry
@@ -11310,6 +11545,11 @@ public class SimTests {
 	 * and the opcodes every living genome already carries keep their meaning.
 	 */
 	static class ASkipCanCompare extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			for (int op : new int[] { Brain.SKIPGT, Brain.SKIPLT }) {
@@ -11346,6 +11586,11 @@ public class SimTests {
 	 * pool, skip, move -- and a random line anywhere in them lost it.
 	 */
 	static class SeekingWaterIsOneLine extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			for (double thirst : new double[] { 0.2, 0.5, 0.8, 0.9 }) {
@@ -11455,6 +11700,11 @@ public class SimTests {
 	 */
 	static class AFounderCarriesItsSeedThroughNoise extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(23);
 			Genome.Clade[] clades = Genome.Clade.values();
@@ -11516,6 +11766,11 @@ public class SimTests {
 	 * hundred steps is what it does. Nine in ten forage, and nine in ten flee.
 	 */
 	static class AFounderForagesThroughItsNoise extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		/** The share of founders whose seek, most of the time, is {@code want}. */
 		private double share(boolean threat, int wantClass, boolean wantToward) {
 			seed(151);
@@ -11573,6 +11828,11 @@ public class SimTests {
 	 * hitch-hiker that closes on what is bigger than itself and never drinks.
 	 */
 	static class AReseedIsAFounderNotAChampion extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		private static final int SAMPLES = 200;
 		private static final double[] SURVIVOR = { 0.90, 0.10, 0.10 };
 		/** A routine reseed's mutation step, the old rule's signature. */
@@ -11973,6 +12233,11 @@ public class SimTests {
 	 * plateau for some reason having nothing to do with the meal.
 	 */
 	static class AttackingAndEatingSatesAHunter extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
 		/** A mind that does one thing: bite whatever is in reach. */
 		private static Brain biter() {
 			return new Brain(new int[][] {
@@ -12833,6 +13098,11 @@ public class SimTests {
 	 */
 	static class AFounderPricesTheChildhoodItPaysFor extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(77);
 			// Size AND pace are pinned, and the three cases span the founder band
@@ -13149,6 +13419,11 @@ public class SimTests {
 	}
 
 	static class SeedingLandsInClusters extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		private static java.util.List<TestNPC> living(World w, Genome.Clade clade) {
 			java.util.List<TestNPC> out = new java.util.ArrayList<>();
 			for (Entity e : w.getEntities()) {
@@ -13388,6 +13663,11 @@ public class SimTests {
 	 */
 	static class StarterBrainedForagerFeedsItself extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
+		@Override
 		public void run() {
 			seed(91);
 			World w = room(24, 24);
@@ -13435,6 +13715,11 @@ public class SimTests {
 	 */
 	static class BrainInheritedThroughReproduction extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(64);
 			Genome pa = new Genome();
@@ -13463,6 +13748,11 @@ public class SimTests {
 	 * diversify away from the single founder mind.
 	 */
 	static class BrainedPopulationDiversifies extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		@Override
 		public void run() {
 			seed(65);
@@ -13536,6 +13826,11 @@ public class SimTests {
 	 * emerges. The mind's own heredity (Brain crossover/mutation) does the varying.
 	 */
 	static class EvolutionDiscoversForaging extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		// G=40: with the actuator vector grown (grab/attach added), random founders
 		// start weaker -- more operands land on the new no-op-for-foraging slots --
 		// so discovery needs a few more generations. At 40 it is robust across
@@ -14612,6 +14907,11 @@ public class SimTests {
 	 */
 	static class TheGorgeSwallowsARiver extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			int worlds = 0, withFall = 0, pools = 0;
 			// Ten worlds, not five: where the gorge lands is a draw, and a change
@@ -14662,6 +14962,11 @@ public class SimTests {
 	 * one connected place.
 	 */
 	static class ASpringFallsOffTheTable extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			int withSpring = 0, brooks = 0;
@@ -14722,6 +15027,11 @@ public class SimTests {
 	 * stream is not the one its seed names.
 	 */
 	static class EveryRiverRisesAtASpring extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			int ground = 0, sky = 0;
@@ -14797,6 +15107,11 @@ public class SimTests {
 	 */
 	static class ATableRiverStepsDownToThePlain extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			int onward = 0, landings = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
@@ -14860,6 +15175,11 @@ public class SimTests {
 	 * is about one in eight. Single-threaded, over the scenario seeds.
 	 */
 	static class ALakeDrawsInTheRiversNearIt extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		private static boolean still(World w, int x, int y, int z) {
 			Tile.TileType t = w.getTile(x, y, z).getType();
 			return (t == Tile.TileType.TYPE_WATER || t == Tile.TileType.TYPE_SHALLOWS) && w.getFlow(x, y, z) == 0;
@@ -14969,6 +15289,11 @@ public class SimTests {
 	 * each other.
 	 */
 	static class StationOpeningsAreRaggedBlobs extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			String[][] layouts = net.hedinger.prototype.sim.Worlds.stationLayouts();
@@ -15085,6 +15410,11 @@ public class SimTests {
 	 */
 	static class AStationStandsByRockAndAwayFromWater extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			int stations = 0, byRock = 0, byWater = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
@@ -15134,6 +15464,11 @@ public class SimTests {
 	 */
 	static class OpenGroundVariesInSoftPatches extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			int[] classes = { GroundTextures.CLS_STONE, GroundTextures.CLS_SOIL, GroundTextures.CLS_MUD };
 			for (int cls : classes) {
@@ -15178,6 +15513,11 @@ public class SimTests {
 	 */
 	static class EveryArtSectionHasATopic extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			String art, topics;
 			try {
@@ -15208,6 +15548,11 @@ public class SimTests {
 	 * the bake never sees. Reads {@code client/src/minerals.ts}.
 	 */
 	static class TheLiveMagmaIsPaintedFromItsRamp extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			String src;
@@ -15240,6 +15585,11 @@ public class SimTests {
 	 * draw every river flowing the wrong way with nothing else to say so.
 	 */
 	static class TheMovingWaterIsPaintedFromItsRamps extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			String src;
@@ -15317,6 +15667,11 @@ public class SimTests {
 	 * a pure function of the ground.
 	 */
 	static class LargeFloraStandsOnItsGround extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			java.util.Map<Flora.Kind, java.util.Set<Tile.TileType>> ground = new java.util.EnumMap<>(Flora.Kind.class);
@@ -15412,6 +15767,11 @@ public class SimTests {
 	 */
 	static class TheFloraIsPaintedFromRamps extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			String src;
 			try {
@@ -15464,6 +15824,11 @@ public class SimTests {
 	 *  exactly one group of the index, and every topic in the index has a section. */
 	static class TheReferenceIsOnePagePerTopic extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			java.util.Set<String> ids = new java.util.LinkedHashSet<>();
 			for (java.util.Map<String, Object> sec : net.hedinger.prototype.sim.Mechanics.allSections()) {
@@ -15485,6 +15850,11 @@ public class SimTests {
 	}
 
 	static class TheBodyScanIsPaintedFromRamps extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			String src;
@@ -15553,6 +15923,11 @@ public class SimTests {
 	 */
 	static class TheWaterGlintsAreTheRampsHighlights extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			// Copied from render.ts: GLINT_WATER, GLINT_SHALLOWS.
 			int water = 0x3172b0, shallows = 0x63becd;
@@ -15589,6 +15964,11 @@ public class SimTests {
 	 * the only bog tiles that grow anything, and the mat is drawn as moss.
 	 */
 	static class TheWetlandGrowsABog extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			java.util.EnumSet<Tile.TileType> bog = java.util.EnumSet.of(Tile.TileType.TYPE_PEAT,
@@ -15647,6 +16027,11 @@ public class SimTests {
 	 * borrows its stalks from.
 	 */
 	static class TheBogIsPaintedFromTheWetGroundItHas extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			final int A = GroundTextures.ART;
@@ -16188,6 +16573,11 @@ public class SimTests {
 	 * a snapshot twice without ticking yields the same capture (observing the
 	 * world never perturbs it). */
 	static class SnapshotStreamDeterministic extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		private long[] stream(long seed, int ticks) {
 			net.hedinger.prototype.sim.SimulationRunner r =
 					new net.hedinger.prototype.sim.SimulationRunner(net.hedinger.prototype.sim.Worlds.demo(seed));
@@ -16222,6 +16612,11 @@ public class SimTests {
 	 * world of the same seed ends bit-identical — the invariant that lets web
 	 * viewers meddle without breaking reproducibility. */
 	static class CommandLogReplayReproduces extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		@Override
 		public void run() {
 			net.hedinger.prototype.sim.SimulationRunner live =
@@ -16434,6 +16829,11 @@ public class SimTests {
 
 	/** The same seed and script produce the exact same end state. */
 	static class SameSeedSameOutcome extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		private double[] runOnce() {
 			seed(7);
 			World w = room(10, 10);
@@ -16773,6 +17173,11 @@ public class SimTests {
 	 */
 	static class TheSkyIsMostlyEmptyAndNothingFloats extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
 				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
@@ -16867,6 +17272,11 @@ public class SimTests {
 	 * reads it, as it reads any pit, which open air never did.
 	 */
 	static class AMesaEndsInACliff extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
@@ -16970,6 +17380,11 @@ public class SimTests {
 	 */
 	static class TheWorldRemembersItsBirths extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
+		@Override
 		public void run() {
 			World w = net.hedinger.prototype.sim.Worlds.demo(7, 64, 44);
 			net.hedinger.prototype.engine.World.Birth birth = null;
@@ -17010,6 +17425,11 @@ public class SimTests {
 	}
 
 	static class TheRavineIsCutButTheWorldHolds extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
@@ -17150,6 +17570,11 @@ public class SimTests {
 	 * and only a stair prevents it.
 	 */
 	static class EveryCavernHasAStairOutOfIt extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		/** Below this a cavern is a pocket, not a room, and worldgen leaves it
 		 *  to the reseal — the same floor Worlds uses to decide. */
 		private static final int WORTH_A_STAIR = 20;
@@ -17224,6 +17649,11 @@ public class SimTests {
 	 */
 	static class AStairIsOneSlopeSeenFromBothFloors extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42, 415 }) {
 				audit("demo " + s, net.hedinger.prototype.sim.Worlds.demoTerrain(s));
@@ -17275,6 +17705,11 @@ public class SimTests {
 	 */
 	static class TheUnderdarksStairsFaceEveryWay extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
 				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
@@ -17302,6 +17737,11 @@ public class SimTests {
 	 * walk on where nothing grows. Both lie in the underdark alone.
 	 */
 	static class TheDeepGrowsLichenAndDriesToSalt extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
@@ -17351,6 +17791,11 @@ public class SimTests {
 	 * surface, and most of the underdark stays ground to walk.
 	 */
 	static class TheUnderdarkRunsHot extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
@@ -17426,6 +17871,11 @@ public class SimTests {
 	 */
 	static class TheEscarpmentIsClimbedAllAlongItsLength extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
 				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
@@ -17492,6 +17942,11 @@ public class SimTests {
 
 	static class DemoWorldFullyConnected extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			long[] seeds = { 1, 7, 9, 25, 36, 42, 100, 777 };
 			// The three small sizes, and the one that ships: a facility that
@@ -17526,6 +17981,11 @@ public class SimTests {
 	 * cullable citizens, so one injection must not let the population run away.
 	 */
 	static class InjectedCreatureSurvivesPopulationCeiling extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		@Override
 		public void run() {
 			seed(11);
@@ -17647,6 +18107,11 @@ public class SimTests {
 	 */
 	static class GenomeSavefileRoundTrips extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(7);
 			Genome g = new Genome();
@@ -17764,6 +18229,11 @@ public class SimTests {
 	 */
 	static class GeneSchemaOwnsHeredity extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(140);
 			var genes = net.hedinger.prototype.entities.GeneSchema.genes();
@@ -17830,6 +18300,11 @@ public class SimTests {
 	 */
 	static class ExpressionImposesTheCladeEveryGeneration extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
 		public void run() {
 			seed(142);
 
@@ -17888,6 +18363,11 @@ public class SimTests {
 	 * a diet dispatch in another, nothing checking they agreed).
 	 */
 	static class TheNicheCardIsTheCladesData extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(143);
@@ -18091,6 +18571,11 @@ public class SimTests {
 	 * whatever a lineage picks the books still balance.
 	 */
 	static class LifeHistoryIsAStrategy extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		@Override
 		public void run() {
 			seed(146);
@@ -18471,6 +18956,11 @@ public class SimTests {
 	 * metabolism now buys appetite, not offspring.
 	 */
 	static class EnergyIsFoodBacked extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
 		@Override
 		public void run() {
 			seed(101);
@@ -18983,6 +19473,11 @@ public class SimTests {
 	 * collapsed, which is the reason a lineage would not want to live there.
 	 */
 	static class MilkIsAMealTheCalfIsBornDigesting extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
 		private static Genome line(double milk, double sexuality) {
 			Genome g = new Genome();
 			g.size = 10;
@@ -19934,6 +20429,11 @@ public class SimTests {
 	 */
 	static class ASoundRidesTheWire extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
+		@Override
 		public void run() {
 			seed(105);
 			World w = room(8, 8);
@@ -19965,6 +20465,11 @@ public class SimTests {
 	 * at build time) refuse to pretend they are editable.
 	 */
 	static class TuningRidesTheCommandLog extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.DETERMINISM;
+		}
+
 		@Override
 		public void run() {
 			seed(104);
@@ -20355,6 +20860,11 @@ public class SimTests {
 	 */
 	static class TheFoundersBudAndCanLearnToCourt extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
+		@Override
 		public void run() {
 			int[] pack = new int[3], herd = new int[3]; // budders, courters, within 0.1 of the line
 			for (long seed : new long[] { 42, 1, 3, 7, 25 }) {
@@ -20421,6 +20931,11 @@ public class SimTests {
 	 * reach -- one recipe, both ways in.
 	 */
 	static class AFounderLandsWithinReachOfItsFood extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		private static double price(Genome g) {
 			double cap = NPC.GLYCOGEN_PER_MASS * g.size / NPC.REF_SIZE;
 			return Math.min(0.9, TestNPC.endowmentCost(g.size, g) / cap); // the gene's own ceiling
@@ -21422,6 +21937,11 @@ public class SimTests {
 	 * tax rather than a sentence.
 	 */
 	static class AParasiteDrinksOnlyWhatItHasRoomFor extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
 		private static Genome host(double size, double speed) {
 			Genome g = new Genome();
 			g.size = size;
@@ -21611,6 +22131,11 @@ public class SimTests {
 	 */
 	static class TheStewardPutsParasitesBack extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
+		@Override
 		public void run() {
 			seed(29);
 			World w = demoAtTheSizeItWasWrittenFor(29);
@@ -21654,6 +22179,11 @@ public class SimTests {
 	 * generation zero, under the species it landed as.
 	 */
 	static class TheWardenSignsItsFounders extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.POPULATION;
+		}
+
 		@Override
 		public void run() {
 			seed(29);
@@ -21822,6 +22352,11 @@ public class SimTests {
 	 * starving out as the cause on this timeline).
 	 */
 	static class DehydrationWearsABodyDown extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
 		@Override
 		public void run() {
 			seed(94);
@@ -22550,6 +23085,11 @@ public class SimTests {
 	 */
 	static class SeededWorldBerthsTheDroneRank extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			seed(415);
 			World w = net.hedinger.prototype.sim.Worlds.demo(415);
@@ -22592,6 +23132,11 @@ public class SimTests {
 	 * in. A berth is a place to stand, not a place to pass through.
 	 */
 	static class EveryDroneInTheRankHasItsOwnPad extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
@@ -22706,6 +23251,11 @@ public class SimTests {
 	 */
 	static class TheWorksAreTheRoomsThatWereDrawn extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
 		public void run() {
 			int floors = 0;
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
@@ -22819,6 +23369,11 @@ public class SimTests {
 	 * it, and it looked like two unrelated pipes rather than a plant.
 	 */
 	static class TheReactorLoopIsClosed extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
 		@Override
 		public void run() {
 			int loops = 0;
@@ -22999,6 +23554,11 @@ public class SimTests {
 	 */
 	static class TrackAutotilesItsOwnGeometry extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			seed(425);
 			World w = room(20, 14);
@@ -23107,6 +23667,11 @@ public class SimTests {
 	 */
 	static class TheDroneIsDrawnOnTheArtPixelLattice extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			// Every heading resolves to a stamp of art-pixel cells, and every
 			// cell is one of the four sanctioned marks. Nothing continuous,
@@ -23138,6 +23703,11 @@ public class SimTests {
 	}
 
 	static class EveryHeadingIsLitFromTheNorth extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		/** Marks that carry lighting. The checker's black and the pylon iron do
 		 *  not: a hazard marking is a marking, and the ground painters do not
 		 *  shade theirs either. */
@@ -23206,6 +23776,11 @@ public class SimTests {
 
 	static class TheDroneWearsTheFacilitysOwnYellow extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			// Materials borrow existing families so built things sit in the same
 			// world as grown things (section 2). The drone is facility
@@ -23247,6 +23822,11 @@ public class SimTests {
 
 	static class TheDroneIsWiderAcrossThanItIsLong extends Scenario {
 		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
+		@Override
 		public void run() {
 			// The one shape rule worth pinning: a sentinel is a cross, an
 			// aircraft is a dart. Two earlier drafts failed here — swept fins
@@ -23270,6 +23850,11 @@ public class SimTests {
 	}
 
 	static class BothRenderersDrawTheSameDrone extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		/** The stamp literals out of the client's render.ts, by name. */
 		private static java.util.List<String> stampIn(String src, String name) {
 			int at = src.indexOf("const " + name + " = [");
@@ -23340,6 +23925,11 @@ public class SimTests {
 	}
 
 	static class TheDroneKeepsItsSizeWhenItTurns extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		/** Hull extent along the body's own axis and across it, in art-pixels.
 		 *  For the cardinal those are just rows and columns; for the diagonal
 		 *  they are the forty-five degree axes, which is the only frame in
@@ -23454,6 +24044,11 @@ public class SimTests {
 	}
 
 	static class TheDroneFacesWhereItIsGoing extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		@Override
 		public void run() {
 			// Eight distinct headings, and the bucket maths lands each compass
@@ -23784,6 +24379,11 @@ public class SimTests {
 	}
 
 	static class TheLoadersArtHoldsUpToTheChecklist extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RENDERING;
+		}
+
 		private static boolean shaded(char c) {
 			return c == 'H' || c == 'M' || c == 'I' || c == 'h' || c == 'm' || c == 'd';
 		}
@@ -24289,14 +24889,26 @@ public class SimTests {
 		// Behaviour tests render clean: no decorative grass/shrubs cluttering the
 		// subject (scenario worlds are fully fertile, so foliage would blanket them).
 		net.hedinger.prototype.engine.RenderFx.foliage = false;
+		// One argument: a scenario's name, or kind=<kind> for every scenario of
+		// that kind (./gradlew :engine:simTest --args=kind=behaviour).
+		Scenario.Kind only = null;
+		if (args.length > 0 && args[0].startsWith("kind=")) {
+			only = Scenario.Kind.valueOf(args[0].substring(5).toUpperCase(java.util.Locale.ROOT));
+		}
+		java.util.Map<Scenario.Kind, long[]> byKind = new java.util.EnumMap<>(Scenario.Kind.class);
 		for (Scenario s : all()) {
-			if (args.length > 0 && !s.name().equalsIgnoreCase(args[0])) {
+			if (only != null ? s.kind() != only
+					: args.length > 0 && !s.name().equalsIgnoreCase(args[0])) {
 				continue;
 			}
 			long t0 = System.nanoTime();
+			long[] k = byKind.computeIfAbsent(s.kind(), x -> new long[2]);
+			k[0]++;
 			try {
 				s.run();
-				System.out.printf("PASS  %-28s (%.0f ms)%n", s.name(), (System.nanoTime() - t0) / 1e6);
+				long ns = System.nanoTime() - t0;
+				k[1] += ns;
+				System.out.printf("PASS  %-28s (%.0f ms)%n", s.name(), ns / 1e6);
 				passed++;
 			} catch (AssertionError e) {
 				System.out.printf("FAIL  %-28s %s%n", s.name(), e.getMessage());
@@ -24308,6 +24920,10 @@ public class SimTests {
 			}
 		}
 		System.out.println("----");
+		for (java.util.Map.Entry<Scenario.Kind, long[]> e : byKind.entrySet()) {
+			System.out.printf(java.util.Locale.ROOT, "%-12s %4d scenarios  %6.1f s%n",
+					e.getKey().name().toLowerCase(java.util.Locale.ROOT), e.getValue()[0], e.getValue()[1] / 1e9);
+		}
 		System.out.println(passed + " passed, " + failed + " failed");
 		if (failed > 0) {
 			System.exit(1);
