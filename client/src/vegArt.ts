@@ -423,47 +423,11 @@ function drawFlora(kind: VegKind, stage: number, variant: number, p: Px): void {
     return;
   }
   if (kind === 'wildflowers') {
-    // Trefoil leaves and a few blades, so it is still meadow; then the blooms
-    // it puts up once grown -- a stalk with a two-pixel head, red or cream.
-    const leaves = [0, 0, 2, 3, 3, 4][stage];
-    for (let i = 0; i < leaves; i++) {
-      const bx = 1 + Math.floor(rnd(i) * 9), by = 2 + Math.floor(rnd(i + 10) * 8);
-      p(bx, by, GRASS_BLADE[2]); p(bx + 1, by, GRASS_BLADE[1]);
-      p(bx, by + 1, GRASS_BLADE[1]); p(bx + 1, by + 1, GRASS_BLADE[0]);
-    }
-    const tufts = [0, 0, 2, 2, 3, 3][stage];
-    for (let i = 0; i < tufts; i++) {
-      const bx = 1 + Math.floor(rnd(i + 60) * 10), by = 3 + Math.floor(rnd(i + 70) * 8);
-      p(bx, by, GRASS_BLADE[1]); p(bx, by - 1, GRASS_BLADE[1]);
-    }
-    // Blooms from stage 3: the mid meadow tops out at 4, so a ladder that
-    // flowered only at the top would never flower.
-    const heads = [0, 0, 0, 1, 2, 3][stage];
-    for (let i = 0; i < heads; i++) {
-      const bx = 2 + Math.floor(rnd(i + 20) * 8), by = 4 + Math.floor(rnd(i + 30) * 6);
-      p(bx, by, GRASS_BLADE[0]); p(bx, by - 1, GRASS_BLADE[1]);
-      const col = rnd(i + 40) > 0.6 ? BLOOM_CREAM : BLOOM;
-      p(bx, by - 2, col); p(bx + 1, by - 2, col);
-    }
+    wildflowerClumps(stage, variant, p, rnd);
     return;
   }
   if (kind === 'heather') {
-    // Low woody mounds: three wide, two tall, lit on top and sunk below, on a
-    // stem with its contact shadow; in flower once grown.
-    // The dry margin's crop rarely climbs past stage 3, so that is where
-    // heather has to be in flower, or the live world never sees it bloom.
-    const n = [0, 0, 1, 2, 3, 3][stage];
-    for (let i = 0; i < n; i++) {
-      const bx = 1 + Math.floor(rnd(i) * 8), by = 2 + Math.floor(rnd(i + 10) * 7);
-      p(bx, by, THICKET[2]); p(bx + 1, by, THICKET[2]); p(bx + 2, by, THICKET[1]);
-      p(bx, by + 1, THICKET[1]); p(bx + 1, by + 1, THICKET[0]); p(bx + 2, by + 1, THICKET[0]);
-      p(bx + 1, by + 2, STEM);
-      p(bx + 1, by + 3, SHADE);
-      if (stage >= 3 && (stage >= 4 || rnd(i + 20) > 0.4)) {
-        p(bx + 1, by - 1, BLOOM);
-        if (stage === 5) p(bx + 2, by - 1, BLOOM);
-      }
-    }
+    heatherCarpet(stage, variant, p, rnd);
     return;
   }
   // moss: cushions by a per-stage plan, then a lichen fleck or two. Rocky
@@ -483,6 +447,63 @@ function drawFlora(kind: VegKind, stage: number, variant: number, p: Px): void {
   });
   for (let i = 0; i < stage - 1; i++) {
     p(1 + Math.floor(rnd(i + 30) * 10), 1 + Math.floor(rnd(i + 40) * 10), LICHEN);
+  }
+}
+
+/** The jittered 3x3 lattice the tussocks use: the i-th place of a tile, per
+ *  variant, so a field of clumps never lines up in rows. */
+function latticeSpot(i: number, variant: number, rnd: (n: number) => number): [number, number] {
+  const cx = (i * 5 + variant * 3) % 3, cy = (i * 2 + variant) % 3;
+  return [cx * 4 + Math.floor(rnd(i + 50) * 3), cy * 4 + Math.floor(rnd(i + 59) * 3)];
+}
+
+/** Flower clumps: heads (r, or c for cream), lit leaves (l), leaf (b), stem
+ *  foot (s). One head, a pair, and a wide pair. */
+const FLOWER_CLUMPS = [['.r.', 'lbl', '.s.'], ['r.c', 'lbl', '.s.'], ['r.r.', 'lblb', '.ss.']];
+
+/**
+ * Wildflowers in clumps over the meadow's carpet. The carpet runs a stage
+ * behind, since the flowers take the room; the clumps sit on the tussocks'
+ * jittered lattice, one at stage 2 to four at 5, in the bloom red or cream.
+ * Loose single blooms, today's drawing until now, read as confetti on the
+ * sward; a clump of heads and leaves reads as a plant.
+ */
+function wildflowerClumps(stage: number, variant: number, p: Px, rnd: (n: number) => number): void {
+  meadowCarpet(p, Math.max(2, stage - 1), variant);
+  const plan = [[], [], [0], [0, 1], [1, 0, 2], [2, 1, 0, 1]][stage];
+  plan.forEach((f, i) => {
+    const [x, y] = latticeSpot(i, variant, rnd);
+    const head = rnd(i + 80) > 0.4 ? BLOOM : BLOOM_CREAM, form = FLOWER_CLUMPS[f], mirror = rnd(i + 70) > 0.5;
+    for (let j = 0; j < form.length; j++) {
+      for (let k = 0; k < form[j].length; k++) {
+        const c = form[j][mirror ? form[j].length - 1 - k : k];
+        if (c === '.') continue;
+        p(x + k, y + j, c === 'r' ? head : c === 'c' ? BLOOM_CREAM : c === 'l' ? GRASS_BLADE[2]
+          : c === 'b' ? GRASS_BLADE[1] : GRASS_FOOT);
+      }
+    }
+  });
+}
+
+/**
+ * Heather as a low carpet: the thicket green in short upright marks on every
+ * other row, denser each stage, with a dark foot; and its bloom red dotted in
+ * pairs from stage 3. The dry margin it grows on rarely passes stage 3, so the
+ * carpet's density carries the crop and the blooms say "heather". The mounds
+ * it replaced read as separate shrubs, not a heath.
+ */
+function heatherCarpet(stage: number, variant: number, p: Px, rnd: (n: number) => number): void {
+  const dens = [0, 0, 0.12, 0.2, 0.3, 0.4][stage];
+  for (let j = 1; j < 12; j += 2) {
+    for (let i = 0; i < 12; i++) {
+      if (hash01(i + variant * 13, j + variant * 7, 71) >= dens) continue;
+      p(i, j, THICKET[1]); p(i, j - 1, THICKET[2]); p(i, j + 1, THICKET[0]);
+    }
+  }
+  const blooms = [0, 0, 0, 1, 2, 4][stage];
+  for (let k = 0; k < blooms; k++) {
+    const x = 1 + Math.floor(rnd(k + 20) * 10), y = 1 + Math.floor(rnd(k + 30) * 10);
+    p(x, y, BLOOM); p(x + 1, y + 1, BLOOM);
   }
 }
 
