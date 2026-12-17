@@ -11198,6 +11198,44 @@ public class SimTests {
 	 * two creatures pair only when each finds the other's colour within its
 	 * own reach, which xenophobia shrinks.
 	 */
+	/**
+	 * The worldgen scenarios share one build of each seed's terrain
+	 * ({@link SimTests#sharedTerrain}). A shared world is the same world only
+	 * while nothing writes to it, and a scenario draws the same numbers after
+	 * a shared hit as after its own build. A write is refused at the next
+	 * hit, loudly, not left to change what the next scenario reads.
+	 */
+	static class TheSharedTerrainIsReadOnly extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
+		public void run() {
+			long seed = 42;
+			net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+			double built = net.hedinger.prototype.engine.Utils.random();
+			World w = sharedTerrain(seed);
+			double shared = net.hedinger.prototype.engine.Utils.random();
+			assertTrue("a shared hit leaves the random stream where a build leaves it", built == shared);
+			assertTrue("and the same seed gives the same world", sharedTerrain(seed) == w);
+
+			Tile t = w.getTile(10, 10, w.getSurfaceZ());
+			Tile.TileType was = t.getType();
+			w.setTile(10, 10, w.getSurfaceZ(), was == Tile.TileType.TYPE_WALL ? Tile.TileType.TYPE_FLOOR : Tile.TileType.TYPE_WALL);
+			boolean refused = false;
+			try {
+				sharedTerrain(seed);
+			} catch (AssertionError e) {
+				refused = true;
+			}
+			assertTrue("a write to the shared world is refused at the next hit", refused);
+			assertTrue("and the next hit builds it again, unchanged", sharedTerrain(seed) != w
+					&& sharedTerrain(seed).getTile(10, 10, w.getSurfaceZ()).getType() == was);
+		}
+	}
+
 	static class FoundersAreGreyAndColourIsDrift extends Scenario {
 		@Override
 		public Kind kind() {
@@ -14919,7 +14957,7 @@ public class SimTests {
 			// fall after the station openings grew, though over 26 seeds the rate
 			// stayed where it was (21 against 22).
 			for (long seed = 1; seed <= 10; seed++) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+				World w = sharedTerrain(seed);
 				int z = w.getSurfaceZ(), lips = 0, landed = 0;
 				for (int y = 1; y < w.getRows() - 1; y++) {
 					for (int x = 1; x < w.getColums() - 1; x++) {
@@ -14971,7 +15009,7 @@ public class SimTests {
 		public void run() {
 			int withSpring = 0, brooks = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+				World w = sharedTerrain(seed);
 				int s = w.getSurfaceZ(), lips = 0;
 				for (int z = s + 1; z < w.getLevels(); z++) {
 					for (int y = 1; y < w.getRows() - 1; y++) {
@@ -15037,7 +15075,7 @@ public class SimTests {
 			int ground = 0, sky = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
 				for (int size = 0; size < 2; size++) {
-					World w = size == 0 ? net.hedinger.prototype.sim.Worlds.demoTerrain(seed)
+					World w = size == 0 ? sharedTerrain(seed)
 							: net.hedinger.prototype.sim.Worlds.demoTerrain(seed, 96, 120);
 					String at = "seed " + seed + (size == 0 ? "" : " (small)");
 					java.util.List<Integer> nowhere = net.hedinger.prototype.sim.Worlds.risingNowhere(w);
@@ -15116,7 +15154,7 @@ public class SimTests {
 			int onward = 0, landings = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
 				for (int size = 0; size < 2; size++) {
-					World w = size == 0 ? net.hedinger.prototype.sim.Worlds.demoTerrain(seed)
+					World w = size == 0 ? sharedTerrain(seed)
 							: net.hedinger.prototype.sim.Worlds.demoTerrain(seed, 96, 120);
 					String at = "seed " + seed + (size == 0 ? "" : " (small)");
 					int s = w.getSurfaceZ(), cols = w.getColums(), rows = w.getRows();
@@ -15189,7 +15227,7 @@ public class SimTests {
 		public void run() {
 			int near = 0, past = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+				World w = sharedTerrain(seed);
 				int z = w.getSurfaceZ(), cols = w.getColums(), rows = w.getRows();
 				// The lakes: still water nine tiles or more together.
 				boolean[] lake = new boolean[cols * rows];
@@ -15418,7 +15456,7 @@ public class SimTests {
 		public void run() {
 			int stations = 0, byRock = 0, byWater = 0;
 			for (long seed : new long[] { 1, 3, 7, 25, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+				World w = sharedTerrain(seed);
 				int s = w.getSurfaceZ(), cols = w.getColums(), rows = w.getRows();
 				for (int y = 0; y < rows; y++) {
 					for (int x = 0; x < cols; x++) {
@@ -15692,7 +15730,7 @@ public class SimTests {
 			java.util.Set<Flora.Kind> seen = java.util.EnumSet.noneOf(Flora.Kind.class);
 			int[] stages = new int[Flora.STAGES];
 			for (long seed : new long[] { 1, 7, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+				World w = sharedTerrain(seed);
 				int z = w.getSurfaceZ();
 				java.util.List<Flora> fs = w.flora(z);
 				assertGreater("seed " + seed + ": the surface grows its trees and shrubs", fs.size(), 300);
@@ -15978,7 +16016,7 @@ public class SimTests {
 			// escarpment now, and a wetland under three storeys of rock grows
 			// no bog, which is right and not what this scenario is about.
 			for (long seed : new long[] { 2, 7, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+				World w = sharedTerrain(seed);
 				int z = w.getSurfaceZ();
 				java.util.EnumMap<Tile.TileType, Integer> n = new java.util.EnumMap<>(Tile.TileType.class);
 				int wild = 0;
@@ -17180,7 +17218,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				World w = sharedTerrain(s);
 				int cols = w.getColums(), rows = w.getRows();
 				int surf = w.getSurfaceZ();
 				assertTrue("seed " + s + ": the sky sits above the ground", w.getLevels() - 1 > surf);
@@ -17433,7 +17471,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				World w = sharedTerrain(s);
 				int z = w.getSurfaceZ(); // the ravine is cut into the GROUND, not the top index
 				int cols = w.getColums(), rows = w.getRows();
 				java.util.List<int[]> gorge = largestHoleBlob(w, z);
@@ -17582,7 +17620,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 1, 9, 42, 415, 777 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				World w = sharedTerrain(s);
 				int cols = w.getColums(), rows = w.getRows();
 				boolean[][] seen = new boolean[cols][rows];
 				int withStair = 0, without = 0;
@@ -17656,7 +17694,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42, 415 }) {
-				audit("demo " + s, net.hedinger.prototype.sim.Worlds.demoTerrain(s));
+				audit("demo " + s, sharedTerrain(s));
 			}
 			audit("campus", net.hedinger.prototype.sim.BlackMesa.build(7));
 		}
@@ -17712,7 +17750,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				World w = sharedTerrain(s);
 				int[] facing = new int[4];
 				for (int x = 0; x < w.getColums(); x++) {
 					for (int y = 0; y < w.getRows(); y++) {
@@ -17799,7 +17837,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				World w = sharedTerrain(s);
 				int deep = w.getSurfaceZ() - 2, open = 0, basalt = 0, magma = 0, above = 0;
 				for (int z = 0; z < w.getLevels(); z++) {
 					for (int x = 0; x < w.getColums(); x++) {
@@ -17878,7 +17916,7 @@ public class SimTests {
 		@Override
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
-				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
+				World w = sharedTerrain(s);
 				int cols = w.getColums(), rows = w.getRows(), surf = w.getSurfaceZ();
 				int sheer = 0, overDrop = 0;
 				for (int x = 2; x < cols - 2; x++) {
@@ -17955,7 +17993,7 @@ public class SimTests {
 					{ 0, 0 } }; // 0x0: the default size
 			for (long s : seeds) {
 				for (int[] wh : sizes) {
-					World w = wh[0] == 0 ? net.hedinger.prototype.sim.Worlds.demoTerrain(s)
+					World w = wh[0] == 0 ? sharedTerrain(s)
 							: net.hedinger.prototype.sim.Worlds.demoTerrain(s, wh[0], wh[1]);
 					net.hedinger.prototype.sim.WorldAudit.Connectivity c =
 							net.hedinger.prototype.sim.WorldAudit.connectivity(w);
@@ -24864,6 +24902,7 @@ public class SimTests {
 				new AWorldSurvivesADeploy(),
 				new AnIdIsASpawnCount(),
 				new FoundersAreGreyAndColourIsDrift(),
+				new TheSharedTerrainIsReadOnly(),
 		};
 	}
 
@@ -24881,6 +24920,80 @@ public class SimTests {
 	 */
 	static World demoAtTheSizeItWasWrittenFor(long seed) {
 		return net.hedinger.prototype.sim.Worlds.demo(seed, 144, 88);
+	}
+
+	/**
+	 * The generated terrain of {@code seed} at full size, built once per run
+	 * and shared by the worldgen scenarios that only read it.
+	 *
+	 * <p>Building it costs about 0.4 s, and the worldgen scenarios built it
+	 * again for each check: 30 of them took 44.5 s, 55% of the suite. They
+	 * ask for the same few seeds (1, 3, 7, 9, 25, 42, 415, 777), so most
+	 * builds were repeats.
+	 *
+	 * <p>A shared world is only safe while no one writes to it, so each hit
+	 * first checks the ground against the fingerprint taken at the build
+	 * ({@link net.hedinger.prototype.sim.WorldSave#terrainHash} and the
+	 * entity count) and fails loudly if it changed. A scenario that ticks
+	 * the world, places a body or sets a tile builds its own. The random
+	 * stream is put back to where the build left it, so a scenario draws
+	 * the same numbers after a hit as after a build.
+	 */
+	static World sharedTerrain(long seed) {
+		SharedTerrain t = SHARED_TERRAIN.get(seed);
+		if (t == null) {
+			World w = net.hedinger.prototype.sim.Worlds.demoTerrain(seed);
+			t = new SharedTerrain(w, rngBytes(), net.hedinger.prototype.sim.WorldSave.terrainHash(w),
+					bodies(w));
+			SHARED_TERRAIN.put(seed, t);
+			return w;
+		}
+		if (net.hedinger.prototype.sim.WorldSave.terrainHash(t.world()) != t.ground()
+				|| bodies(t.world()) != t.bodies()) {
+			SHARED_TERRAIN.remove(seed);
+			throw new AssertionError("the shared terrain of seed " + seed
+					+ " changed after it was built: a scenario that writes to its world must build its own");
+		}
+		restoreRng(t.rng());
+		return t.world();
+	}
+
+	private static int bodies(World w) {
+		int n = 0;
+		for (net.hedinger.prototype.engine.Entity e : w.getEntities()) {
+			n++;
+		}
+		return n;
+	}
+
+	private record SharedTerrain(World world, byte[] rng, long ground, int bodies) {
+	}
+
+	private static final java.util.Map<Long, SharedTerrain> SHARED_TERRAIN = new java.util.HashMap<>();
+
+	/** The live random stream, copied: what it would draw next. */
+	private static byte[] rngBytes() {
+		Object[] live = (Object[]) net.hedinger.prototype.engine.Utils.captureRng();
+		try (java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+				java.io.ObjectOutputStream o = new java.io.ObjectOutputStream(b)) {
+			o.writeObject(live[0]);
+			o.writeLong((Long) live[1]);
+			o.flush();
+			return b.toByteArray();
+		} catch (java.io.IOException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Puts back a stream copied by {@link #rngBytes}, as a fresh copy. */
+	private static void restoreRng(byte[] saved) {
+		try (java.io.ObjectInputStream i = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(saved))) {
+			Object rng = i.readObject();
+			long seed = i.readLong();
+			net.hedinger.prototype.engine.Utils.restoreRng(new Object[] { rng, seed });
+		} catch (java.io.IOException | ClassNotFoundException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	public static void main(String[] args) {
