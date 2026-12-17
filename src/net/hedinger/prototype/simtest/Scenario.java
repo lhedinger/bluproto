@@ -28,6 +28,39 @@ public abstract class Scenario {
 	/** Runs the scenario; throws AssertionError on failure. */
 	public abstract void run();
 
+	/**
+	 * What kind of claim a scenario makes. The kind also predicts its cost,
+	 * so a run can take one kind alone ({@code --args=kind=behaviour}).
+	 * Measured on the whole suite: behaviour and rule scenarios run in a
+	 * few milliseconds each; worldgen scenarios take about a second each,
+	 * because each builds the full generated world.
+	 */
+	public enum Kind {
+		/** A pure rule gives the right value: a function call, no world. */
+		RULE,
+		/** One creature or mechanic acts correctly in a small room built by
+		 *  hand, over a few ticks. The default. */
+		BEHAVIOUR,
+		/** Energy, food or water balances over a life: a room ticked for
+		 *  thousands of ticks. */
+		ECONOMY,
+		/** The generated map has the right shape: the full demo world, read
+		 *  and not run. */
+		WORLDGEN,
+		/** A population lives, is seeded, is held by the steward or evolves. */
+		POPULATION,
+		/** Art follows the ramps, the cells and the light. */
+		RENDERING,
+		/** The same seed or command log gives the same world; what rides the
+		 *  wire and the save. */
+		DETERMINISM,
+	}
+
+	/** This scenario's kind; {@link Kind#BEHAVIOUR} unless it says otherwise. */
+	public Kind kind() {
+		return Kind.BEHAVIOUR;
+	}
+
 	// ---- world building ---------------------------------------------------
 
 	/**
