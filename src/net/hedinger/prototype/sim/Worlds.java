@@ -1093,7 +1093,7 @@ public final class Worlds {
 		// ---- rivers: droplet walks down the same elevation field the biomes
 		// read, so water runs out of the highlands, through the meadows, and
 		// into the lakes (WORLDGEN-RESEARCH.md #2) ----
-		carveRivers(w, cols, rows);
+		carveRivers(w, cols, rows, elevation);
 
 		// ---- cave: underground caverns carved from solid rock ----
 		for (int x = 0; x < cols; x++) {
@@ -5266,46 +5266,266 @@ public final class Worlds {
 	}
 
 	/**
-	 * The rivers that rise on the ground, as seeded droplet walks
-	 * (WORLDGEN-RESEARCH.md #2): each rises at a spring on high, damp ground
-	 * and follows the elevation field downhill — the SAME noise the biome
-	 * classifier reads, so rivers run where the terrain says they should —
-	 * carving a channel that widens as it runs, until it reaches standing
-	 * water, a basin with no way down (where it ponds), or the rim. The walk
-	 * is {@link #runRiver}, the one every river is carved by; the rivers that
-	 * rise on the tables are {@link #raiseSprings}'.
+	 * The rivers that rise on the ground, as one drainage network: every open
+	 * tile sheds its rain downhill, the water gathers, and wherever enough of
+	 * it has gathered there is a river. A river starts where its catchment
+	 * first passes {@link #RIVER_CATCHMENT}, joins the larger river it runs
+	 * into, and ends in a lake or at the rim.
 	 *
-	 * <p>Crossable by construction: every few steps the whole cross-section is
-	 * laid as SHALLOWS (a ford), the shore pass later makes the brook near the
-	 * spring wadeable the whole way, and the fords pass guarantees a crossing
-	 * within reach wherever these fell short — so rivers structure the map
-	 * without severing the walkable region (the audit's connectivity gate
-	 * holds). The channel lower down keeps its depth: fringed on both banks
-	 * like a lake, a two-tile river was shallows end to end, its fords
-	 * indistinguishable from the rest and its deep water never seen.
+	 * <p>This replaced one droplet walk per spring: 30 to 45 short rivers a
+	 * map (mean 21 to 41 tiles on a 288-wide map), of which only 1 to 9
+	 * ever met another, a third ending in a pond at the first hollow. Water
+	 * does not do that: it finds a way out of a hollow, and small streams
+	 * meet and make big ones.
+	 *
+	 * <p>How: a priority flood from the outlets (the rim and the lakes) over
+	 * the height the biomes read, so every open tile gets one way down that
+	 * leads out, through a hollow if it must; then each tile's rain (more on
+	 * damp ground) is added along that way. The height has a slow wander added
+	 * ({@link #MEANDER}), so a river bends instead of running the field's
+	 * straight fall line. A river grows from a brook to a two-tile channel as
+	 * its catchment grows ({@link #RIVER_WIDE}).
+	 *
+	 * <p>Crossable by construction, as before: every ninth tile along the way
+	 * to the outlet is a ford of shallows, counted from the outlet so the fords
+	 * of a tributary and its river agree; the shore pass makes the brooks
+	 * wadeable, and the fords pass guarantees a crossing within
+	 * {@link #FORD_GAP} wherever these fell short.
 	 */
-	private static void carveRivers(World w, int cols, int rows) {
-		int n = Math.max(2, (int) Math.round(cols * (double) rows / 3000.0));
-		for (int r = 0; r < n; r++) {
-			// Source: the highest of a handful of probes on damp, open ground --
-			// ridge springs, not desert trickles (and never inside the rock line).
-			int sx = -1, sy = -1;
-			double best = 0.56;
-			for (int t = 0; t < 30; t++) {
-				int px = 4 + Utils.random(cols - 8), py = 4 + Utils.random(rows - 8);
-				double e = Utils.noise2(px, py, 0.055);
-				double m = Utils.noise2(px + 500, py + 300, 0.075);
-				if (e > best && e < 0.80 && m > 0.35 && escarpment(px, py, cols, rows) == 0) {
-					best = e;
-					sx = px;
-					sy = py;
+	private static void carveRivers(World w, int cols, int rows, double[][] elevation) {
+		int z = SURFACE_Z, n = cols * rows;
+		boolean[] open = new boolean[n];
+		boolean[] lake = new boolean[n];
+		double[] h = new double[n];
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				int i = y * cols + x;
+				Tile.TileType t = w.getTile(x, y, z).getType();
+				open[i] = x >= 2 && y >= 2 && x < cols - 2 && y < rows - 2 && t != Tile.TileType.TYPE_WALL;
+				lake[i] = t == Tile.TileType.TYPE_WATER;
+				h[i] = elevation[x][y] + MEANDER * (Utils.noise2(x + 3100, y + 4100, MEANDER_FREQ) - 0.5);
+			}
+		}
+		// A lake lies in low ground, and the ground falls toward it: within
+		// LAKE_DRAW steps of one the height is drawn down toward its level, so
+		// a river that comes near a lake runs into it rather than past it.
+		int[] toLake = new int[n];
+		java.util.Arrays.fill(toLake, Integer.MAX_VALUE);
+		java.util.ArrayDeque<Integer> near = new java.util.ArrayDeque<>();
+		for (int i = 0; i < n; i++) {
+			if (lake[i]) {
+				toLake[i] = 0;
+				near.add(i);
+			}
+		}
+		while (!near.isEmpty()) {
+			int i = near.poll();
+			if (toLake[i] >= LAKE_DRAW) {
+				continue;
+			}
+			for (int k = 0; k < 8; k += 2) {
+				int j = i + World.FLOW_DY[k] * cols + World.FLOW_DX[k];
+				if (j >= 0 && j < n && open[j] && toLake[j] > toLake[i] + 1) {
+					toLake[j] = toLake[i] + 1;
+					near.add(j);
 				}
 			}
-			if (sx >= 0) {
-				runRiver(w, cols, rows, sx, sy, SURFACE_Z, null, null);
+		}
+		for (int i = 0; i < n; i++) {
+			if (toLake[i] > 0 && toLake[i] <= LAKE_DRAW) {
+				h[i] -= LAKE_PULL * (LAKE_DRAW + 1 - toLake[i]) / (LAKE_DRAW + 1);
+			}
+		}
+		// The flood: from every outlet inward, lowest first. A tile is reached
+		// from the neighbour that got there first, which is its way down.
+		int[] down = new int[n];
+		int[] dist = new int[n]; // tiles along the way to the outlet
+		double[] fill = new double[n];
+		boolean[] done = new boolean[n];
+		java.util.PriorityQueue<double[]> pq = new java.util.PriorityQueue<>(
+				(p, q) -> p[0] != q[0] ? Double.compare(p[0], q[0]) : Double.compare(p[1], q[1]));
+		java.util.Arrays.fill(down, -1);
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				int i = y * cols + x;
+				boolean rim = x < 3 || y < 3 || x >= cols - 3 || y >= rows - 3;
+				if (open[i] && (rim || lake[i])) {
+					done[i] = true;
+					fill[i] = h[i];
+					pq.add(new double[] { fill[i], i });
+				}
+			}
+		}
+		int[] order = new int[n];
+		int reached = 0;
+		while (!pq.isEmpty()) {
+			int i = (int) pq.poll()[1];
+			order[reached++] = i;
+			int x = i % cols, y = i / cols;
+			for (int k = 0; k < 8; k++) {
+				int dx = World.FLOW_DX[k], dy = World.FLOW_DY[k];
+				int j = (y + dy) * cols + x + dx;
+				if (!open[j] || done[j]) {
+					continue;
+				}
+				if (dx != 0 && dy != 0 && (!open[y * cols + x + dx] || !open[(y + dy) * cols + x])) {
+					continue; // water does not squeeze through a corner of rock
+				}
+				done[j] = true;
+				// Across a hollow the ground is level once filled, and a river laid
+				// on a dead level runs as a ruled line from the lip. A whisper of
+				// wander in how the level rises lets it bend there too.
+				int jx = x + dx, jy = y + dy;
+				fill[j] = Math.max(h[j], fill[i] + 1e-6
+						+ FLAT_WANDER * Utils.noise2(jx + 5200, jy + 6100, 0.15));
+				down[j] = i;
+				dist[j] = dist[i] + 1;
+				pq.add(new double[] { fill[j], j });
+			}
+		}
+		// The rain, gathered: upstream first, each tile hands what it holds on.
+		double[] acc = new double[n];
+		int[] main = new int[n]; // each tile's largest inflow, or -1
+		java.util.Arrays.fill(main, -1);
+		for (int k = reached - 1; k >= 0; k--) {
+			int i = order[k];
+			int x = i % cols, y = i / cols;
+			acc[i] += 0.5 + clamp01(Utils.noise2(x + 500, y + 300, 0.075));
+			int d = down[i];
+			if (d >= 0) {
+				acc[d] += acc[i];
+				if (main[d] < 0 || acc[i] > acc[main[d]]) {
+					main[d] = i;
+				}
+			}
+		}
+		// A hollow a river runs through fills to its brim: a lake, which the
+		// river enters and leaves at the lip. Without it the flood crosses the
+		// hollow on a dead flat, and the river drew a ruled line across it.
+		boolean[] pond = new boolean[n];
+		java.util.ArrayDeque<Integer> grow = new java.util.ArrayDeque<>();
+		for (int k = 0; k < reached; k++) {
+			int i = order[k];
+			if (!lake[i] && acc[i] >= RIVER_CATCHMENT && fill[i] - h[i] > HOLLOW_DEPTH) {
+				pond[i] = true;
+				grow.add(i);
+			}
+		}
+		while (!grow.isEmpty()) {
+			int i = grow.poll();
+			int x = i % cols, y = i / cols;
+			for (int k = 0; k < 8; k += 2) {
+				int j = (y + World.FLOW_DY[k]) * cols + x + World.FLOW_DX[k];
+				if (open[j] && !pond[j] && !lake[j] && fill[j] > h[j]) {
+					pond[j] = true;
+					grow.add(j);
+				}
+			}
+		}
+		for (int i = 0; i < n; i++) {
+			if (pond[i]) {
+				w.setTile(i % cols, i / cols, z, Tile.TileType.TYPE_WATER);
+				w.getTile(i % cols, i / cols, z).setFertility(0);
+			}
+		}
+		// The rivers, smallest first, so where two meet the larger one's
+		// channel and flow are the ones left.
+		java.util.List<Integer> river = new java.util.ArrayList<>();
+		for (int k = 0; k < reached; k++) {
+			int i = order[k];
+			if (down[i] >= 0 && !lake[i] && !pond[i] && acc[i] >= RIVER_CATCHMENT) {
+				river.add(i);
+			}
+		}
+		river.sort((p, q) -> Double.compare(acc[p], acc[q]));
+		boolean[] carved = new boolean[n];
+		for (int i : river) {
+			int x = i % cols, y = i / cols, d = down[i];
+			int width = acc[i] >= RIVER_WIDE ? 2 : 1;
+			boolean ford = dist[i] % 9 == 0;
+			double drop = elevation[x][y] - elevation[d % cols][d / cols];
+			int up = main[i];
+			boolean outflow = up >= 0 && pond[up]; // leaves a lake: no spring
+			boolean source = !outflow && (up < 0 || acc[up] < RIVER_CATCHMENT);
+			boolean steep = drop > STEP_DROP;
+			boolean steepAbove = !source && elevation[up % cols][up / cols] - elevation[x][y] > STEP_DROP;
+			int speed = drop > RAPIDS_DROP ? World.FLOW_RAPIDS
+					: width == 1 ? World.FLOW_STREAM : World.FLOW_SLOW;
+			int dir = World.flowDir(d % cols - x, d / cols - y);
+			for (int dx = 0; dx < width; dx++) {
+				for (int dy = 0; dy < width; dy++) {
+					int cx = x + dx, cy = y + dy, c = cy * cols + cx;
+					if (!open[c] || (lake[c] || pond[c]) && !carved[c]) {
+						continue; // rock stays rock, and a lake is not the river's to lay
+					}
+					w.setTile(cx, cy, z, ford ? Tile.TileType.TYPE_SHALLOWS : Tile.TileType.TYPE_WATER);
+					w.getTile(cx, cy, z).setFertility(0);
+					w.setFlow(cx, cy, z, dir, speed, steep && !steepAbove && dx == 0 && dy == 0,
+							source && dx == 0 && dy == 0 ? World.FLOW_SPRING : 0);
+					carved[c] = true;
+				}
+			}
+		}
+		// The new lakes take the shore the biomes give theirs: reeds at the
+		// water's edge, then a band of mud. A lake cut out of dry grass read as
+		// a hole in the map.
+		int[] shore = new int[n];
+		java.util.ArrayDeque<Integer> ring = new java.util.ArrayDeque<>();
+		for (int i = 0; i < n; i++) {
+			if (pond[i]) {
+				ring.add(i);
+			} else {
+				shore[i] = Integer.MAX_VALUE;
+			}
+		}
+		while (!ring.isEmpty()) {
+			int i = ring.poll();
+			if (shore[i] >= 2) {
+				continue;
+			}
+			for (int k = 0; k < 8; k++) {
+				int j = i + World.FLOW_DY[k] * cols + World.FLOW_DX[k];
+				if (j < 0 || j >= n || shore[j] <= shore[i] + 1) {
+					continue;
+				}
+				shore[j] = shore[i] + 1;
+				ring.add(j);
+				int x = j % cols, y = j / cols;
+				Tile.TileType t = w.getTile(x, y, z).getType();
+				if (!open[j] || carved[j] || lake[j] || t == Tile.TileType.TYPE_WATER
+						|| t == Tile.TileType.TYPE_SHALLOWS) {
+					continue; // rock, a river, another lake
+				}
+				boolean reeds = shore[j] == 1;
+				w.setTile(x, y, z, reeds ? Tile.TileType.TYPE_REEDS : Tile.TileType.TYPE_MUD);
+				w.getTile(x, y, z).setFertility(reeds ? 0 : 0.30);
+				w.getTile(x, y, z).setFlora(0);
 			}
 		}
 	}
+
+	/** The rain, in tiles' worth (a tile sheds 0.5 to 1.5 by how damp it is),
+	 *  that has to gather above a tile before it runs as a river. Lower
+	 *  makes more, shorter rivers. */
+	static final double RIVER_CATCHMENT = 420;
+	/** How deep a hollow on a river's way must be, in the height's own
+	 *  units, before it fills as a lake. */
+	static final double HOLLOW_DEPTH = 0.24;
+	/** How far the ground falls toward a lake within {@link #LAKE_REACH} of
+	 *  it, at its shore, in the height's own units. */
+	static final double LAKE_PULL = 0.12;
+	/** How far, in steps over open ground, the ground falls toward a lake. */
+	static final int LAKE_DRAW = 5;
+	/** How much the level of a filled hollow wanders, so the river across it
+	 *  bends; small enough that it never lifts a hollow out of being one. */
+	static final double FLAT_WANDER = 2e-4;
+	/** The catchment at which a brook becomes a two-tile river. */
+	static final double RIVER_WIDE = 900;
+	/** How far the height a river runs down wanders off the biomes' height,
+	 *  so a river bends instead of running straight down the fall line. */
+	static final double MEANDER = 0.16;
+	/** How fast that wander changes across the map: the size of a bend. */
+	static final double MEANDER_FREQ = 0.07;
 
 	/** The farthest, in tiles along a river, that any reach may be from a
 	 *  crossing. A herd driven to the bank is never more than this from a way
