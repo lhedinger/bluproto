@@ -81,7 +81,16 @@ public final class WorldgenSamples {
 				sin += r.sinuosity();
 				ends.merge(r.end(), 1, Integer::sum);
 			}
-			return String.format(Locale.ROOT,
+			int g = 0, gTotal = 0, gJoin = 0;
+			for (River r : rivers) {
+				if (r.sz() == Worlds.SURFACE_Z) {
+					g++;
+					gTotal += r.length();
+					gJoin += r.end().equals("join") ? 1 : 0;
+				}
+			}
+			return String.format(Locale.ROOT, "ground %2d (mean %3d, joins %2d)  all ", g, g == 0 ? 0 : gTotal / g, gJoin)
+					+ String.format(Locale.ROOT,
 					"rivers %2d  length mean %3d max %3d  sinuosity %.2f  falls %2d  river tiles %4.1f%%  water %4.1f%%  ends %s",
 					n, n == 0 ? 0 : total / n, longest, n == 0 ? 0 : sin / n, falls,
 					100.0 * riverTiles / land, 100.0 * waterTiles / land, ends);
