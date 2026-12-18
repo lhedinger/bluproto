@@ -2401,7 +2401,7 @@ public class SimTests {
 			// ---- the thicket, swept the same way -------------------------
 			int bloomRed = 0xE0455F, bloomCream = 0xF0E8C6;
 			double accSum = 0, accWorst = 0;
-			int tiles = 0, bare = 0, fruiting = 0;
+			int tiles = 0, bare = 0, fruiting = 0, vines = 0;
 			for (int wx = 0; wx < 160; wx += 4) {
 				for (int wy = 0; wy < 160; wy += 4) {
 					int acc = 0;
@@ -2412,9 +2412,15 @@ public class SimTests {
 							boolean ramp = c == GroundTextures.rampColor(GroundTextures.CLS_COVER, 0)
 									|| c == GroundTextures.rampColor(GroundTextures.CLS_COVER, 1)
 									|| c == GroundTextures.rampColor(GroundTextures.CLS_COVER, 2);
-							assertTrue("the canopy is cover ramp plus the shared flora accents: "
-									+ Integer.toHexString(c),
-									ramp || c == bloomRed || c == bloomCream);
+							// the vine tangle borrows the meadow's highlight and shadow
+							boolean vine = c == GroundTextures.rampColor(GroundTextures.CLS_GRASS, 2)
+									|| c == GroundTextures.rampColor(GroundTextures.CLS_GRASS, 0);
+							if (vine) {
+								vines++;
+							}
+							assertTrue("the canopy is cover ramp, the meadow's vine greens and the shared "
+									+ "flora accents: " + Integer.toHexString(c),
+									ramp || vine || c == bloomRed || c == bloomCream);
 							if (c == bloomRed || c == bloomCream) {
 								acc++;
 							}
@@ -2438,6 +2444,10 @@ public class SimTests {
 			// And the fruit field does something: both kinds of stand exist.
 			assertGreater("some stands are bare", bare, tiles / 10);
 			assertGreater("and some are in fruit", fruiting, tiles / 10);
+			// The vines are what lift the thicket: a tangle, not a stray line.
+			double vineShare = vines / (double) (tiles * A * A);
+			assertGreater("the vines run through the stand (" + Math.round(vineShare * 100) + "%)", vineShare, 0.08);
+			assertLess("over the caps, not instead of them", vineShare, 0.3);
 		}
 	}
 

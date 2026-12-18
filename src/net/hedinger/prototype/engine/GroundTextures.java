@@ -634,9 +634,23 @@ public final class GroundTextures {
 	 *
 	 * <p>On top of that, the odd cell is an open gap and big caps carry 2-px
 	 * leaf flecks so they do not go flat.
+	 *
+	 * <p>The caps sit on a 6-px lattice: on the 4-px one they were far smaller
+	 * than a creature and the stand read as a dark rug; at this size a cap is a
+	 * little smaller than a body in it, so the body reads as IN foliage. Over
+	 * the caps runs a vine tangle -- quarter arcs on a 7-px lattice, turned at
+	 * random, most cells carrying one -- in the meadow's own greens, lit on the
+	 * arc's north half and sunk on its south. The vines are what lift the
+	 * thicket out of the dark: tried beside bramble canes, needle stars, fern
+	 * fronds, a flowering hedge and packed bush stamps, it was the one that
+	 * read best, because it is the brightest.
 	 */
 	public static int canopy(double wx, double wy, int px, int py) {
-		int C = 4; // cap lattice pitch, art-px
+		int vine = canopyVine(px, py);
+		if (vine != 0) {
+			return vine;
+		}
+		int C = 6; // cap lattice pitch, art-px
 		int cx0 = Math.floorDiv(px, C), cy0 = Math.floorDiv(py, C);
 		double growth = Utils.noise2(wx + 41, wy + 83, 0.35); // stand character
 		double light = Utils.noise2(wx + 19, wy + 67, 0.3);
@@ -662,7 +676,7 @@ public final class GroundTextures {
 				}
 				double jx = cx * C + 1 + hash01(cx, cy, 43) * (C - 2);
 				double jy = cy * C + 1 + hash01(cx, cy, 44) * (C - 2);
-				double r = 1.6 + 1.6 * growth + hash01(cx, cy, 45) * 1.2;
+				double r = 2.6 + 1.2 * growth + hash01(cx, cy, 45) * 1.4;
 				double dx = (px + 0.5 - jx) / ex, dy = (py + 0.5 - jy) / ey;
 				double d = Math.sqrt(dx * dx + dy * dy);
 				if (d - r < bestD - bestR) {
@@ -687,12 +701,35 @@ public final class GroundTextures {
 				return RAMP[CLS_COVER][2]; // lit crown of this clump
 			}
 			// Leaf flecks keep a broad old-growth cap from reading flat.
-			if (bestR > 3 && bestD < bestR * 0.8 && hash01(px >> 1, py, 54) < 0.08) {
+			if (bestR > 3.4 && bestD < bestR * 0.8 && hash01(px >> 1, py, 54) < 0.08) {
 				return RAMP[CLS_COVER][0];
 			}
 			return RAMP[CLS_COVER][bestDy > 0.55 * bestR ? 0 : 1]; // flank / dark lower rim
 		}
 		return RAMP[CLS_COVER][0]; // crevice between clumps
+	}
+
+	/** The vine tangle's pitch, art-px: one quarter-arc tile a cell. */
+	private static final int VINE = 7;
+
+	/** A vine over the thicket at art-pixel (px, py), or 0 for none: Truchet
+	 *  quarter arcs in {@link #VINE} cells, turned at random, 60% of cells
+	 *  carrying one, in the grass ramp's highlight north of the arc's middle
+	 *  and its shadow south of it. */
+	private static int canopyVine(int px, int py) {
+		int cx = Math.floorDiv(px, VINE), cy = Math.floorDiv(py, VINE);
+		if (hash01(cx, cy, 86) >= 0.6) {
+			return 0;
+		}
+		double lx = px - cx * VINE + 0.5, ly = py - cy * VINE + 0.5;
+		if (hash01(cx, cy, 85) < 0.5) {
+			lx = VINE - lx;
+		}
+		double r = VINE / 2.0;
+		if (Math.abs(Math.hypot(lx, ly) - r) < 0.55 || Math.abs(Math.hypot(VINE - lx, VINE - ly) - r) < 0.55) {
+			return RAMP[CLS_GRASS][ly < r ? 2 : 0];
+		}
+		return 0;
 	}
 
 	/**
