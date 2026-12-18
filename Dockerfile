@@ -49,6 +49,8 @@ ENV PORT=7070 SEED=7 BUILD_VERSION=$GIT_SHA WORLD_EPOCH=$WORLD_EPOCH
 # stopped -- compose restarts it (restart: unless-stopped), from the last world
 # save -- and leaves a heap dump and a GC log on the data volume, so
 # the next such crash says what filled the heap instead of only that it filled.
-ENV JAVA_OPTS="-Xmx768m -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/data/oom.hprof -Xlog:gc:file=/data/gc.log:time,uptime:filecount=3,filesize=5m"
+# -Dbluproto.v2=all: every clade runs the v2 mind interface (tri-state acts,
+# body reflexes, blank founders). The scenario suite runs without it.
+ENV JAVA_OPTS="-Dbluproto.v2=all -Xmx768m -XX:+ExitOnOutOfMemoryError -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/data/oom.hprof -Xlog:gc:file=/data/gc.log:time,uptime:filecount=3,filesize=5m"
 EXPOSE 7070
 CMD ["./bin/server"]
