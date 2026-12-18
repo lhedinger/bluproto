@@ -272,8 +272,7 @@ public final class Worlds {
 		} else {
 			g.brain = padded(g.brain);
 		}
-		if (clade == net.hedinger.prototype.entities.Genome.Clade.SCAVENGER
-				&& net.hedinger.prototype.simtest.TestNPC.V2_SCAVENGERS) {
+		if (net.hedinger.prototype.simtest.TestNPC.v2(clade)) {
 			// The v2 trial: a blank mind, every line a NOP, so every act is left to
 			// the body's reflexes and selection finds any override from nothing.
 			g.brain = new net.hedinger.prototype.entities.Brain(new int[g.brain.length()][4]);

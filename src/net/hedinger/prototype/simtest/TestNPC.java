@@ -500,8 +500,32 @@ public class TestNPC extends NPC {
 	// A planning prototype of the tri-state act interface: 12 slots, each read
 	// below 0 as inhibit, 0 as "the body's reflex decides", above 0 as do. It
 	// runs on top of the v1 body by translating to the v1 act vector each tick.
-	/** On for scavengers when set; off everywhere else and by default. */
-	public static boolean V2_SCAVENGERS = Boolean.getBoolean("bluproto.v2scav");
+	/** The clades on the v2 trial: -Dbluproto.v2=all, or a comma list of clade
+	 *  names; -Dbluproto.v2scav=true is scavengers alone. Off by default. */
+	public static final java.util.Set<Genome.Clade> V2_CLADES = v2Clades();
+	public static boolean V2_SCAVENGERS = V2_CLADES.contains(Genome.Clade.SCAVENGER);
+
+	private static java.util.Set<Genome.Clade> v2Clades() {
+		java.util.Set<Genome.Clade> on = java.util.EnumSet.noneOf(Genome.Clade.class);
+		String v = System.getProperty("bluproto.v2", "");
+		for (String n : v.split(",")) {
+			n = n.trim().toUpperCase();
+			if (n.equals("ALL")) {
+				on.addAll(java.util.EnumSet.allOf(Genome.Clade.class));
+			} else if (!n.isEmpty()) {
+				on.add(Genome.Clade.valueOf(n));
+			}
+		}
+		if (Boolean.getBoolean("bluproto.v2scav")) {
+			on.add(Genome.Clade.SCAVENGER);
+		}
+		return on;
+	}
+
+	/** Whether a clade runs the v2 trial. */
+	public static boolean v2(Genome.Clade c) {
+		return V2_CLADES.contains(c);
+	}
 	public static final int V_MODE = 0, V_GO = 1, V_PICK = 2, V_EAT = 3, V_BITE = 4, V_HOLD = 5,
 			V_RIDE = 6, V_USE = 7, V_MATE = 8, V_CALL = 9, V_SCENT = 10, V_MARK = 11, V_NUM = 12;
 	public static final String[] V_NAMES = { "mode", "go", "pick", "eat", "bite", "hold", "ride",
@@ -517,7 +541,11 @@ public class TestNPC extends NPC {
 	/** How far a reflex reaches: the body walks by itself only to what is this
 	 *  close. Past it, finding the thing is the mind's work (a go target). */
 	@Unit("tiles")
-	public static final double V2_REFLEX_REACH = Double.parseDouble(System.getProperty("bluproto.v2reach", "4"));
+	public static final double V2_REFLEX_REACH = Double.parseDouble(System.getProperty("bluproto.v2reach", "1e9"));
+	/** How close a threat must be, at boldness 0, for the flinch reflex to run
+	 *  from it unhurt; boldness shrinks it to nothing at 1. */
+	@Unit("tiles")
+	public static final double V2_FLINCH_REACH = 4;
 
 	private boolean near(int proxSlot) {
 		return sensors[proxSlot] >= 1.0 / (1.0 + V2_REFLEX_REACH);
@@ -525,7 +553,7 @@ public class TestNPC extends NPC {
 
 	/** Whether this body runs the v2 trial interface. */
 	boolean v2() {
-		return V2_SCAVENGERS && mind != null && clade == Genome.Clade.SCAVENGER;
+		return mind != null && V2_CLADES.contains(clade);
 	}
 
 	/** The v2 act bank, for the trial's audit. */
@@ -564,8 +592,9 @@ public class TestNPC extends NPC {
 		double go = acts2[V_GO];
 		if (go < 0) {
 			a[AgentIO.A_SEEK] = 0; // no walking, not even by reflex
-		} else if (wounded && sensors[AgentIO.S_THREAT_PROX] > 0) {
-			a[AgentIO.A_SEEK] = -1; // flinch: away from the threat, over the mind's go
+		} else if (sensors[AgentIO.S_THREAT_PROX] > 0 && (wounded || sensors[AgentIO.S_THREAT_PROX]
+				>= 1.0 / (1.0 + V2_FLINCH_REACH * (1 - clampUnit(genome == null ? 0 : genome.boldness))))) {
+			a[AgentIO.A_SEEK] = -1; // flinch: away from a threat that hurt or is close, over the mind's go
 		} else if (go > 0) {
 			a[AgentIO.A_SEEK] = go;
 		} else if ((thirst >= DRINK_ONSET || drinkingNow()) && near(AgentIO.S_WATER_PROX)) {
