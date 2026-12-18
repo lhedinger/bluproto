@@ -106,6 +106,12 @@ inventing new ones.
   band still drew each patch with a rim; the wide one reads as soft light on
   the ground. Directional (stretched) noise, cells, contours, rings and scales
   were all tried and turned down for open ground.
+- **Canopy caps and vines** — the thicket is leaf caps on a 6-px lattice, a
+  little smaller than a creature in it (on a 4-px lattice the stand read as a
+  dark rug), under a vine tangle of quarter arcs in the meadow's own greens,
+  lit north. The vines lift the stand out of the dark; bramble canes, needle
+  stars, fern fronds, a flowering hedge and packed bush stamps were tried
+  beside them with a creature inside for scale.
 - **Hash scatter** — for *organic placement*: `hash01(x, y, salt)` gates
   grains, sparks, tufts. Grains come in 2-px clusters, **never lone pixels**
   (`quietGround`). A smell uses hash stipple, not Bayer — the ordered matrix
