@@ -638,9 +638,9 @@ public final class GroundTextures {
 	 * <p>The caps sit on a 6-px lattice: on the 4-px one they were far smaller
 	 * than a creature and the stand read as a dark rug; at this size a cap is a
 	 * little smaller than a body in it, so the body reads as IN foliage. Over
-	 * the caps runs a vine tangle -- quarter arcs on a 7-px lattice, turned at
-	 * random, most cells carrying one -- in the meadow's own greens, lit on the
-	 * arc's north half and sunk on its south. The vines are what lift the
+	 * the caps runs a vine tangle -- short wandering stems, one pixel wide, in
+	 * four layers ({@link #canopyVine}) -- in the meadow's own greens, lit on
+	 * the north side and sunk on the south. The vines are what lift the
 	 * thicket out of the dark: tried beside bramble canes, needle stars, fern
 	 * fronds, a flowering hedge and packed bush stamps, it was the one that
 	 * read best, because it is the brightest.
@@ -709,25 +709,44 @@ public final class GroundTextures {
 		return RAMP[CLS_COVER][0]; // crevice between clumps
 	}
 
-	/** The vine tangle's pitch, art-px: one quarter-arc tile a cell. */
-	private static final int VINE = 7;
+	/** The vine tangle: how many layers of stems, and the share of each
+	 *  stem's run that is kept (the rest are the breaks between short vines). */
+	private static final int VINE_LAYERS = 4;
+	private static final double VINE_KEEP = 0.42;
 
-	/** A vine over the thicket at art-pixel (px, py), or 0 for none: Truchet
-	 *  quarter arcs in {@link #VINE} cells, turned at random, 60% of cells
-	 *  carrying one, in the grass ramp's highlight north of the arc's middle
-	 *  and its shadow south of it. */
+	/** How far art-pixel (x, y) lies off layer k's stems: a ridge of a swirled
+	 *  noise field, 0 on a stem. Swirled, so the stems curve and loop. */
+	private static double vineRidge(double x, double y, int k) {
+		double wx = x / ART, wy = y / ART, f = 1.1 + 0.5 * k;
+		double ux = wx + 0.9 * (Utils.noise2(wx * 1.3 + 7 + k, wy * 1.3, 0.8) - 0.5);
+		double uy = wy + 0.9 * (Utils.noise2(wx * 1.3, wy * 1.3 + 3 + k, 0.8) - 0.5);
+		return Math.abs(Utils.noise2(ux + 31 * k, uy + 17 * k, f) - 0.5);
+	}
+
+	/**
+	 * A vine over the thicket at art-pixel (px, py), or 0 for none. Four
+	 * layers of stems, each a finer field than the last, broken into short
+	 * runs; a stem pixel only where its ridge is lowest across the stem, so
+	 * every vine is one pixel wide (a plain threshold swelled into bright
+	 * blobs wherever the field ran flat); lit on its north side, sunk on its
+	 * south, in the grass ramp. Quarter arcs on a 7-px lattice came first:
+	 * bright, but the lattice showed the tile pattern through the stand.
+	 */
 	private static int canopyVine(int px, int py) {
-		int cx = Math.floorDiv(px, VINE), cy = Math.floorDiv(py, VINE);
-		if (hash01(cx, cy, 86) >= 0.6) {
-			return 0;
-		}
-		double lx = px - cx * VINE + 0.5, ly = py - cy * VINE + 0.5;
-		if (hash01(cx, cy, 85) < 0.5) {
-			lx = VINE - lx;
-		}
-		double r = VINE / 2.0;
-		if (Math.abs(Math.hypot(lx, ly) - r) < 0.55 || Math.abs(Math.hypot(VINE - lx, VINE - ly) - r) < 0.55) {
-			return RAMP[CLS_GRASS][ly < r ? 2 : 0];
+		for (int k = 0; k < VINE_LAYERS; k++) {
+			double r = vineRidge(px + 0.5, py + 0.5, k);
+			if (r >= 0.05) {
+				continue;
+			}
+			double rl = vineRidge(px - 0.5, py + 0.5, k), rr = vineRidge(px + 1.5, py + 0.5, k);
+			double ru = vineRidge(px + 0.5, py - 0.5, k), rd = vineRidge(px + 0.5, py + 1.5, k);
+			if (!((r <= rl && r <= rr) || (r <= ru && r <= rd))) {
+				continue; // inside a stem, not on its line
+			}
+			if (Utils.noise2(px / (double) ART * 4.5 + 50 + 9 * k, py / (double) ART * 4.5, 1) > VINE_KEEP) {
+				continue; // a break between short vines
+			}
+			return RAMP[CLS_GRASS][ru > r ? 2 : 0];
 		}
 		return 0;
 	}
