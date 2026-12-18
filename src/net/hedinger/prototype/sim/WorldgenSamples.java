@@ -47,17 +47,23 @@ public final class WorldgenSamples {
 				seeds[i - 2] = Long.parseLong(args[i]);
 			}
 		}
-		if (!view.equals("rivers")) {
-			throw new IllegalArgumentException("views: rivers");
+		if (!view.equals("rivers") && !view.equals("terrain")) {
+			throw new IllegalArgumentException("views: rivers, terrain");
 		}
 		List<BufferedImage> panels = new ArrayList<>();
 		for (long seed : seeds) {
 			World w = Worlds.demoTerrain(seed);
-			Rivers r = traceRivers(w);
-			System.out.println(String.format(Locale.ROOT, "seed %4d  %s", seed, r.summary()));
-			panels.add(riversPanel(w, r, seed));
+			if (view.equals("terrain")) {
+				System.out.println(String.format(Locale.ROOT, "seed %4d  %s", seed, terrainSummary(w)));
+				panels.add(terrainPanel(w, seed));
+			} else {
+				Rivers r = traceRivers(w);
+				System.out.println(String.format(Locale.ROOT, "seed %4d  %s", seed, r.summary()));
+				panels.add(riversPanel(w, r, seed));
+			}
 		}
-		write(sheet(panels, 2), out);
+		BufferedImage s = sheet(panels, 2);
+		write(view.equals("terrain") ? withLegend(s, TERRAIN_KEY) : s, out);
 	}
 
 	// ---- measures ----------------------------------------------------------
@@ -314,6 +320,158 @@ public final class WorldgenSamples {
 			}
 		}
 		return Worlds.SURFACE_Z;
+	}
+
+	// ---- the terrain view ---------------------------------------------------
+
+	/** What the ground is, in eight classes: enough to read a region's
+	 *  character, few enough to tell apart. Colours are Okabe-Ito and greys. */
+	enum Ground {
+		WATER(0x0072B2, "open water"), WET(0x56B4E9, "reeds, mud, bog"), MEADOW(0xF1ECDD, "meadow"),
+		TALL(0xD9CF8F, "tall grass"), THICKET(0x009E73, "thicket"), DRY(0xE69F00, "sand, scrub, cactus"),
+		STONY(0xA8A29A, "rocky ground, scree"), ROCK(0x55514B, "rock"), BUILT(0xCC79A7, "built");
+
+		final Color colour;
+		final String label;
+
+		Ground(int rgb, String label) {
+			this.colour = new Color(rgb);
+			this.label = label;
+		}
+	}
+
+	static final Ground[] TERRAIN_KEY = Ground.values();
+
+	static Ground ground(Tile.TileType t) {
+		switch (t) {
+		case TYPE_WATER:
+		case TYPE_SHALLOWS:
+			return Ground.WATER;
+		case TYPE_REEDS:
+		case TYPE_MUD:
+		case TYPE_POOL:
+		case TYPE_MIRE:
+		case TYPE_PEAT:
+		case TYPE_SEDGE:
+		case TYPE_SPHAGNUM:
+			return Ground.WET;
+		case TYPE_TALLGRASS:
+			return Ground.TALL;
+		case TYPE_COVER:
+			return Ground.THICKET;
+		case TYPE_SAND:
+		case TYPE_SCRUB:
+		case TYPE_CACTUS:
+		case TYPE_QUICKSAND:
+		case TYPE_MESA:
+		case TYPE_SALT:
+			return Ground.DRY;
+		case TYPE_ROCKY:
+		case TYPE_STONE:
+		case TYPE_RUBBLE:
+			return Ground.STONY;
+		case TYPE_WALL:
+		case TYPE_BASALT:
+			return Ground.ROCK;
+		case TYPE_FLOOR:
+		case TYPE_FUNGUS:
+		case TYPE_LICHEN:
+		case TYPE_RAMPUP:
+		case TYPE_RAMPDOWN:
+			return Ground.MEADOW;
+		default:
+			return Ground.BUILT;
+		}
+	}
+
+	/** The highest ground at each tile in its class, each storey up a shade
+	 *  darker, the region borders as dark lines and each region's biome named
+	 *  at its site. */
+	static BufferedImage terrainPanel(World w, long seed) {
+		int cols = w.getColums(), rows = w.getRows(), head = 18;
+		BufferedImage img = new BufferedImage(cols * SCALE, rows * SCALE + head, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = img.createGraphics();
+		g.setColor(Color.WHITE);
+		g.fillRect(0, 0, img.getWidth(), img.getHeight());
+		Worlds.Region[] regions = Worlds.regionSites(cols, rows);
+		String[] biome = new String[cols * rows];
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				biome[y * cols + x] = Worlds.biomeAt(regions, x, y).name;
+				int z = topZ(w, x, y);
+				Color c = ground(w.getTile(x, y, z).getType()).colour;
+				float k = 1f - 0.13f * (z - Worlds.SURFACE_Z);
+				g.setColor(new Color((int) (c.getRed() * k), (int) (c.getGreen() * k), (int) (c.getBlue() * k)));
+				g.fillRect(x * SCALE, head + y * SCALE, SCALE, SCALE);
+			}
+		}
+		g.setColor(Color.BLACK);
+		for (int y = 0; y < rows - 1; y++) {
+			for (int x = 0; x < cols - 1; x++) {
+				String b = biome[y * cols + x];
+				if (!b.equals(biome[y * cols + x + 1]) || !b.equals(biome[(y + 1) * cols + x])) {
+					g.fillRect(x * SCALE, head + y * SCALE, SCALE, SCALE);
+				}
+			}
+		}
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+		for (Worlds.Region r : regions) {
+			String name = r.biome.name;
+			int tw = g.getFontMetrics().stringWidth(name);
+			int px = Math.max(2, Math.min(img.getWidth() - tw - 4, r.x * SCALE - tw / 2));
+			int py = head + r.y * SCALE;
+			g.setColor(new Color(255, 255, 255, 210));
+			g.fillRect(px - 3, py - 12, tw + 6, 16);
+			g.setColor(Color.BLACK);
+			g.drawString(name, px, py);
+		}
+		g.drawString("seed " + seed, 4, 14);
+		g.dispose();
+		return img;
+	}
+
+	/** Each class's share of the surface, and the biomes the regions carry. */
+	static String terrainSummary(World w) {
+		int cols = w.getColums(), rows = w.getRows();
+		int[] n = new int[Ground.values().length];
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				n[ground(w.getTile(x, y, topZ(w, x, y)).getType()).ordinal()]++;
+			}
+		}
+		StringBuilder sb = new StringBuilder();
+		for (Ground gr : Ground.values()) {
+			sb.append(String.format(Locale.ROOT, "%s %4.1f%%  ", gr.name().toLowerCase(Locale.ROOT),
+					100.0 * n[gr.ordinal()] / (cols * rows)));
+		}
+		java.util.Map<String, Integer> biomes = new java.util.TreeMap<>();
+		for (Worlds.Region r : Worlds.regionSites(cols, rows)) {
+			biomes.merge(r.biome.name, 1, Integer::sum);
+		}
+		return sb.append(biomes).toString();
+	}
+
+	/** A key above the sheet: one swatch and label per class. */
+	static BufferedImage withLegend(BufferedImage sheet, Ground[] key) {
+		int h = 34;
+		BufferedImage o = new BufferedImage(sheet.getWidth(), sheet.getHeight() + h, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = o.createGraphics();
+		g.setColor(new Color(0x30302c));
+		g.fillRect(0, 0, o.getWidth(), h);
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
+		int x = 8;
+		for (Ground gr : key) {
+			g.setColor(gr.colour);
+			g.fillRect(x, 9, 16, 16);
+			g.setColor(Color.WHITE);
+			g.drawString(gr.label, x + 21, 22);
+			x += 21 + g.getFontMetrics().stringWidth(gr.label) + 16;
+		}
+		g.drawImage(sheet, 0, h, null);
+		g.dispose();
+		return o;
 	}
 
 	static BufferedImage sheet(List<BufferedImage> panels, int across) {
