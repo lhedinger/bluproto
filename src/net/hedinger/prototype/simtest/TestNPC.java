@@ -503,7 +503,6 @@ public class TestNPC extends NPC {
 	/** The clades on the v2 trial: -Dbluproto.v2=all, or a comma list of clade
 	 *  names; -Dbluproto.v2scav=true is scavengers alone. Off by default. */
 	public static final java.util.Set<Genome.Clade> V2_CLADES = v2Clades();
-	public static boolean V2_SCAVENGERS = V2_CLADES.contains(Genome.Clade.SCAVENGER);
 
 	private static java.util.Set<Genome.Clade> v2Clades() {
 		java.util.Set<Genome.Clade> on = java.util.EnumSet.noneOf(Genome.Clade.class);
@@ -526,6 +525,7 @@ public class TestNPC extends NPC {
 	public static boolean v2(Genome.Clade c) {
 		return V2_CLADES.contains(c);
 	}
+	@Unit("slot")
 	public static final int V_MODE = 0, V_GO = 1, V_PICK = 2, V_EAT = 3, V_BITE = 4, V_HOLD = 5,
 			V_RIDE = 6, V_USE = 7, V_MATE = 8, V_CALL = 9, V_SCENT = 10, V_MARK = 11, V_NUM = 12;
 	public static final String[] V_NAMES = { "mode", "go", "pick", "eat", "bite", "hold", "ride",
