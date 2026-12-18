@@ -28,7 +28,8 @@ import net.hedinger.prototype.engine.World;
  * the surface in pale sand, each table a storey up a shade darker, rock in
  * grey, deep water blue, shallows pale blue, and the elevation field the
  * rivers walk down ({@code noise2(x, y, 0.055)}) as faint contours every
- * 0.05. Springs are red, falls white, and the end of each river a black
+ * 0.05. Colours are Okabe-Ito, apart under the common colour blindnesses:
+ * springs are vermillion, falls white, and the end of each river a black
  * ring. It also prints one line of measures per seed.
  */
 public final class WorldgenSamples {
@@ -219,8 +220,8 @@ public final class WorldgenSamples {
 	// ---- pictures ----------------------------------------------------------
 
 	private static final Color SAND = new Color(0xe6dcc0), ROCK = new Color(0x6e6a64),
-			DEEP = new Color(0x2f6fb3), SHALLOW = new Color(0x8ec3ea), BOG = new Color(0x8f8a5a),
-			SPRING = new Color(0xd62828), FALL = Color.WHITE, CONTOUR = new Color(0, 0, 0, 28);
+			DEEP = new Color(0x0072B2), SHALLOW = new Color(0x56B4E9), BOG = new Color(0x8f8a5a),
+			SPRING = new Color(0xD55E00), FALL = Color.WHITE, CONTOUR = new Color(0, 0, 0, 28);
 
 	static BufferedImage riversPanel(World w, Rivers r, long seed) {
 		int cols = w.getColums(), rows = w.getRows(), head = 18;
