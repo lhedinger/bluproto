@@ -868,7 +868,7 @@ public final class Worlds {
 			double[] land = new double[n], rain = new double[n];
 			for (int y = 0; y < rows; y++) {
 				for (int x = 0; x < cols; x++) {
-					land[y * cols + x] = Utils.noise2(x, y, 0.055);
+					land[y * cols + x] = relief(x, y);
 					rain[y * cols + x] = Utils.noise2(x + 500, y + 300, 0.075);
 				}
 			}
@@ -1080,6 +1080,35 @@ public final class Worlds {
 	/** How fast it wanders: the size of a mere or an island. */
 	static final double LAKE_PATCH_FREQ = 0.11;
 
+	/**
+	 * The height of the land at (x, y) before any biome bends it: the hills
+	 * the map always had, on ranges and valleys that cross the whole map.
+	 *
+	 * <p>The height was one field at hill scale (0.055: a rise every twenty
+	 * tiles or so), with nothing larger, so a map was an even scatter of
+	 * hills and hollows: biomes came as medium patches, and rivers ran a few
+	 * dozen tiles to the nearest hollow. Land has a grain at the scale of a
+	 * journey -- ranges, and the long valleys between them where the water
+	 * gathers. The ranges are the crests of a slow field ({@link #RANGE_FREQ}),
+	 * where it crosses its middle: long, winding lines, raised by
+	 * {@link #RANGE}; the valleys are what lies between them.
+	 */
+	static double relief(double x, double y) {
+		double r = 1 - Math.abs(2 * Utils.noise2(x + 21000, y + 17000, RANGE_FREQ) - 1);
+		return Utils.noise2(x, y, 0.055) + RANGE * (Math.pow(r, RANGE_SHARP) - RANGE_MEAN);
+	}
+
+	/** How high the ranges stand over the valleys, in the height's own units. */
+	static final double RANGE = 0.50;
+	/** How narrow a range's crest is: the power the ridge field is raised
+	 *  to, so it stands as a line rather than a broad swell. */
+	static final double RANGE_SHARP = 6;
+	/** How fast the range field turns: a range every 1/this tiles or so. */
+	static final double RANGE_FREQ = 0.012;
+	/** The range term's mean over a map, taken off so the land's mean height,
+	 *  which every threshold on the ladder is set against, stays where it was. */
+	static final double RANGE_MEAN = 0.22;
+
 	/** Clamps a biased noise sample back into the [0, 1] the thresholds
 	 *  ladder assumes. */
 	private static double clamp01(double v) {
@@ -1116,7 +1145,7 @@ public final class Worlds {
 				// ground has no step where one region gives way to the next; what
 				// a tile can BE is its patch's biome's ({@link #biomeAt}).
 				double[] bias = { regions.elevBias[y * cols + x], regions.moistBias[y * cols + x] };
-				double elev = clamp01(Utils.noise2(x, y, 0.055) + bias[0]);
+				double elev = clamp01(relief(x, y) + bias[0]);
 				elevation[x][y] = elev;
 				double moist = clamp01(Utils.noise2(x + 500, y + 300, 0.075) + bias[1]);
 				// The water table, read on a rougher field than the height, so a
@@ -6116,7 +6145,7 @@ public final class Worlds {
 					continue;
 				}
 				fed |= isWet(w, ux, uy, z);
-				double e = Utils.noise2(cx, cy, 0.055);
+				double e = relief(cx, cy);
 				if (e > highest) {
 					highest = e;
 					head = c;
@@ -6544,7 +6573,7 @@ public final class Worlds {
 				if (late && !lateStep(w, x + dx, y + dy, own, cols)) {
 					continue;
 				}
-				double e = Utils.noise2(x + dx, y + dy, 0.055)
+				double e = relief(x + dx, y + dy)
 						+ 0.06 * GroundTextures.hash01(x + dx, y + dy, 71)
 						+ 0.5 * escarpment(x + dx, y + dy, cols, rows); // a step is a storey uphill
 				if (e < bestE) {
@@ -6559,7 +6588,7 @@ public final class Worlds {
 			} else if (bestE == Double.MAX_VALUE) {
 				return; // hemmed in by what was built: the water stands where it got to
 			}
-			double here = Utils.noise2(x, y, 0.055);
+			double here = relief(x, y);
 			if (lake == null && bestE >= here + 0.045) {
 				// A true basin with no lake: the river ponds and ends here.
 				for (int dx = -1; dx <= 1; dx++) {
@@ -6579,7 +6608,7 @@ public final class Worlds {
 			// The water just laid moves the way the walk goes next, as fast as
 			// the ground falls: the field's own drop, not the jittered and
 			// cliff-weighted score the walk chose by.
-			double drop = here - Utils.noise2(x + bx, y + by, 0.055);
+			double drop = here - relief(x + bx, y + by);
 			int speed = drop > RAPIDS_DROP ? World.FLOW_RAPIDS
 					: steps < 12 ? World.FLOW_STREAM : World.FLOW_SLOW;
 			int dir = World.flowDir(bx, by);
@@ -6643,7 +6672,7 @@ public final class Worlds {
 					}
 					int step = c == here ? j : first.get(c);
 					if (!own.contains(j) && stillWater(w, nx, ny) && isLake(w, cols, rows, j, lakes)) {
-						double e = Utils.noise2(step % cols, step / cols, 0.055);
+						double e = relief(step % cols, step / cols);
 						if (e < bestE) {
 							bestE = e;
 							best = step;
