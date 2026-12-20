@@ -999,6 +999,10 @@ public final class Worlds {
 	/** How fast it wanders: the size of a mere or an island. */
 	static final double LAKE_PATCH_FREQ = 0.11;
 
+	/** A surface region smaller than this, in tiles, with nowhere clear of
+	 *  water for a station, is an islet: sealed as rock, not given a way down. */
+	static final int ISLET = 80;
+
 	/** How far the warp may move a region border, in tiles. Enough to make the
 	 *  edges wander, far too little to move a region somewhere else. */
 	private static final double BIOME_WARP = 14;
@@ -5092,6 +5096,13 @@ public final class Worlds {
 						&& (best == null || rockDist[i] < rockDist[best[1] * cols + best[0]])) {
 					best = p;
 				}
+			}
+			if (best == null && regions.get(id).size() < ISLET) {
+				// A small region with no site clear of water is an islet in a
+				// lake: it stands as rock in the water rather than taking a
+				// stairwell at the water's edge. Patchy lakes made many.
+				sealed[id] = true;
+				continue;
 			}
 			if (best == null) {
 				int far = -1;
