@@ -869,7 +869,7 @@ public final class Worlds {
 			for (int y = 0; y < rows; y++) {
 				for (int x = 0; x < cols; x++) {
 					land[y * cols + x] = relief(x, y);
-					rain[y * cols + x] = Utils.noise2(x + 500, y + 300, 0.075);
+					rain[y * cols + x] = rain(x, y);
 				}
 			}
 			int broad = broad(cols);
@@ -1093,10 +1093,42 @@ public final class Worlds {
 	 * where it crosses its middle: long, winding lines, raised by
 	 * {@link #RANGE}; the valleys are what lies between them.
 	 */
-	static double relief(double x, double y) {
+	public static double relief(double x, double y) {
 		double r = 1 - Math.abs(2 * Utils.noise2(x + 21000, y + 17000, RANGE_FREQ) - 1);
 		return Utils.noise2(x, y, 0.055) + RANGE * (Math.pow(r, RANGE_SHARP) - RANGE_MEAN);
 	}
+
+	/**
+	 * The rain at (x, y): the damp field the map always had, wetted where the
+	 * wind climbs and dried in the lee of high ground.
+	 *
+	 * <p>The wind blows from the west ({@link #WIND_REACH} tiles of it are
+	 * read). Air pushed up a slope drops its rain there ({@link #LIFT}); air
+	 * that has crossed higher ground upwind has lost it ({@link #SHADOW}, by
+	 * how far that ground stands over this tile, fading with distance). So a
+	 * range has a wet side and a dry side, and the dry side is where the
+	 * steppe and the badlands go -- which the biome map reads off this, not
+	 * off the bare damp field.
+	 */
+	static double rain(double x, double y) {
+		double here = relief(x, y);
+		double lee = 0;
+		for (int d = 4; d <= WIND_REACH; d += 3) {
+			double over = (relief(x - d, y) - here) * (1 - d / (WIND_REACH + 8.0));
+			lee = Math.max(lee, over);
+		}
+		double climb = Math.max(0, here - relief(x - 6, y));
+		return Utils.noise2(x + 500, y + 300, 0.075) - SHADOW * lee + LIFT * climb;
+	}
+
+	/** How far upwind, in tiles, high ground still casts a rain shadow. */
+	static final int WIND_REACH = 40;
+	/** How much of the rain the lee of high ground takes, per unit of height
+	 *  that ground stands over the tile. */
+	static final double SHADOW = 0.6;
+	/** How much rain a climb of the wind adds, per unit of height climbed
+	 *  over six tiles. */
+	static final double LIFT = 0.8;
 
 	/** How high the ranges stand over the valleys, in the height's own units. */
 	static final double RANGE = 0.50;
@@ -1147,7 +1179,7 @@ public final class Worlds {
 				double[] bias = { regions.elevBias[y * cols + x], regions.moistBias[y * cols + x] };
 				double elev = clamp01(relief(x, y) + bias[0]);
 				elevation[x][y] = elev;
-				double moist = clamp01(Utils.noise2(x + 500, y + 300, 0.075) + bias[1]);
+				double moist = clamp01(rain(x, y) + bias[1]);
 				// The water table, read on a rougher field than the height, so a
 				// lake comes as a scatter of meres and bays round islands rather
 				// than one smooth blob, and its reed and mud rings follow.
@@ -5656,7 +5688,7 @@ public final class Worlds {
 		for (int k = reached - 1; k >= 0; k--) {
 			int i = order[k];
 			int x = i % cols, y = i / cols;
-			acc[i] += 0.5 + clamp01(Utils.noise2(x + 500, y + 300, 0.075));
+			acc[i] += 0.5 + clamp01(rain(x, y));
 			int d = down[i];
 			if (d >= 0) {
 				acc[d] += acc[i];
