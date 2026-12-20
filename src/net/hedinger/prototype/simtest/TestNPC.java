@@ -521,12 +521,19 @@ public class TestNPC extends NPC {
 		return on;
 	}
 
-	/** Clades whose flinch reflex is off: -Dbluproto.v2noflinch=predator,... */
-	public static final java.util.Set<Genome.Clade> V2_NO_FLINCH = cladeList("bluproto.v2noflinch");
+	/**
+	 * Clades whose flinch reflex is off. Hunters by default: over seeds 7, 3 and 11 a hunter
+	 * that does not flinch made 11% more kills. -Dbluproto.v2noflinch=none turns it back on;
+	 * a list of clades replaces the default.
+	 */
+	public static final java.util.Set<Genome.Clade> V2_NO_FLINCH = cladeList("bluproto.v2noflinch", "predator");
 
-	private static java.util.Set<Genome.Clade> cladeList(String key) {
+	private static java.util.Set<Genome.Clade> cladeList(String key, String byDefault) {
 		java.util.Set<Genome.Clade> on = java.util.EnumSet.noneOf(Genome.Clade.class);
-		for (String n : System.getProperty(key, "").split(",")) {
+		for (String n : System.getProperty(key, byDefault).split(",")) {
+			if (n.trim().equalsIgnoreCase("none")) {
+				continue;
+			}
 			if (!n.isBlank()) {
 				on.add(Genome.Clade.valueOf(n.trim().toUpperCase()));
 			}
