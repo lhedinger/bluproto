@@ -327,9 +327,9 @@ public final class WorldgenSamples {
 	/** What the ground is, in eight classes: enough to read a region's
 	 *  character, few enough to tell apart. Colours are Okabe-Ito and greys. */
 	enum Ground {
-		WATER(0x0072B2, "open water"), WET(0x56B4E9, "reeds, mud, bog"), MEADOW(0xF1ECDD, "meadow"),
+		WATER(0x0072B2, "deep water"), SHALLOWS(0x56B4E9, "shallows"), WET(0xCC79A7, "reeds, mud, bog"), MEADOW(0xF1ECDD, "meadow"),
 		TALL(0xD9CF8F, "tall grass"), THICKET(0x009E73, "thicket"), DRY(0xE69F00, "sand, scrub, cactus"),
-		STONY(0xA8A29A, "rocky ground, scree"), ROCK(0x55514B, "rock"), BUILT(0xCC79A7, "built");
+		STONY(0xA8A29A, "rocky ground, scree"), ROCK(0x55514B, "rock"), BUILT(0x1A1A1A, "built");
 
 		final Color colour;
 		final String label;
@@ -345,8 +345,9 @@ public final class WorldgenSamples {
 	static Ground ground(Tile.TileType t) {
 		switch (t) {
 		case TYPE_WATER:
-		case TYPE_SHALLOWS:
 			return Ground.WATER;
+		case TYPE_SHALLOWS:
+			return Ground.SHALLOWS;
 		case TYPE_REEDS:
 		case TYPE_MUD:
 		case TYPE_POOL:
@@ -445,8 +446,22 @@ public final class WorldgenSamples {
 			sb.append(String.format(Locale.ROOT, "%s %4.1f%%  ", gr.name().toLowerCase(Locale.ROOT),
 					100.0 * n[gr.ordinal()] / (cols * rows)));
 		}
+		// How much of the wetland's water can be waded.
+		Worlds.Region[] sites = Worlds.regionSites(cols, rows);
+		int wet = 0, waded = 0;
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				Tile.TileType t = w.getTile(x, y, Worlds.SURFACE_Z).getType();
+				if (topZ(w, x, y) == Worlds.SURFACE_Z && isWater(t)
+						&& Worlds.biomeAt(sites, x, y).name.equals("wetland")) {
+					wet++;
+					waded += t == Tile.TileType.TYPE_SHALLOWS ? 1 : 0;
+				}
+			}
+		}
+		sb.append(String.format(Locale.ROOT, "wetland water waded %3.0f%% of %4d  ", wet == 0 ? 0 : 100.0 * waded / wet, wet));
 		java.util.Map<String, Integer> biomes = new java.util.TreeMap<>();
-		for (Worlds.Region r : Worlds.regionSites(cols, rows)) {
+		for (Worlds.Region r : sites) {
 			biomes.merge(r.biome.name, 1, Integer::sum);
 		}
 		return sb.append(biomes).toString();
