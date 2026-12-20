@@ -496,6 +496,29 @@ let flowGrid: Uint8Array | null = null;
 // Below the ground, the level's light field too: the bake darkens the still
 // water by it, and the moving water's marks must darken with it.
 let lightGrid: Uint8Array | null = null;
+// The surface biome under each tile (index into biomeNames, plus one; 0 none),
+// for the readout beside the tick: which biome the view is centred on.
+let biomeGrid: Uint8Array | null = null;
+let biomeNames: string[] = [];
+async function fetchBiomes(): Promise<void> {
+  biomeGrid = null;
+  try {
+    const g = await fetchLevelGrid('/api/world/biomes');
+    if (g) { biomeGrid = g.bytes; biomeNames = g.j.names ?? []; }
+  } catch {
+    /* no readout: the viewer works without it */
+  }
+}
+
+/** The biome at the centre of the view, or '' off the surface or the map. */
+function biomeInView(): string {
+  if (!biomeGrid || !meta) return '';
+  const x = Math.floor(cam.cx), y = Math.floor(cam.cy);
+  if (x < 0 || y < 0 || x >= meta.cols || y >= meta.rows) return '';
+  const i = biomeGrid[y * meta.cols + x];
+  return i > 0 ? biomeNames[i - 1] ?? '' : '';
+}
+
 async function fetchFlow(): Promise<void> {
   flowGrid = null;
   lightGrid = null;
@@ -705,6 +728,7 @@ function onMsg(m: ServerMsg, receivedAt: number): void {
       fetchWater();
       fetchVents();
       fetchFlow();
+      fetchBiomes();
       fetchFlora();
       fetchClimate();
       // Tell the server which level to stream. The client says this on every
@@ -1900,6 +1924,7 @@ function goToLevel(z: number): void {
   fetchWater(); // so is the water mask
   fetchVents(); // and where the vents breathe
   fetchFlow(); // and which way it moves
+  fetchBiomes(); // and which biome lies where
   fetchFlora(); // and what grows on it
   fetchClimate(); // and so is the climate field
   // The entity stream is filtered server-side to the watched level; asking
@@ -2677,7 +2702,9 @@ function frame(now: number): void {
     lastStats = now;
     // The seed is its own span so a phone can drop it (index.html). The count
     // that sat here is the population button's now.
+    const biome = biomeInView();
     statsEl.innerHTML = `tick ${state.tick}` +
+        (biome ? `<span class="stat-biome"> · ${biome}</span>` : '') +
         (hello ? `<span class="stat-seed"> · seed ${Number(hello.seed)}</span>` : '');
     droneLabel();
   }
