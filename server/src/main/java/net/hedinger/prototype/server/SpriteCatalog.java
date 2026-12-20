@@ -574,8 +574,8 @@ final class SpriteCatalog {
 		// the catalog's own staged world, not a live one; the fields are pure
 		// functions of position, so the same place always bakes the same stand.
 		case TYPE_REEDS:
-			standVariant(out, t, "deep bed — tall stalks, cattails, little water showing", 33, 26);
-			standVariant(out, t, "marsh fringe — low mats, open water between", 10, 19);
+			standVariant(out, t, "one stand of the bed — stalk carpet, cattails where they gather", 33, 26);
+			standVariant(out, t, "another stand — the carpet thicker or thinner", 10, 19);
 			return;
 		case TYPE_COVER:
 			standVariant(out, t, "a stand in fruit", 7, 13);

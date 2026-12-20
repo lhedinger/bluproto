@@ -934,71 +934,6 @@ public final class GroundTextures {
 	}
 
 	/**
-	 * The reed bed's five tuft forms, authored rather than computed.
-	 *
-	 * <p>Each is a 5x5 stamp anchored on its centre cell: {@code S} a stalk,
-	 * {@code T} a tip catching the light, {@code H} a brown cattail head,
-	 * {@code .} the wet ground showing through. The bed was one shape before
-	 * this — a plus drawn by testing {@code |dx|==1} and {@code |dy|<=tall} —
-	 * so every reed bed in the world was the same bed, and the only thing that
-	 * varied within one was whether a stalk stood one pixel taller.
-	 *
-	 * <p>Authored because these are MOTIFS, not a field: §3's motif-lattice
-	 * grammar is a cell grid that hash-picks a stamp and jitters its anchor,
-	 * and §5's "authored beats computed" is about exactly the distance tests
-	 * the old shape was built from. The forms are also what lets the bed have a
-	 * character at all — a mat and a cattail differ in outline, which is the
-	 * only thing that survives at the size a tile is actually seen.
-	 *
-	 * <p>Rejected on the comparison sheet: a six-pixel "broken stalk" form, and
-	 * a form whose tip sat off-centre. The first read as damage rather than as
-	 * a plant and the second broke the north-lit tip convention — a tip is lit
-	 * because it is the top of the stalk, so it has to sit on it.
-	 */
-	/** How many tuft forms the bed can grow. */
-	public static final int REED_FORMS_N = 5;
-
-	/** One tuft form's 5x5 stamp rows, copied. Public so the scenario that pins
-	 *  the stamps can read the authored data rather than guess at it from
-	 *  pixels — the only mechanical check this art will ever get. */
-	public static String[] reedForm(int i) {
-		return REED_FORMS[i].clone();
-	}
-
-	private static final String[][] REED_FORMS = {
-			// mat — low and broad, the marsh grass of a shallow bed
-			{ ".....",
-			  ".....",
-			  "STSTS",
-			  ".S.S.",
-			  "....." },
-			// tuft — the plus that shipped, kept so old beds still read as reeds
-			{ ".....",
-			  "..T..",
-			  ".SSS.",
-			  "..S..",
-			  "....." },
-			// fan — two tips splaying off one stem, a young clump
-			{ ".T.T.",
-			  ".SSS.",
-			  "..S..",
-			  "..S..",
-			  "....." },
-			// stand — a tall stalk with arms, the deep-bed reed
-			{ "..T..",
-			  "..S..",
-			  ".SSS.",
-			  "..S..",
-			  "..S.." },
-			// cattail — one spike, brown head, no arms
-			{ "..H..",
-			  "..S..",
-			  "..S..",
-			  "..S..",
-			  "....." },
-	};
-
-	/**
 	 * Tall grass, as authored blade clumps on a fine lattice.
 	 *
 	 * <p>Three forms — a single stem, a pair, and a splayed three — each a 5x5
@@ -1179,64 +1114,108 @@ public final class GroundTextures {
 	}
 
 	/**
-	 * Reed beds from above: stamped tufts over connected wet-dark ground.
+	 * Reed beds from above: upright stalks over mud, or standing in water.
 	 *
-	 * <p>Two coarse world-space fields give whole BEDS a character, the way the
-	 * canopy's growth and light fields do for stands of thicket — which the
-	 * reeds had no equivalent of, so a marsh fringe and a deep bed were drawn
-	 * identically. {@code stature} slides the form table from mats and small
-	 * tufts toward tall stalks and cattails; {@code openness} slides how much
-	 * water shows between them, from a choked bed to a sparse fringe.
+	 * <p>Two stalk forms, one bed. A carpet of short stalks covers it, thick in
+	 * one place and thin in the next along a bed-sized field; stands of tall
+	 * cattails rise out of it where a second field says so, most with a brown
+	 * head lit on its top pixel. A stalk is one pixel wide, lit at the tip,
+	 * and sits on a dark base pixel; in water two ripple pixels flank the base.
+	 * The stalk nearest the viewer (lowest base) is drawn over the ones behind.
 	 *
-	 * <p>Note what the sparse end does for free: the client's concealment veil
-	 * re-stamps every pixel that is not the bed's gap colour, and the Java
-	 * pass regenerates from this same function, so a thinner bed hides a body
-	 * less. The two renderers need no agreement beyond this function and that
-	 * one colour.
+	 * <p>{@code wet} picks the floor: the shallows' own turquoise beside open
+	 * water, mud inland. {@link #reedWet} decides it, with a narrow dither
+	 * band between the two, so a bed reads as marsh at the water and as mud
+	 * further in. Fords, rejected beside it: a hard edge read as a shoreline
+	 * that was not there, and a wide band as a checker rug.
+	 *
+	 * <p>Reeds are open cover now: the floor shows between the stalks, so the
+	 * veil keeps the stalk and head colours ({@link #reedKept}) and drops the
+	 * floor, whatever the floor is.
 	 */
-	public static int reeds(double wx, double wy, int px, int py) {
-		int C = 4; // tuft lattice pitch, art-px
-		int cx0 = Math.floorDiv(px, C), cy0 = Math.floorDiv(py, C);
-		// Bed-sized, not pixel-sized: noise2's lattice pitch is 1/frequency in
-		// tiles, so these change over eight to ten tiles and a whole fringe
-		// shares a character while the next one along differs.
-		double stature = Utils.noise2(wx + 13, wy + 29, 0.10);
-		double openness = Utils.noise2(wx + 57, wy + 7, 0.12);
-		double gap = 0.08 + 0.30 * openness;
-		for (int oy = -1; oy <= 1; oy++) {
+	public static int reeds(double wx, double wy, int px, int py, boolean wet) {
+		long a = reedStalk(wx, wy, px, py, true, wet), b = reedStalk(wx, wy, px, py, false, wet);
+		long h = (int) (a >> 32) >= (int) (b >> 32) ? a : b;
+		if ((int) (h >> 32) != Integer.MIN_VALUE) {
+			return (int) h;
+		}
+		if (wet) {
+			return hash01(px >> 1, py, 62) < 0.5 ? RAMP[CLS_SHALLOWS][0] : RAMP[CLS_SHALLOWS][1];
+		}
+		return hash01(px >> 1, py, 63) < 0.45 ? RAMP[CLS_REEDS][0] : RAMP[CLS_MUD][0];
+	}
+
+	/** True for a colour the reed veil re-stamps over a body: stalk, tip and
+	 *  the two cattail head shades. Never a floor colour. */
+	public static boolean reedKept(int c) {
+		return c == RAMP[CLS_REEDS][1] || c == RAMP[CLS_REEDS][2] || c == RAMP[CLS_MUD][1] || c == RAMP[CLS_MUD][2];
+	}
+
+	/** Art-px from a reed pixel to the nearest open water at which the floor
+	 *  turns from water to mud, and the width of the dither band there. */
+	public static final double REED_WET_REACH = 10, REED_WET_BAND = 12;
+
+	/**
+	 * Whether a reed pixel {@code waterDist} art-px from open water stands in
+	 * water. A coarse noise bends the line so it does not trace the tiles,
+	 * and an ordered dither blends the two floors across a narrow band.
+	 */
+	public static boolean reedWet(double waterDist, double wx, double wy, int px, int py) {
+		double d = waterDist + (Utils.noise2(wx * 1.7 + 11, wy * 1.7 + 5, 1) - 0.5) * 14;
+		double t = (REED_WET_REACH + REED_WET_BAND / 2 - d) / REED_WET_BAND;
+		return t >= 1 || (t > 0 && bayer(px, py) < t);
+	}
+
+	/**
+	 * The frontmost stalk at a pixel, packed as {@code base << 32 | colour},
+	 * or a base of {@code Integer.MIN_VALUE} where none stands. {@code tall}
+	 * picks the cattail stands, otherwise the short carpet.
+	 */
+	private static long reedStalk(double wx, double wy, int px, int py, boolean tall, boolean wet) {
+		int R0 = RAMP[CLS_REEDS][0], R1 = RAMP[CLS_REEDS][1], R2 = RAMP[CLS_REEDS][2];
+		int C = tall ? 4 : 3, lenMin = tall ? 5 : 3, lenRng = tall ? 4 : 3;
+		double headP = tall ? 0.75 : 0.15;
+		int cx = Math.floorDiv(px, C), cy = Math.floorDiv(py, C);
+		int best = 0, bestBase = Integer.MIN_VALUE;
+		for (int oy = -1; oy <= 4; oy++) {
 			for (int ox = -1; ox <= 1; ox++) {
-				int cx = cx0 + ox, cy = cy0 + oy;
-				if (hash01(cx, cy, 35) < gap) {
-					continue; // open water gap in the bed
-				}
-				int tx = cx * C + 1 + (int) (hash01(cx, cy, 36) * (C - 2));
-				int ty = cy * C + 1 + (int) (hash01(cx, cy, 37) * (C - 2));
-				int dx = px - tx + 2, dy = py - ty + 2; // into the 5x5 stamp
-				if (dx < 0 || dy < 0 || dx > 4 || dy > 4) {
+				int ux = cx + ox, uy = cy - oy;
+				double ux0 = ux * C / (double) ART, uy0 = uy * C / (double) ART;
+				// Bed-sized fields: the stands gather in groups, the carpet
+				// thickens and thins over eight to ten tiles.
+				double pres = tall ? (Utils.noise2(ux0 + 5, uy0 + 9, 0.35) > 0.5 ? 0.8 : 0.03)
+						: 0.35 + 0.45 * Utils.noise2(ux0 + 13, uy0 + 29, 0.10);
+				if (hash01(ux, uy, 71) >= pres) {
 					continue;
 				}
-				double f = hash01(cx, cy, 38);
-				// The bed's stature slides the whole table rather than picking
-				// between two shapes: at every point along it the bed is a mix,
-				// and what changes is which forms dominate it.
-				int form = f < 0.30 - 0.22 * stature ? 0
-						: f < 0.68 - 0.24 * stature ? 1
-						: f < 0.86 - 0.12 * stature ? 2
-						: f < 0.97 - 0.10 * stature ? 3
-						: 4;
-				char c = REED_FORMS[form][dy].charAt(dx);
-				if (c == 'S') {
-					return RAMP[CLS_REEDS][1];
+				int sx = ux * C + (int) (hash01(ux, uy, 72) * C), top = uy * C + (int) (hash01(ux, uy, 73) * C);
+				int len = lenMin + (int) (hash01(ux, uy, 74) * lenRng), base = top + len;
+				if (base <= bestBase) {
+					continue;
 				}
-				if (c == 'T') {
-					return RAMP[CLS_REEDS][2];
+				boolean head = hash01(ux, uy, 76) < headP;
+				int c = 0;
+				if (py >= top && py < base) {
+					int d = py - top;
+					if (px == sx) {
+						c = head && d <= 1 ? RAMP[CLS_MUD][d == 0 ? 2 : 1] : (d < 2 || (head && d == 2) ? R2 : R1);
+					} else if (tall && d == len / 2 && px == sx + 1 && hash01(ux, uy, 77) < 0.5) {
+						c = R1; // a leaf off the stalk
+					}
+				} else if (py == base) {
+					if (px == sx) {
+						c = R0;
+					} else if (Math.abs(px - sx) == 1) {
+						c = wet ? RAMP[CLS_SHALLOWS][2] : (hash01(ux, uy, 78) < 0.6 ? R0 : 0);
+					}
 				}
-				if (c == 'H') {
-					return RAMP[CLS_MUD][2]; // the mud ramp's highlight, so no new colour
+				if (c != 0) {
+					best = c;
+					bestBase = base;
 				}
 			}
 		}
-		return RAMP[CLS_REEDS][0]; // wet dark ground between tufts
+		return ((long) bestBase << 32) | (best & 0xffffffffL);
 	}
 
 	/**

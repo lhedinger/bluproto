@@ -1943,15 +1943,16 @@ function drawMarks(og: CanvasRenderingContext2D, cam: Camera, f: Frame): void {
 //
 // Thicket (cover 1): clustered 2x2 art-px blocks at ~half coverage — the gap
 // mask is hash01(gx>>1, gy>>1, 61) > 0.55, identical to the Java pass.
-// Reeds (cover 3): stalk-exact — every baked pixel EXCEPT the reed-bed's gap
-// colour is re-stamped, so a body shows between the stalks.
+// Reeds (cover 3): the stalks, their tips and the cattail heads — never the
+// floor, which is mud inland and water at the bank (GroundTextures.reedKept).
 // Tall grass (cover 4): the lit TIPS only, which is the loosest veil of the
 // four — tall grass is cover you are partly visible in, and that ordering
 // (thicket hides most, then reeds, then grass, then scrub) is the reason a
 // third and fourth cover were worth drawing at all.
 // Scrub (cover 5): the wood only. A stand of thorn is mostly sand and hides
 // about as much as it looks like it does.
-const REED_GAP = 0x14301f;   // GroundTextures.RAMP[CLS_REEDS][0]
+const REED_HEAD = 0x775a38;  // RAMP[CLS_MUD][2]
+const REED_HEAD_DARK = 0x574024; // RAMP[CLS_MUD][1]
 const BLADE_TIP = 0x5f9850;  // RAMP[CLS_GRASS][2]
 const SCRUB_WOOD = 0x3f7a38; // RAMP[CLS_CACTUS][1]
 const SCRUB_THORN = 0x2a4d24; // RAMP[CLS_CACTUS][0]
@@ -2037,7 +2038,8 @@ export function veilTile(ctx: CanvasRenderingContext2D, kind: number,
   // only decides which of the Java renderer's own pixels come back over a body.
   // The Java pass makes the same decision from the same functions (see
   // Grid.renderConcealment), so the two agree with no shared literal but these.
-  const keep = kind === 3 ? (c: number) => c !== REED_GAP
+  const keep = kind === 3
+    ? (c: number) => c === SEDGE_STEM || c === SEDGE_TIP || c === REED_HEAD || c === REED_HEAD_DARK
     : kind === 4 ? (c: number) => c === BLADE_TIP
     : kind === 5 ? (c: number) => c === SCRUB_WOOD || c === SCRUB_THORN
     : kind === 6 ? (c: number) => c === SEDGE_STEM || c === SEDGE_TIP || c === SEDGE_HEAD

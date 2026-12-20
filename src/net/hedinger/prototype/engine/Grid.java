@@ -920,7 +920,8 @@ public class Grid {
 							} else if (cl == GroundTextures.CLS_SAND) {
 								col = GroundTextures.sand(gx, gy);
 							} else if (cl == GroundTextures.CLS_REEDS) {
-								col = GroundTextures.reeds(wx, wy, gx, gy);
+								col = GroundTextures.reeds(wx, wy, gx, gy,
+										GroundTextures.reedWet(waterDistPx(x, y, gx, gy), wx, wy, gx, gy));
 							} else if (cl == GroundTextures.CLS_TALLGRASS) {
 								col = GroundTextures.tallGrass(wx, wy, gx, gy);
 							} else if (cl == GroundTextures.CLS_SCRUB) {
@@ -1727,6 +1728,26 @@ public class Grid {
 			mask |= 8;
 		}
 		return mask;
+	}
+
+	/** Art-px from a pixel to the nearest open water (deep, shallows or a
+	 *  pool) within three tiles; far beyond that, a large number. */
+	private double waterDistPx(int x, int y, int gx, int gy) {
+		int A = GroundTextures.ART;
+		double best = 1e9;
+		for (int dy = -3; dy <= 3; dy++) {
+			for (int dx = -3; dx <= 3; dx++) {
+				int nx = x + dx, ny = y + dy;
+				if (!(isType(nx, ny, Tile.TileType.TYPE_WATER) || isType(nx, ny, Tile.TileType.TYPE_SHALLOWS)
+						|| isType(nx, ny, Tile.TileType.TYPE_POOL))) {
+					continue;
+				}
+				double ex = Math.max(0, Math.max(nx * A - gx, gx - (nx * A + A - 1)));
+				double ey = Math.max(0, Math.max(ny * A - gy, gy - (ny * A + A - 1)));
+				best = Math.min(best, Math.hypot(ex, ey));
+			}
+		}
+		return best;
 	}
 
 	private boolean isType(int nx, int ny, Tile.TileType type) {

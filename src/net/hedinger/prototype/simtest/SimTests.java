@@ -2311,8 +2311,8 @@ public class SimTests {
 	 * <p>Reed beds were ONE shape: a plus, drawn by testing {@code |dx|==1} and
 	 * {@code |dy|<=tall}, so every bed in every world was the same bed. Thicket
 	 * had two character fields but a flat accent gate, so no stand was ever bare
-	 * and none ever heavy. Both now carry world-space fields, and the reeds grow
-	 * five authored tuft forms.
+	 * and none ever heavy. Both now carry world-space fields; the reeds grow a
+	 * stalk carpet with cattail stands, over mud inland and water at the bank.
 	 *
 	 * <p>What is pinned here is what a screenshot cannot tell you and what CI
 	 * otherwise would not check at all: that the palette stayed inside the ramps
@@ -2321,10 +2321,10 @@ public class SimTests {
 	 * well-formed, and that the variety is real rather than a field that swings
 	 * a number nothing reads.
 	 *
-	 * <p>The gap colour gets its own assertion because two renderers depend on
-	 * it: the web client's concealment veil re-stamps every baked pixel that is
-	 * not that exact colour, so a stalk painted in the gap's shade would be a
-	 * hole in the cover on the client and solid on the desktop.
+	 * <p>The kept colours get their own assertion because two renderers depend
+	 * on them: the web client's concealment veil re-stamps only the stalk and
+	 * head colours, so a floor painted in one of them would be a lid over the
+	 * body, and a stalk painted in a floor colour a hole in the cover.
 	 */
 	static class CoverVegetationHasVariety extends Scenario {
 		@Override
@@ -2340,63 +2340,66 @@ public class SimTests {
 			int tip = GroundTextures.rampColor(GroundTextures.CLS_REEDS, 2);
 			int head = GroundTextures.rampColor(GroundTextures.CLS_MUD, 2);
 
-			// ---- the authored stamps -------------------------------------
-			assertEquals("the bed grows five tuft forms", 5, GroundTextures.REED_FORMS_N);
-			java.util.Set<String> shapes = new java.util.HashSet<>();
-			for (int i = 0; i < GroundTextures.REED_FORMS_N; i++) {
-				String[] f = GroundTextures.reedForm(i);
-				assertEquals("form " + i + " is five rows", 5, f.length);
-				int stalks = 0, tips = 0;
-				StringBuilder flat = new StringBuilder();
-				for (String row : f) {
-					assertEquals("form " + i + " is five wide", 5, row.length());
-					for (char c : row.toCharArray()) {
-						assertTrue("only authored marks, never a blend: " + c,
-								c == '.' || c == 'S' || c == 'T' || c == 'H');
-						if (c == 'S') {
-							stalks++;
-						}
-						if (c == 'T' || c == 'H') {
-							tips++;
-						}
-					}
-					flat.append(row);
-				}
-				assertGreater("form " + i + " has stalks", stalks, 2);
-				assertTrue("form " + i + " has a tip to catch the light", tips >= 1);
-				assertTrue("form " + i + " is a shape of its own", shapes.add(flat.toString()));
-			}
-
-			// ---- the bed, swept across its fields ------------------------
-			double gapMin = 1, gapMax = 0;
-			java.util.Set<Integer> reedPalette = new java.util.HashSet<>();
-			for (int wx = 0; wx < 160; wx += 4) {
-				for (int wy = 0; wy < 160; wy += 4) {
-					int g = 0;
-					for (int aj = 0; aj < A; aj++) {
-						for (int ai = 0; ai < A; ai++) {
-							int c = GroundTextures.reeds(wx + (ai + 0.5) / A, wy + (aj + 0.5) / A,
-									wx * A + ai, wy * A + aj);
-							reedPalette.add(c);
-							if (c == gap) {
-								g++;
+			// ---- the bed, swept across its fields, on both floors --------
+			int mud = GroundTextures.rampColor(GroundTextures.CLS_MUD, 0);
+			int headDark = GroundTextures.rampColor(GroundTextures.CLS_MUD, 1);
+			int[] water = { GroundTextures.rampColor(GroundTextures.CLS_SHALLOWS, 0),
+					GroundTextures.rampColor(GroundTextures.CLS_SHALLOWS, 1),
+					GroundTextures.rampColor(GroundTextures.CLS_SHALLOWS, 2) };
+			double keptMin = 1, keptMax = 0;
+			int heads = 0;
+			for (boolean wet : new boolean[] { false, true }) {
+				java.util.Set<Integer> reedPalette = new java.util.HashSet<>();
+				for (int wx = 0; wx < 160; wx += 4) {
+					for (int wy = 0; wy < 160; wy += 4) {
+						int k = 0;
+						for (int aj = 0; aj < A; aj++) {
+							for (int ai = 0; ai < A; ai++) {
+								int c = GroundTextures.reeds(wx + (ai + 0.5) / A, wy + (aj + 0.5) / A,
+										wx * A + ai, wy * A + aj, wet);
+								reedPalette.add(c);
+								if (GroundTextures.reedKept(c)) {
+									k++;
+								}
+								if (c == head) {
+									heads++;
+								}
 							}
 						}
+						double f = k / (double) (A * A);
+						keptMin = Math.min(keptMin, f);
+						keptMax = Math.max(keptMax, f);
 					}
-					double f = g / (double) (A * A);
-					gapMin = Math.min(gapMin, f);
-					gapMax = Math.max(gapMax, f);
+				}
+				for (int c : reedPalette) {
+					boolean floor = c == gap || (wet ? c == water[0] || c == water[1] || c == water[2] : c == mud);
+					assertTrue("the bed invents no colour: " + Integer.toHexString(c),
+							floor || c == stalk || c == tip || c == head || c == headDark);
+					// The veil keeps marks and drops the floor, so no floor
+					// colour may be one it keeps: that would be a lid.
+					assertTrue("a floor colour is never kept: " + Integer.toHexString(c),
+							!floor || !GroundTextures.reedKept(c));
+				}
+				assertTrue("the " + (wet ? "wet" : "dry") + " bed has stalks", reedPalette.contains(stalk));
+				assertTrue("the wet bed shows water, the dry bed none",
+						reedPalette.contains(water[0]) == wet);
+			}
+			assertGreater("cattails carry brown heads", heads, 100);
+			// A choked bed and a sparse fringe are genuinely different beds.
+			assertGreater("the thickest bed is mostly stalks' worth of cover", keptMax, 0.3);
+			assertLess("and the sparsest shows its floor", keptMin, 0.15);
+
+			// ---- the floor: water at the bank, mud inland ----------------
+			int wetNear = 0, wetFar = 0, n = 0;
+			for (int px = 0; px < 64; px++) {
+				for (int py = 0; py < 64; py++) {
+					n++;
+					wetNear += GroundTextures.reedWet(0, px / (double) A, py / (double) A, px, py) ? 1 : 0;
+					wetFar += GroundTextures.reedWet(30, px / (double) A, py / (double) A, px, py) ? 1 : 0;
 				}
 			}
-			for (int c : reedPalette) {
-				assertTrue("the bed invents no colour: " + Integer.toHexString(c),
-						c == gap || c == stalk || c == tip || c == head);
-			}
-			assertTrue("the bed's wet ground is the reed ramp's shadow, which is what "
-					+ "both concealment veils key on", reedPalette.contains(gap));
-			// A choked bed and a sparse fringe are genuinely different beds.
-			assertLess("the thickest bed hides most of the water", gapMin, 0.65);
-			assertGreater("and the sparsest is mostly water", gapMax, 0.88);
+			assertGreater("a bed at the water stands in it, but for the dither", wetNear, n * 0.95);
+			assertEquals("a bed well inland stands in mud", 0, wetFar);
 
 			// ---- the thicket, swept the same way -------------------------
 			int bloomRed = 0xE0455F, bloomCream = 0xF0E8C6;
