@@ -114,6 +114,13 @@ inventing new ones.
   bright but showed the tile pattern; a plain ridge threshold swelled into
   blobs. Bramble canes, needle stars, fern fronds, a flowering hedge and
   packed bush stamps were tried beside them with a creature inside for scale.
+- **Reed stalks** — a reed bed is a carpet of short upright stalks, one pixel
+  wide and lit at the tip, with stands of tall cattails rising out of it,
+  brown heads lit on top. The nearest stalk is drawn over the ones behind.
+  The floor is water within about a tile of open water, with a ripple pixel
+  each side of a stalk's base, and mud inland; a narrow ordered dither blends
+  the two. A hard edge read as a shoreline that was not there, a wide band as
+  a checker rug. Tufts, fanned blades, clumps and leaning stalks were tried.
 - **Hash scatter** — for *organic placement*: `hash01(x, y, salt)` gates
   grains, sparks, tufts. Grains come in 2-px clusters, **never lone pixels**
   (`quietGround`). A smell uses hash stipple, not Bayer — the ordered matrix
@@ -616,13 +623,14 @@ The precedents, so nobody pays twice:
 
 - **Open cover keeps, closed cover drops** — a concealment veil names the
   baked pixels it re-stamps, and which way it names them is not a coding
-  taste. Closed cover (a thicket, a reed bed) is a canopy with holes: the veil
+  taste. Closed cover (a thicket) is a canopy with holes: the veil
   says *drop the ground colour* and everything else comes through. Open cover
-  (tall grass, desert scrub, cotton grass) is mostly ground with things
+  (a reed bed, tall grass, desert scrub, cotton grass) is mostly ground with things
   standing in it: the same drop rule would re-stamp the whole tile and turn an
   open sward into a solid lid, so the veil says *keep these exact marks* — the
-  lit blade tip, the two thorn shades, the reed stems and cream seed heads of
-  the tufts — and the body reads between them. The consequence is that an
+  lit blade tip, the two thorn shades, the reed stalks and cattail heads, the
+  reed stems and cream seed heads of the cotton-grass tufts — and the body
+  reads between them. The consequence is that an
   open-cover painter must keep emitting its kept colour, because that colour
   IS the cover; a scenario pins it (`TheTallAndTheDryAreOpenCover`,
   `TheBogIsPaintedFromTheWetGroundItHas`),
