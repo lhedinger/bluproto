@@ -5020,12 +5020,10 @@ public final class Worlds {
 
 		// The largest surface region is the world's mainland: the connectivity
 		// repair floods from here, so the main surface is never what gets sealed.
-		int[] mainSeed = null;
-		int mainSize = -1;
+		java.util.List<int[]> mainland = null;
 		for (java.util.List<int[]> members : regions) {
-			if (members.size() > mainSize) {
-				mainSize = members.size();
-				mainSeed = members.get(0);
+			if (mainland == null || members.size() > mainland.size()) {
+				mainland = members;
 			}
 		}
 
@@ -5161,6 +5159,20 @@ public final class Worlds {
 		//    reach — on either level. Whatever survives is, by construction, a
 		//    single connected region: mainland + tunnel network + every surface
 		//    region and cavern the tunnels tie in. Isolated pockets become rock.
+		// Seeded from a mainland tile that is still walkable now: its first
+		// tile was, when the regions were counted, but a station's apron or
+		// stairwell can have been cut over it since -- and a seal seeded on
+		// rock floods nothing and turns the whole surface to rock (seed 42,
+		// once the biomes were read off the land: 45,000 of 50,000 tiles).
+		int[] mainSeed = null;
+		if (mainland != null) {
+			for (int[] p : mainland) {
+				if (w.getTile(p[0], p[1], SURFACE_Z).isWalkable()) {
+					mainSeed = p;
+					break;
+				}
+			}
+		}
 		sealUnreachable(w, cols, rows, mainSeed != null ? mainSeed : sites.get(0));
 	}
 
