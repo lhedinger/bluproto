@@ -386,19 +386,19 @@ public final class WorldgenSamples {
 	}
 
 	/** The highest ground at each tile in its class, each storey up a shade
-	 *  darker, the region borders as dark lines and each region's biome named
-	 *  at its site. */
+	 *  darker, the biome borders as dark lines and each biome named at the
+	 *  middle of each large patch of it. */
 	static BufferedImage terrainPanel(World w, long seed) {
 		int cols = w.getColums(), rows = w.getRows(), head = 18;
 		BufferedImage img = new BufferedImage(cols * SCALE, rows * SCALE + head, BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = img.createGraphics();
 		g.setColor(Color.WHITE);
 		g.fillRect(0, 0, img.getWidth(), img.getHeight());
-		Worlds.Region[] regions = Worlds.regionSites(cols, rows);
+		Worlds.BiomeMap map = Worlds.BiomeMap.of(cols, rows);
 		String[] biome = new String[cols * rows];
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
-				biome[y * cols + x] = Worlds.regionAt(regions, x, y);
+				biome[y * cols + x] = map.coreAt(x, y).name;
 				int z = topZ(w, x, y);
 				Color c = ground(w.getTile(x, y, z).getType()).colour;
 				float k = 1f - 0.13f * (z - Worlds.SURFACE_Z);
@@ -417,11 +417,37 @@ public final class WorldgenSamples {
 		}
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-		for (Worlds.Region r : regions) {
-			String name = r.biome.name;
+		// Each biome named once per patch of it worth naming, at its middle.
+		boolean[] seen = new boolean[cols * rows];
+		for (int i = 0; i < cols * rows; i++) {
+			if (seen[i]) {
+				continue;
+			}
+			java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<>();
+			q.add(i);
+			seen[i] = true;
+			long sx = 0, sy = 0;
+			int count = 0;
+			while (!q.isEmpty()) {
+				int c = q.poll();
+				count++;
+				sx += c % cols;
+				sy += c / cols;
+				for (int k = 0; k < 4; k++) {
+					int nx = c % cols + Tile.dirDx(k), ny = c / cols + Tile.dirDy(k), j = ny * cols + nx;
+					if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && !seen[j] && biome[j].equals(biome[i])) {
+						seen[j] = true;
+						q.add(j);
+					}
+				}
+			}
+			if (count < 700 || Worlds.escarpment((int) (sx / count), (int) (sy / count), cols, rows) > 0) {
+				continue;
+			}
+			String name = biome[i];
 			int tw = g.getFontMetrics().stringWidth(name);
-			int px = Math.max(2, Math.min(img.getWidth() - tw - 4, r.x * SCALE - tw / 2));
-			int py = head + r.y * SCALE;
+			int px = Math.max(2, Math.min(img.getWidth() - tw - 4, (int) (sx / count) * SCALE - tw / 2));
+			int py = head + (int) (sy / count) * SCALE;
 			g.setColor(new Color(255, 255, 255, 210));
 			g.fillRect(px - 3, py - 12, tw + 6, 16);
 			g.setColor(Color.BLACK);
@@ -447,23 +473,32 @@ public final class WorldgenSamples {
 					100.0 * n[gr.ordinal()] / (cols * rows)));
 		}
 		// How much of the wetland's water can be waded.
-		Worlds.Region[] sites = Worlds.regionSites(cols, rows);
+		Worlds.BiomeMap sites = Worlds.BiomeMap.of(cols, rows);
 		int wet = 0, waded = 0;
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
 				Tile.TileType t = w.getTile(x, y, Worlds.SURFACE_Z).getType();
 				if (topZ(w, x, y) == Worlds.SURFACE_Z && isWater(t)
-						&& Worlds.biomeAt(sites, x, y).name.equals("wetland")) {
+						&& sites.at(x, y).name.equals("wetland")) {
 					wet++;
 					waded += t == Tile.TileType.TYPE_SHALLOWS ? 1 : 0;
 				}
 			}
 		}
 		sb.append(String.format(Locale.ROOT, "wetland water waded %3.0f%% of %4d  ", wet == 0 ? 0 : 100.0 * waded / wet, wet));
+		// Each biome's share of the open ground, as laid.
 		java.util.Map<String, Integer> biomes = new java.util.TreeMap<>();
-		for (Worlds.Region r : sites) {
-			biomes.merge(r.biome.name, 1, Integer::sum);
+		int open = 0;
+		for (int y = 2; y < rows - 2; y++) {
+			for (int x = 2; x < cols - 2; x++) {
+				if (Worlds.escarpment(x, y, cols, rows) == 0) {
+					biomes.merge(sites.at(x, y).name, 1, Integer::sum);
+					open++;
+				}
+			}
 		}
+		final int all = open;
+		biomes.replaceAll((k, v) -> (int) Math.round(100.0 * v / all));
 		return sb.append(biomes).toString();
 	}
 
