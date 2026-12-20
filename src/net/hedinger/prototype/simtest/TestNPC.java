@@ -2572,7 +2572,7 @@ public class TestNPC extends NPC {
 	private NPC preyTarget = null;
 	/** Whether a hunter that loses sight of its quarry runs on to where it last
 	 *  saw it (-Dbluproto.notrace=true turns it off, for comparison). */
-	public static final boolean TRACE_LAST_SEEN = !Boolean.getBoolean("bluproto.notrace");
+	private static final boolean TRACE_LAST_SEEN = !Boolean.getBoolean("bluproto.notrace");
 	/** How close to the last-seen spot counts as arriving there. */
 	@Unit("tiles")
 	public static final double TRACE_ARRIVE = 1.0;
