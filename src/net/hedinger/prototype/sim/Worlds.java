@@ -819,6 +819,10 @@ public final class Worlds {
 	private static final Biome WETLAND = new Biome("wetland",
 			-0.08, 0.16, 0.28, 1.30, 0.62, 0.62, 0.60, 0.52, 0.40, NEVER, 0, 0.20);
 
+	/** How far out from the shore, in tiles, a wetland's standing water can
+	 *  be waded; past that a large mere is deep. */
+	static final int WETLAND_WADE = 5;
+
 	/** One region: a Voronoi site and the biome it carries. */
 	static final class Region {
 		final int x, y;
@@ -1227,6 +1231,46 @@ public final class Worlds {
 			for (int[] p : shore) {
 				w.setTile(p[0], p[1], z, Tile.TileType.TYPE_SHALLOWS);
 				w.getTile(p[0], p[1], z).setFertility(0);
+			}
+		}
+		// ---- the wetland's meres: wide, standing and shallow, deep only in
+		// the middle of a large one. A wetland was lakes with a one-tile
+		// wading fringe, as deep as any lake: the region read as water to go
+		// round. Now its water is waded up to WETLAND_WADE tiles out from the
+		// shore, so a mere narrower than twice that can be crossed anywhere ----
+		{
+			int[] out = new int[cols * rows];
+			java.util.Arrays.fill(out, Integer.MAX_VALUE);
+			java.util.ArrayDeque<Integer> front = new java.util.ArrayDeque<Integer>();
+			for (int x = 0; x < cols; x++) {
+				for (int y = 0; y < rows; y++) {
+					Tile.TileType t = w.getTile(x, y, SURFACE_Z).getType();
+					if (t != Tile.TileType.TYPE_WATER && t != Tile.TileType.TYPE_SHALLOWS) {
+						out[y * cols + x] = 0;
+						front.add(y * cols + x);
+					}
+				}
+			}
+			while (!front.isEmpty()) {
+				int i = front.poll();
+				int x = i % cols, y = i / cols;
+				for (int k = 0; k < 4; k++) {
+					int nx = x + Tile.dirDx(k), ny = y + Tile.dirDy(k);
+					if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && out[ny * cols + nx] > out[i] + 1) {
+						out[ny * cols + nx] = out[i] + 1;
+						front.add(ny * cols + nx);
+					}
+				}
+			}
+			for (int x = 1; x < cols - 1; x++) {
+				for (int y = 1; y < rows - 1; y++) {
+					if (w.getTile(x, y, SURFACE_Z).getType() == Tile.TileType.TYPE_WATER
+							&& w.getFlow(x, y, SURFACE_Z) == 0 && biomeAt(regions, x, y) == WETLAND
+							&& out[y * cols + x] <= WETLAND_WADE) {
+						w.setTile(x, y, SURFACE_Z, Tile.TileType.TYPE_SHALLOWS);
+						w.getTile(x, y, SURFACE_Z).setFertility(0);
+					}
+				}
 			}
 		}
 		// Last, so it reads the FINAL surface: every pass that could carve a
@@ -5311,7 +5355,7 @@ public final class Worlds {
 				int i = y * cols + x;
 				Tile.TileType t = w.getTile(x, y, z).getType();
 				open[i] = x >= 2 && y >= 2 && x < cols - 2 && y < rows - 2 && t != Tile.TileType.TYPE_WALL;
-				lake[i] = t == Tile.TileType.TYPE_WATER;
+				lake[i] = t == Tile.TileType.TYPE_WATER || t == Tile.TileType.TYPE_SHALLOWS;
 				h[i] = elevation[x][y] + MEANDER * (Utils.noise2(x + 3100, y + 4100, MEANDER_FREQ) - 0.5);
 			}
 		}
