@@ -827,11 +827,15 @@ public final class Worlds {
 	static final class Region {
 		final int x, y;
 		final Biome biome;
+		/** How wide its borders mix: {@link #BORDER_BAND}, or less on a map
+		 *  whose regions are too small to give a band that wide. */
+		final double band;
 
-		Region(int x, int y, Biome biome) {
+		Region(int x, int y, Biome biome, double band) {
 			this.x = x;
 			this.y = y;
 			this.biome = biome;
+			this.band = band;
 		}
 	}
 
@@ -876,7 +880,8 @@ public final class Worlds {
 				// Past the six, the extras are the two temperate ones: a map
 				// with nine regions is not a map with a second badland.
 				Biome b = k < deck.length ? deck[k] : (k % 2 == 0 ? MEADOW : STEPPE);
-				out[k] = new Region((int) ((i + jx) * cw), (int) ((j + jy) * ch), b);
+				out[k] = new Region((int) ((i + jx) * cw), (int) ((j + jy) * ch), b,
+						Math.min(BORDER_BAND, BORDER_BAND_SHARE * Math.min(cw, ch)));
 			}
 		}
 		return out;
@@ -917,19 +922,82 @@ public final class Worlds {
 	}
 
 	static Biome biomeAt(Region[] regions, int x, int y) {
+		Region[] two = new Region[2];
+		double share = borderShare(regions, x, y, two);
+		// Inside the band the two regions interleave in patches: a tile goes
+		// to the neighbour where a patch field falls under a line that rises
+		// from almost never, deep in its own region, to half at the border.
+		// A patch field, not a coin per tile, so the mix comes as copses,
+		// meres and spits a few tiles across, not as salt and pepper.
+		double line = 0.5 - (0.5 - share) * 0.7;
+		return two[1] != null && Utils.noise2(x + 7300, y + 8100, BORDER_PATCH_FREQ) < line
+				? two[1].biome : two[0].biome;
+	}
+
+	/** The name of the region (x, y) lies in, by its nearest site: where the
+	 *  borders are drawn, before the patches of the band are dealt. */
+	static String regionAt(Region[] regions, int x, int y) {
+		Region[] two = new Region[2];
+		borderShare(regions, x, y, two);
+		return two[0].biome.name + "@" + two[0].x + "," + two[0].y;
+	}
+
+	/** The height and damp biases at (x, y): each region's own, blended
+	 *  toward the neighbour's across the border band, half and half on the
+	 *  border itself. {elevation, moisture}. */
+	static double[] biasAt(Region[] regions, int x, int y) {
+		Region[] two = new Region[2];
+		double share = borderShare(regions, x, y, two);
+		Biome a = two[0].biome, b = two[1] == null ? a : two[1].biome;
+		return new double[] { a.elevBias + share * (b.elevBias - a.elevBias),
+				a.moistBias + share * (b.moistBias - a.moistBias) };
+	}
+
+	/**
+	 * The nearest region and its nearest neighbour at (x, y), into {@code two},
+	 * and how far the neighbour reaches here: 0 deep inside the nearest
+	 * region, rising to 0.5 on the border between them, across a band
+	 * {@link #BORDER_BAND} tiles wide. Measured from a point the low-frequency
+	 * warp has pushed off (x, y), so the borders wander.
+	 */
+	private static double borderShare(Region[] regions, int x, int y, Region[] two) {
 		double wx = x + BIOME_WARP * (Utils.noise2(x + 3100, y + 2200, 0.022) - 0.5) * 2;
 		double wy = y + BIOME_WARP * (Utils.noise2(x + 4300, y + 900, 0.022) - 0.5) * 2;
-		Region best = regions[0];
-		double bd = Double.MAX_VALUE;
+		double d1 = Double.MAX_VALUE, d2 = Double.MAX_VALUE;
 		for (Region r : regions) {
-			double d = (wx - r.x) * (wx - r.x) + (wy - r.y) * (wy - r.y);
-			if (d < bd) {
-				bd = d;
-				best = r;
+			double d = Math.hypot(wx - r.x, wy - r.y);
+			if (d < d1) {
+				d2 = d1;
+				two[1] = two[0];
+				d1 = d;
+				two[0] = r;
+			} else if (d < d2) {
+				d2 = d;
+				two[1] = r;
 			}
 		}
-		return best.biome;
+		if (two[1] == null || two[1].biome == two[0].biome) {
+			return 0;
+		}
+		return Math.max(0, 0.5 * (1 - (d2 - d1) / two[0].band));
 	}
+
+	/** How wide, in tiles, the band is where two regions mix. */
+	static final double BORDER_BAND = 30;
+	/** The most of a region's cell the band may take: on a small map a band
+	 *  thirty tiles wide would mix the whole of every region. */
+	static final double BORDER_BAND_SHARE = 0.4;
+	/** How fast the field that deals a border's patches changes: the size of
+	 *  a patch, about 1/this tiles across. */
+	static final double BORDER_PATCH_FREQ = 0.18;
+	/** How far the water table wanders off the height, in the height's own
+	 *  units: what breaks a lake into meres and islands. */
+	static final double LAKE_PATCH = 0.30;
+	/** The same for a hollow a river fills: deeper than a biome's lakes, so a
+	 *  rougher table, or the islands only ever stand at its rim. */
+	static final double HOLLOW_PATCH = 0.30;
+	/** How fast it wanders: the size of a mere or an island. */
+	static final double LAKE_PATCH_FREQ = 0.11;
 
 	/** How far the warp may move a region border, in tiles. Enough to make the
 	 *  edges wander, far too little to move a region somewhere else. */
@@ -967,9 +1035,17 @@ public final class Worlds {
 				boolean border = x < 2 || y < 2 || x >= cols - 2 || y >= rows - 2;
 				double detail = Utils.noise2(x + 950, y + 640, 0.16);
 				Biome b = biomeAt(regions, x, y);
-				double elev = clamp01(Utils.noise2(x, y, 0.055) + b.elevBias);
+				// The height and the damp are blended across a border, so the
+				// ground has no step where one region gives way to the next; what
+				// a tile can BE is its patch's biome's ({@link #biomeAt}).
+				double[] bias = biasAt(regions, x, y);
+				double elev = clamp01(Utils.noise2(x, y, 0.055) + bias[0]);
 				elevation[x][y] = elev;
-				double moist = clamp01(Utils.noise2(x + 500, y + 300, 0.075) + b.moistBias);
+				double moist = clamp01(Utils.noise2(x + 500, y + 300, 0.075) + bias[1]);
+				// The water table, read on a rougher field than the height, so a
+				// lake comes as a scatter of meres and bays round islands rather
+				// than one smooth blob, and its reed and mud rings follow.
+				double wet = elev + LAKE_PATCH * (Utils.noise2(x + 6300, y + 2900, LAKE_PATCH_FREQ) - 0.5);
 				Tile.TileType t;
 				double fert;
 				if (border || elev > 0.87 || escarpment(x, y, cols, rows) > 0) {
@@ -992,13 +1068,13 @@ public final class Worlds {
 					// than a texture swap.
 					t = Tile.TileType.TYPE_ROCKY;
 					fert = 0.10 + 0.30 * moist;
-				} else if (moist > b.waterMoist && elev < b.waterElev) {
+				} else if (moist > b.waterMoist && wet < b.waterElev) {
 					t = Tile.TileType.TYPE_WATER;
 					fert = 0; // lakes in the low, wet ground
-				} else if (moist > b.waterMoist - 0.03 && elev < b.waterElev + 0.01) {
+				} else if (moist > b.waterMoist - 0.03 && wet < b.waterElev + 0.01) {
 					t = Tile.TileType.TYPE_REEDS;
 					fert = 0; // reed beds fringing the water: slow, sight-blocking
-				} else if (moist > b.bogMoist && elev < b.waterElev + 0.14
+				} else if (moist > b.bogMoist && wet < b.waterElev + 0.14
 						&& Utils.noise2(x + 1700, y + 880, 0.045) > 0.50) {
 					// The bog: peat flats where the wetland's ground is wet but
 					// not under water. Cut from a SLOW field so it comes as a
@@ -1032,7 +1108,7 @@ public final class Worlds {
 						t = Tile.TileType.TYPE_PEAT;
 						fert = 0;
 					}
-				} else if (moist > b.waterMoist - 0.10 && elev < b.waterElev + 0.07) {
+				} else if (moist > b.waterMoist - 0.10 && wet < b.waterElev + 0.07) {
 					t = Tile.TileType.TYPE_MUD;
 					fert = 0.30; // marshy shore, slows movement
 				} else if (moist > b.coverMoist && detail > b.coverCut) {
@@ -1106,7 +1182,7 @@ public final class Worlds {
 		// ---- rivers: droplet walks down the same elevation field the biomes
 		// read, so water runs out of the highlands, through the meadows, and
 		// into the lakes (WORLDGEN-RESEARCH.md #2) ----
-		carveRivers(w, cols, rows, elevation);
+		carveRivers(w, cols, rows, elevation, regions);
 
 		// ---- cave: underground caverns carved from solid rock ----
 		for (int x = 0; x < cols; x++) {
@@ -5350,7 +5426,7 @@ public final class Worlds {
 	 * wadeable, and the fords pass guarantees a crossing within
 	 * {@link #FORD_GAP} wherever these fell short.
 	 */
-	private static void carveRivers(World w, int cols, int rows, double[][] elevation) {
+	private static void carveRivers(World w, int cols, int rows, double[][] elevation, Region[] regions) {
 		int z = SURFACE_Z, n = cols * rows;
 		boolean[] open = new boolean[n];
 		boolean[] lake = new boolean[n];
@@ -5464,7 +5540,10 @@ public final class Worlds {
 		java.util.ArrayDeque<Integer> grow = new java.util.ArrayDeque<>();
 		for (int k = 0; k < reached; k++) {
 			int i = order[k];
-			if (!lake[i] && acc[i] >= RIVER_CATCHMENT && fill[i] - h[i] > HOLLOW_DEPTH) {
+			// Only where the ground's biome keeps standing water at all: a
+			// badland's hollow stays dry, and the river runs across it.
+			if (!lake[i] && acc[i] >= RIVER_CATCHMENT && fill[i] - h[i] > HOLLOW_DEPTH
+					&& biomeAt(regions, i % cols, i / cols).waterMoist <= 1) {
 				pond[i] = true;
 				grow.add(i);
 			}
@@ -5474,7 +5553,14 @@ public final class Worlds {
 			int x = i % cols, y = i / cols;
 			for (int k = 0; k < 8; k += 2) {
 				int j = (y + World.FLOW_DY[k]) * cols + x + World.FLOW_DX[k];
-				if (open[j] && !pond[j] && !lake[j] && fill[j] > h[j]) {
+				int jx = j % cols, jy = j / cols;
+				// The same rough water table the biomes' lakes are cut on, so a
+				// filled hollow comes with islands and bays, not as one blob.
+				// Only inside the hollow: where the ground there rises near the
+				// brim, it stands out of the water as an island.
+				if (open[j] && !pond[j] && !lake[j] && biomeAt(regions, jx, jy).waterMoist <= 1
+						&& fill[j] - h[j] > Math.max(0,
+						HOLLOW_PATCH * (Utils.noise2(jx + 6300, jy + 2900, LAKE_PATCH_FREQ) - 0.5))) {
 					pond[j] = true;
 					grow.add(j);
 				}

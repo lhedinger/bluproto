@@ -398,7 +398,7 @@ public final class WorldgenSamples {
 		String[] biome = new String[cols * rows];
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
-				biome[y * cols + x] = Worlds.biomeAt(regions, x, y).name;
+				biome[y * cols + x] = Worlds.regionAt(regions, x, y);
 				int z = topZ(w, x, y);
 				Color c = ground(w.getTile(x, y, z).getType()).colour;
 				float k = 1f - 0.13f * (z - Worlds.SURFACE_Z);
