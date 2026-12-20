@@ -521,6 +521,19 @@ public class TestNPC extends NPC {
 		return on;
 	}
 
+	/** Clades whose flinch reflex is off: -Dbluproto.v2noflinch=predator,... */
+	public static final java.util.Set<Genome.Clade> V2_NO_FLINCH = cladeList("bluproto.v2noflinch");
+
+	private static java.util.Set<Genome.Clade> cladeList(String key) {
+		java.util.Set<Genome.Clade> on = java.util.EnumSet.noneOf(Genome.Clade.class);
+		for (String n : System.getProperty(key, "").split(",")) {
+			if (!n.isBlank()) {
+				on.add(Genome.Clade.valueOf(n.trim().toUpperCase()));
+			}
+		}
+		return on;
+	}
+
 	/** Whether a clade runs the v2 trial. */
 	public static boolean v2(Genome.Clade c) {
 		return V2_CLADES.contains(c);
@@ -592,7 +605,7 @@ public class TestNPC extends NPC {
 		double go = acts2[V_GO];
 		if (go < 0) {
 			a[AgentIO.A_SEEK] = 0; // no walking, not even by reflex
-		} else if (sensors[AgentIO.S_THREAT_PROX] > 0 && (wounded || sensors[AgentIO.S_THREAT_PROX]
+		} else if (!V2_NO_FLINCH.contains(clade) && sensors[AgentIO.S_THREAT_PROX] > 0 && (wounded || sensors[AgentIO.S_THREAT_PROX]
 				>= 1.0 / (1.0 + V2_FLINCH_REACH * (1 - clampUnit(genome == null ? 0 : genome.boldness))))) {
 			a[AgentIO.A_SEEK] = -1; // flinch: away from a threat that hurt or is close, over the mind's go
 		} else if (go > 0) {
@@ -2511,8 +2524,22 @@ public class TestNPC extends NPC {
 		if (t == null) {
 			return null;
 		}
-		if (t.getLvl() != getLvl() || !edibleQuarry(t, cannibal)
-				|| (!t.isDead() && (!isInLOS(t) || appetite(t) <= 0))) {
+		boolean seen = t.isDead() || isInLOS(t);
+		if (!t.isDead() && !seen && t.getLvl() == getLvl() && edibleQuarry(t, cannibal) && appetite(t) > 0
+				&& TRACE_LAST_SEEN && seenQuarry == t) {
+			// Out of sight -- into cover, round a corner -- but not yet lost: the
+			// hunter runs on to where it last saw it, and gives it up only on
+			// arriving there with it still unseen. Dropping it at the first
+			// broken sightline let a grazer escape by one step into a thicket.
+			if (len(seenX - X, seenY - Y) <= TRACE_ARRIVE) {
+				preyTarget = null; // at the spot, and it is not here
+				seenQuarry = null;
+				return null;
+			}
+			tracing = true;
+		} else if (t.getLvl() != getLvl() || !edibleQuarry(t, cannibal)
+				|| (!t.isDead() && (!seen || appetite(t) <= 0))) {
+			tracing = false;
 			// Gone, a floor away, inedible (a carcass eaten out of what this mouth
 			// may take), or living prey lost to cover or no longer wanted -- the
 			// appetite latch closed on the way. A held
@@ -2524,6 +2551,13 @@ public class TestNPC extends NPC {
 			// smell, not sight (see scanPrey), so cover does not lose it either.
 			preyTarget = null;
 			return null;
+		} else {
+			tracing = false;
+		}
+		if (seen && !t.isDead()) {
+			seenQuarry = t; // where it was last seen, for the run after it if it vanishes
+			seenX = t.getX();
+			seenY = t.getY();
 		}
 		if (age - Math.max(chaseSince, Math.max(lastBiteAt, lastMouthfulAt)) > patience()) {
 			spurned = t;
@@ -2536,6 +2570,27 @@ public class TestNPC extends NPC {
 
 	/** The quarry this hunter has committed to; see {@link #heldPrey}. */
 	private NPC preyTarget = null;
+	/** Whether a hunter that loses sight of its quarry runs on to where it last
+	 *  saw it (-Dbluproto.notrace=true turns it off, for comparison). */
+	public static final boolean TRACE_LAST_SEEN = !Boolean.getBoolean("bluproto.notrace");
+	/** How close to the last-seen spot counts as arriving there. */
+	@Unit("tiles")
+	public static final double TRACE_ARRIVE = 1.0;
+	/** The quarry last seen, and where; and whether the chase now runs on that
+	 *  spot rather than on the quarry itself (it is out of sight). */
+	private NPC seenQuarry = null;
+	private double seenX, seenY;
+	private boolean tracing = false;
+
+	/** Where the hunt steers: the quarry, or while it is out of sight the spot
+	 *  it was last seen at. The senses never read an unseen body's position. */
+	private double quarryX(NPC q) {
+		return tracing && q == preyTarget ? seenX : q.getX();
+	}
+
+	private double quarryY(NPC q) {
+		return tracing && q == preyTarget ? seenY : q.getY();
+	}
 	/** When the chase of {@link #preyTarget} began; with {@link #lastBiteAt} the
 	 *  clock {@link #patience()} runs against. */
 	private long chaseSince = 0;
@@ -2712,6 +2767,12 @@ public class TestNPC extends NPC {
 				chaseSince = age; // a new chase starts the patience clock afresh
 			}
 			preyTarget = best; // nothing held, or something worth turning for
+			tracing = false;
+			if (best != null && !best.isDead()) {
+				seenQuarry = best; // picked in sight: this is where it was seen
+				seenX = best.getX();
+				seenY = best.getY();
+			}
 		}
 		return preyTarget;
 	}
@@ -3317,9 +3378,9 @@ public class TestNPC extends NPC {
 			// throttle on 46% of its ticks, 38% of them at a carcass, travel
 			// costing more than living, collapsed on 18% (ACarcassIsForageNotPrey).
 			if (huntPick != null && !huntPick.isDead()) {
-				preyD = distance(huntPick.getX(), huntPick.getY(), huntPick.getZ());
-				preyDx = huntPick.getX() - X;
-				preyDy = huntPick.getY() - Y;
+				preyDx = quarryX(huntPick) - X;
+				preyDy = quarryY(huntPick) - Y;
+				preyD = len(preyDx, preyDy);
 			} else {
 				preyD = Double.MAX_VALUE;
 			}
@@ -3453,7 +3514,7 @@ public class TestNPC extends NPC {
 				s[AgentIO.S_FORAGE_BEARING] = 0;
 				return;
 			}
-			double qdx = quarry.getX() - X, qdy = quarry.getY() - Y;
+			double qdx = quarryX(quarry) - X, qdy = quarryY(quarry) - Y;
 			s[AgentIO.S_FORAGE_PROX] = 1.0 / (1.0 + len(qdx, qdy));
 			s[AgentIO.S_FORAGE_BEARING] = wrap(Math.atan2(qdy, qdx) - D) / Math.PI;
 			return;
@@ -6050,6 +6111,7 @@ public class TestNPC extends NPC {
 		heldHost = null;
 		heldNear = null;
 		carrionTarget = null;
+		seenQuarry = null;
 		if (attnBody != null) {
 			java.util.Arrays.fill(attnBody, null);
 		}
