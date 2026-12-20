@@ -1426,8 +1426,13 @@ public final class Worlds {
 			java.util.ArrayDeque<Integer> front = new java.util.ArrayDeque<Integer>();
 			for (int x = 0; x < cols; x++) {
 				for (int y = 0; y < rows; y++) {
+					// Measured from ground a body stands on, not from any shore:
+					// out from a bog pool's or a rock's edge, the wading led
+					// nowhere, and a mere ringed by pools became shallows no one
+					// could reach -- on seed 1 a table's ramp stood on one.
 					Tile.TileType t = w.getTile(x, y, SURFACE_Z).getType();
-					if (t != Tile.TileType.TYPE_WATER && t != Tile.TileType.TYPE_SHALLOWS) {
+					if (t != Tile.TileType.TYPE_WATER && t != Tile.TileType.TYPE_SHALLOWS
+							&& w.getTile(x, y, SURFACE_Z).isWalkable()) {
 						out[y * cols + x] = 0;
 						front.add(y * cols + x);
 					}
@@ -1438,7 +1443,8 @@ public final class Worlds {
 				int x = i % cols, y = i / cols;
 				for (int k = 0; k < 4; k++) {
 					int nx = x + Tile.dirDx(k), ny = y + Tile.dirDy(k);
-					if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && out[ny * cols + nx] > out[i] + 1) {
+					if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && out[ny * cols + nx] > out[i] + 1
+							&& isWet(w, nx, ny, SURFACE_Z)) {
 						out[ny * cols + nx] = out[i] + 1;
 						front.add(ny * cols + nx);
 					}
@@ -1475,6 +1481,7 @@ public final class Worlds {
 		springsClearOfDrops(w, cols, rows);
 		layFords(w, cols, rows, SURFACE_Z);
 		joinAcrossWater(w, cols, rows, SURFACE_Z);
+		drownSurfacePockets(w, cols, rows);
 		// Last of all: the trees and big shrubs stand on the finished ground.
 		plantFlora(w, cols, rows, SURFACE_Z);
 		return w;
@@ -6887,6 +6894,78 @@ public final class Worlds {
 	 *  {@link WorldAudit#connectivity}'s traversal, so the audit agrees by
 	 *  construction. */
 	private static void sealUnreachable(World w, int cols, int rows, int[] surfaceSeed) {
+		boolean[][][] seen = reachableFrom(w, cols, rows, surfaceSeed);
+		for (int z = 0; z < w.getLevels(); z++) {
+			for (int x = 0; x < cols; x++) {
+				for (int y = 0; y < rows; y++) {
+					if (w.getTile(x, y, z).isWalkable() && !seen[z][x][y]) {
+						w.setTile(x, y, z, Tile.TileType.TYPE_WALL);
+						w.getTile(x, y, z).setFertility(0);
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * The last of the ground's cleanup: a walkable tile on the surface that
+	 * nothing can reach becomes still water.
+	 *
+	 * <p>The passes after the reseal -- the springs' rivers walking down off
+	 * the tables, the fords -- can cut a tile or two off the mainland: on
+	 * seed 36 at 144x88, once a rain shadow moved the water, one tile of sand
+	 * between a river and two cacti. Sealing it as rock, as the reseals do,
+	 * put rock under open air where no storey stands on it, which a mesa's
+	 * rule forbids; a drowned tile is only more of the river it stands in.
+	 * Seeded from the largest walkable stretch of the surface, the mainland.
+	 */
+	private static void drownSurfacePockets(World w, int cols, int rows) {
+		boolean[] mark = new boolean[cols * rows];
+		int[] best = null;
+		int bestSize = 0;
+		for (int x = 2; x < cols - 2; x++) {
+			for (int y = 2; y < rows - 2; y++) {
+				if (mark[y * cols + x] || !w.getTile(x, y, SURFACE_Z).isWalkable()) {
+					continue;
+				}
+				int size = 0;
+				java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<Integer>();
+				q.add(y * cols + x);
+				mark[y * cols + x] = true;
+				while (!q.isEmpty()) {
+					int c = q.poll();
+					size++;
+					for (int k = 0; k < 4; k++) {
+						int nx = c % cols + Tile.dirDx(k), ny = c / cols + Tile.dirDy(k), j = ny * cols + nx;
+						if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && !mark[j]
+								&& w.getTile(nx, ny, SURFACE_Z).isWalkable()) {
+							mark[j] = true;
+							q.add(j);
+						}
+					}
+				}
+				if (size > bestSize) {
+					bestSize = size;
+					best = new int[] { x, y };
+				}
+			}
+		}
+		if (best == null) {
+			return;
+		}
+		boolean[][][] seen = reachableFrom(w, cols, rows, best);
+		for (int x = 0; x < cols; x++) {
+			for (int y = 0; y < rows; y++) {
+				if (w.getTile(x, y, SURFACE_Z).isWalkable() && !seen[SURFACE_Z][x][y]) {
+					setBare(w, x, y, SURFACE_Z, Tile.TileType.TYPE_WATER);
+				}
+			}
+		}
+	}
+
+	/** Every tile a body can reach from {@code surfaceSeed}, crossing levels
+	 *  as it does: by land, down a drop, and up or down a ramp's own side. */
+	private static boolean[][][] reachableFrom(World w, int cols, int rows, int[] surfaceSeed) {
 		boolean[][][] seen = new boolean[w.getLevels()][cols][rows];
 		java.util.Deque<int[]> q = new java.util.ArrayDeque<int[]>();
 		if (w.getTile(surfaceSeed[0], surfaceSeed[1], SURFACE_Z).isWalkable()) {
@@ -6919,16 +6998,7 @@ public final class Worlds {
 				}
 			}
 		}
-		for (int z = 0; z < w.getLevels(); z++) {
-			for (int x = 0; x < cols; x++) {
-				for (int y = 0; y < rows; y++) {
-					if (w.getTile(x, y, z).isWalkable() && !seen[z][x][y]) {
-						w.setTile(x, y, z, Tile.TileType.TYPE_WALL);
-						w.getTile(x, y, z).setFertility(0);
-					}
-				}
-			}
-		}
+		return seen;
 	}
 
 	private static void floodVisit(World w, boolean[][][] seen, java.util.Deque<int[]> q,
