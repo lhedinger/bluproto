@@ -421,6 +421,15 @@ public final class Worlds {
 			}
 			net.hedinger.prototype.entities.Genome g =
 					net.hedinger.prototype.entities.Genome.child(founder, KIN_RATE);
+			// A colour moves at a birth by its own step (GeneSchema.NUDGE_STEP),
+			// larger than KIN_RATE and, since the colour changes as often as the
+			// mind does, at about a quarter of births per channel: two siblings
+			// came out 0.063 apart on one axis, out of each other's kin. They are
+			// held within KIN_RATE of the recipe, as this group's promise says.
+			for (int m = 0; m < g.markers.length; m++) {
+				g.markers[m] = Math.max(founder.markers[m] - KIN_RATE,
+						Math.min(founder.markers[m] + KIN_RATE, g.markers[m]));
+			}
 			TestNPC body = switch (clade) {
 			case HERBIVORE -> TestNPC.mindedForager(p[0], p[1], z, g);
 			case PREDATOR -> TestNPC.mindedPredator(p[0], p[1], z, g);
