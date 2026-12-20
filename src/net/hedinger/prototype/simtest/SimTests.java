@@ -15224,14 +15224,14 @@ public class SimTests {
 	 * it was one in three (168 of 495); the droplet walks that followed held
 	 * it to one in eight.
 	 *
-	 * <p>The drainage network ({@code Worlds.carveRivers}) is held to one in
-	 * four, and measured one in five (93 of 435). What it lets run past is
-	 * real ground: a lake that lies higher than the river corridor beside it,
-	 * which the corridor's water cannot climb into, and a spring that rises
-	 * at a lake's shore and runs away downhill. Water that has come out of a
-	 * lake -- a hollow on a river's way fills and runs on at its lip -- is not
-	 * counted, nor is a river that leaves one on a diagonal. Single-threaded,
-	 * over the scenario seeds.
+	 * <p>Only rivers that lie higher than the lake are counted: water does
+	 * not climb into a lake above it, and once the land had ranges and a rain
+	 * shadow, such lakes beside a lower river corridor were 2 in 3 of the
+	 * rivers that ran past. Nor is water that has come out of a lake -- a
+	 * hollow on a river's way fills and runs on at its lip -- counted, nor a
+	 * river that leaves one on a diagonal. The drainage network
+	 * ({@code Worlds.carveRivers}) measures 27 of 183. Single-threaded, over
+	 * the scenario seeds.
 	 */
 	static class ALakeDrawsInTheRiversNearIt extends Scenario {
 		@Override
@@ -15278,11 +15278,15 @@ public class SimTests {
 				}
 				// How far each tile is from a lake, over open ground, up to five.
 				int[] dist = new int[cols * rows];
+				// The height of the lake each tile is nearest, carried out with
+				// the distance: water does not climb into a lake that lies higher.
+				double[] lakeHeight = new double[cols * rows];
 				java.util.Arrays.fill(dist, 99);
 				java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<Integer>();
 				for (int i = 0; i < lake.length; i++) {
 					if (lake[i]) {
 						dist[i] = 0;
+						lakeHeight[i] = net.hedinger.prototype.sim.Worlds.relief(i % cols, i / cols);
 						q.add(i);
 					}
 				}
@@ -15301,6 +15305,7 @@ public class SimTests {
 							continue;
 						}
 						dist[j] = dist[c] + 1;
+						lakeHeight[j] = lakeHeight[c];
 						q.add(j);
 					}
 				}
@@ -15327,7 +15332,8 @@ public class SimTests {
 					for (int x = 0; x < cols; x++) {
 						int f = w.getFlow(x, y, z);
 						if (World.flowSpeed(f) == World.FLOW_STILL || World.flowFalls(f) || World.flowPlunge(f)
-								|| World.flowSpring(f) || dist[y * cols + x] > 5 || left[y * cols + x]) {
+								|| World.flowSpring(f) || dist[y * cols + x] > 5 || left[y * cols + x]
+								|| net.hedinger.prototype.sim.Worlds.relief(x, y) < lakeHeight[y * cols + x]) {
 							continue;
 						}
 						near++;
@@ -15352,7 +15358,7 @@ public class SimTests {
 				}
 			}
 			assertGreater("rivers come near lakes (" + near + " tiles)", near, 0);
-			assertTrue("and few run on past one: " + past + " of " + near, past * 4 < near);
+			assertTrue("and few run on past one: " + past + " of " + near, past * 5 < near);
 		}
 	}
 
