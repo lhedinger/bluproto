@@ -4393,9 +4393,14 @@ public final class Worlds {
 		}
 	}
 
-	/** Open cave floor under the drop, or a neighbouring lip's pool already on it. */
+	/** Open cave floor under the drop, or water on it -- a neighbouring lip's
+	 *  pool, or a cave lake the fall lands in, which is its pool. A lake was
+	 *  not a landing, so a fall over one kept its lip with nothing under it
+	 *  (seed 5, once a river came to the gorge on a diagonal). */
 	private static boolean landing(World w, int x, int y) {
-		return w.getTile(x, y, CAVE_Z).isWalkable() || World.flowPlunge(w.getFlow(x, y, CAVE_Z));
+		Tile.TileType t = w.getTile(x, y, CAVE_Z).getType();
+		return w.getTile(x, y, CAVE_Z).isWalkable() || World.flowPlunge(w.getFlow(x, y, CAVE_Z))
+				|| t == Tile.TileType.TYPE_WATER;
 	}
 
 	/** The river's way on from its plunge pool: a one-tile stream along the
