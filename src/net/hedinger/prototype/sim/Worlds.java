@@ -881,6 +881,28 @@ public final class Worlds {
 		return biomeAt(regionSites(w.getColums(), w.getRows()), x, y).name;
 	}
 
+	/** The surface biomes' names, in the order {@link #biomeGrid} numbers
+	 *  them from 1 (0 is "no biome"). */
+	public static String[] biomeNames() {
+		return new String[] { WETLAND.name, BADLANDS.name, UPLAND.name, WOODLAND.name, MEADOW.name,
+				STEPPE.name };
+	}
+
+	/** The biome of every surface tile, row by row: an index into
+	 *  {@link #biomeNames} plus one. The same regions the surface was laid by,
+	 *  so the viewer names the ground it shows. */
+	public static byte[] biomeGrid(int cols, int rows) {
+		Region[] regions = regionSites(cols, rows);
+		java.util.List<String> names = java.util.Arrays.asList(biomeNames());
+		byte[] out = new byte[cols * rows];
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				out[y * cols + x] = (byte) (names.indexOf(biomeAt(regions, x, y).name) + 1);
+			}
+		}
+		return out;
+	}
+
 	static Biome biomeAt(Region[] regions, int x, int y) {
 		double wx = x + BIOME_WARP * (Utils.noise2(x + 3100, y + 2200, 0.022) - 0.5) * 2;
 		double wy = y + BIOME_WARP * (Utils.noise2(x + 4300, y + 900, 0.022) - 0.5) * 2;

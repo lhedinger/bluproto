@@ -679,6 +679,20 @@ public final class ServerMain {
 					"data", java.util.Base64.getEncoder().encodeToString(c)));
 		});
 
+		// The surface biome under each tile (index into names, plus one; 0 none),
+		// for the viewer's readout of where it is looking. Static per level.
+		app.get("/api/world/biomes/{z}", ctx -> {
+			byte[] c = host.biomes(Integer.parseInt(ctx.pathParam("z")));
+			if (c == null) {
+				ctx.status(404);
+				return;
+			}
+			var w = host.runner().world();
+			ctx.json(Map.of("cols", w.getColums(), "rows", w.getRows(),
+					"names", net.hedinger.prototype.sim.Worlds.biomeNames(),
+					"data", java.util.Base64.getEncoder().encodeToString(c)));
+		});
+
 		// The trees and big shrubs of a level, [kind, gx, gy, layout, mirror] a
 		// row. Static, fetched once per level like the flow.
 		app.get("/api/world/flora/{z}", ctx -> {
