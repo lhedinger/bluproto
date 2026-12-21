@@ -1030,48 +1030,7 @@ public final class GroundTextures {
 	}
 
 	/**
-	 * The desert scrub's thorn clumps, authored like every other motif here.
-	 *
-	 * <p>{@code W} is woody stem, {@code D} a thorn, {@code .} the sand. Both
-	 * marks come from the flora green the cactus already wears, and from its
-	 * LOWER TWO shades only — the highlight is what makes a plant look watered,
-	 * and nothing in the badlands is.
-	 *
-	 * <p>Rejected: clumps with a lit crown, which read as a healthy bush parked
-	 * in a desert, and a form built from a single 3x3 block, which at tile scale
-	 * was indistinguishable from the bone field's debris.
-	 */
-	/** How many clump forms the scrub can grow. */
-	public static final int SCRUB_FORMS_N = 3;
-
-	/** One clump form's 5x5 stamp rows, copied. */
-	public static String[] scrubForm(int i) {
-		return SCRUB_FORMS[i].clone();
-	}
-
-	private static final String[][] SCRUB_FORMS = {
-			// a low thorn bush
-			{ ".....",
-			  ".DWD.",
-			  ".WWW.",
-			  ".DWD.",
-			  "....." },
-			// a spray, taller than wide
-			{ "..D..",
-			  ".DWD.",
-			  "D.W.D",
-			  "..W..",
-			  "..D.." },
-			// twiggy and lopsided, the half-dead one
-			{ ".D...",
-			  "..W..",
-			  ".DWD.",
-			  "..W.D",
-			  "....." },
-	};
-
-	/**
-	 * Desert scrub: thorn clumps on a sand pan.
+	 * Desert scrub: twig bushes on a sand pan.
 	 *
 	 * <p>The badlands were the one biome with no cover at all — a hunter there
 	 * had nowhere to wait and nothing to lose you behind, and the cactus is
@@ -1085,32 +1044,44 @@ public final class GroundTextures {
 	 * place.
 	 */
 	public static int scrub(double wx, double wy, int px, int py) {
-		int C = 5; // clump lattice pitch, art-px: sparse, unlike the grass
-		int cx0 = Math.floorDiv(px, C), cy0 = Math.floorDiv(py, C);
 		// How much the stand has taken hold: bare pan against a thicket of thorn.
 		double take = Utils.noise2(wx + 91, wy + 23, 0.08);
+		int t = twigBush(px, py, 8, 0.25 + 0.5 * take);
+		return t != 0 ? t : sand(px, py); // the pan itself, drawn by the pan's own texture
+	}
+
+	/**
+	 * One twig bush per hash-picked cell of a {@code C}-px lattice: a woody
+	 * crown with five to seven twigs spoking out from it, thorns at their
+	 * ends. Both shades are the cactus ramp's lower two, never its highlight.
+	 * Returns 0 where no bush stands.
+	 */
+	private static int twigBush(int px, int py, int C, double fill) {
+		int cx0 = Math.floorDiv(px, C), cy0 = Math.floorDiv(py, C);
 		for (int oy = -1; oy <= 1; oy++) {
 			for (int ox = -1; ox <= 1; ox++) {
 				int cx = cx0 + ox, cy = cy0 + oy;
-				if (hash01(cx, cy, 81) > 0.30 + 0.55 * take) {
-					continue; // bare pan between the bushes
+				if (hash01(cx, cy, 21) > fill) {
+					continue; // bare pan
 				}
-				int tx = cx * C + 1 + (int) (hash01(cx, cy, 82) * (C - 2));
-				int ty = cy * C + 1 + (int) (hash01(cx, cy, 83) * (C - 2));
-				int dx = px - tx + 2, dy = py - ty + 2;
-				if (dx < 0 || dy < 0 || dx > 4 || dy > 4) {
+				double jx = cx * C + 2 + hash01(cx, cy, 22) * (C - 4), jy = cy * C + 2 + hash01(cx, cy, 23) * (C - 4);
+				double dx = px + .5 - jx, dy = py + .5 - jy, d = Math.hypot(dx, dy);
+				if (d > 3.6) {
 					continue;
 				}
-				char c = SCRUB_FORMS[(int) (hash01(cx, cy, 84) * 2.999)][dy].charAt(dx);
-				if (c == 'W') {
-					return RAMP[CLS_CACTUS][1];
+				int n = 5 + (int) (hash01(cx, cy, 24) * 3);
+				double a = Math.atan2(dy, dx), ph = hash01(cx, cy, 25) * 6.28;
+				double sp = (a - ph) / (2 * Math.PI) * n;
+				double off = Math.abs(sp - Math.round(sp)) * d * 2 * Math.PI / n; // px off the nearest twig
+				if (d < 1.0) {
+					return RAMP[CLS_CACTUS][1]; // the crown
 				}
-				if (c == 'D') {
-					return RAMP[CLS_CACTUS][0]; // thorns, in the plant's own shadow shade
+				if (off < 0.5) {
+					return d > 2.6 ? RAMP[CLS_CACTUS][0] : RAMP[CLS_CACTUS][1]; // twig, thorn at its end
 				}
 			}
 		}
-		return sand(px, py); // the pan itself, drawn by the pan's own texture
+		return 0;
 	}
 
 	/**

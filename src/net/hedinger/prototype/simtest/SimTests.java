@@ -3257,7 +3257,6 @@ public class SimTests {
 
 			// ---- the authored stamps -------------------------------------
 			checkForms("blade", GroundTextures.BLADE_FORMS_N, "BT", i -> GroundTextures.bladeForm(i));
-			checkForms("clump", GroundTextures.SCRUB_FORMS_N, "WD", i -> GroundTextures.scrubForm(i));
 
 			// Every blade form carries a tip, because the tip IS the veil.
 			for (int i = 0; i < GroundTextures.BLADE_FORMS_N; i++) {
