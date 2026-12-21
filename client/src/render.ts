@@ -22,6 +22,7 @@ import { VEG_KINDS, VEG_STAGES, VEG_STAGE_MASK, VEG_VARIANTS, drawVegetationTile
 import { chunkBoxes, screenRects } from './clip';
 import { drawFlowGL, flowLayers } from './flow';
 import { mineralLayers } from './minerals';
+import { grassLayers } from './grass';
 import { floraAtlas, floraInView } from './flora';
 
 // The split-out drawing modules are part of this one's public face: callers
@@ -801,6 +802,12 @@ export function render(
       g.drawImage(f.cv, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
     }
     for (const f of mineralsInView(cam, cv.width, cv.height, chunkTiles, level, getChunk, state.tick)) {
+      const o = cam.worldToScreen(f.wx, f.wy);
+      g.drawImage(f.cv, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
+    }
+    const tl = cam.screenToWorld(0, 0), br = cam.screenToWorld(cv.width, cv.height);
+    for (const f of grassLayers(cam.zoom, { x0: tl.x, y0: tl.y, x1: br.x, y1: br.y }, chunkTiles, level, getChunk,
+        state.tick, cover, meta.cols, floraBodies(state.ordered(), level))) {
       const o = cam.worldToScreen(f.wx, f.wy);
       g.drawImage(f.cv, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
     }
@@ -1587,6 +1594,7 @@ const GL_LAYERS: Layer[] = [
   { name: 'ground and plants', target: 'world', sec: 'secLayers', draw: drawGroundAndPlants },
   { name: 'flowing water', target: 'world', sec: 'secLayers', draw: drawFlowGL },
   { name: 'magma and crystals', target: 'world', sec: 'secLayers', draw: drawMineralsGL },
+  { name: 'tall grass', target: 'world', sec: 'secLayers', draw: drawGrassGL },
   { name: 'glints', target: 'world', sec: 'secLayers', draw: drawGlintsGL },
   { name: 'bodies', target: 'screen', sec: 'secEnts', draw: drawBodies },
   { name: 'veil', target: 'veil', sec: 'secTail', draw: drawVeil, drawn: () => veilClip },
@@ -1685,6 +1693,19 @@ function drawMineralsGL(f: Frame): void {
   const view = { x0, y0, x1: x0 + v.w / v.scale, y1: y0 + v.h / v.scale };
   for (const m of mineralLayers(v.zoom, view, chunkTiles, level, getChunk, Math.floor(playTick))) {
     glr.layer('mineral:' + level + ':' + m.key, m.cv, m.rev, null,
+      v.ox + m.wx * v.scale, v.oy + m.wy * v.scale, chunkTiles * v.scale, chunkTiles * v.scale);
+  }
+}
+
+/** The moving tall grass of the GL frame (grass.ts), the same way. */
+function drawGrassGL(f: Frame): void {
+  if (!f.tiled) return;
+  const { glr, level, view: v, chunkTiles, getChunk, playTick, cover, meta } = f;
+  const x0 = -v.ox / v.scale, y0 = -v.oy / v.scale;
+  const view = { x0, y0, x1: x0 + v.w / v.scale, y1: y0 + v.h / v.scale };
+  for (const m of grassLayers(v.zoom, view, chunkTiles, level, getChunk, Math.floor(playTick), cover, meta.cols,
+      floraBodies(f.tracks, level))) {
+    glr.layer('grass:' + level + ':' + m.key, m.cv, m.rev, null,
       v.ox + m.wx * v.scale, v.oy + m.wy * v.scale, chunkTiles * v.scale, chunkTiles * v.scale);
   }
 }
