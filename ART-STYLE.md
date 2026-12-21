@@ -121,6 +121,10 @@ inventing new ones.
   each side of a stalk's base, and mud inland; a narrow ordered dither blends
   the two. A hard edge read as a shoreline that was not there, a wide band as
   a checker rug. Tufts, fanned blades, clumps and leaning stalks were tried.
+- **Twig bushes** — desert scrub is a bush on an 8-px lattice: a woody crown
+  with five to seven twigs spoking out, thorns at their ends, in the cactus
+  ramp's two lower shades on the pan's own sand. Short strokes in patches
+  read as a green rash; the old 5x5 clumps as debris.
 - **Hash scatter** — for *organic placement*: `hash01(x, y, salt)` gates
   grains, sparks, tufts. Grains come in 2-px clusters, **never lone pixels**
   (`quietGround`). A smell uses hash stipple, not Bayer — the ordered matrix
