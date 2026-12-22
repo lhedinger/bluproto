@@ -1536,7 +1536,8 @@ final class WorldHost {
 	}
 
 	/**
-	 * One climate field of one level -- "light", "temperature" or "humidity" --
+	 * One climate field of one level -- "light", "temperature", "humidity" or
+	 * "fog" --
 	 * quantised to a byte a tile over its own range, with the range alongside
 	 * so the viewer can label a legend in the field's units. Static: the
 	 * fields are a function of the terrain and the terrain does not change, so
@@ -1555,6 +1556,7 @@ final class WorldHost {
 		switch (field) {
 		case "light" -> { f = c.light(z); lo = 0; hi = 1; }
 		case "humidity" -> { f = c.humidity(z); lo = 0; hi = 1; }
+		case "fog" -> { f = c.fog(z); lo = 0; hi = 1; }
 		case "temperature" -> {
 			f = c.temperature(z);
 			lo = Double.MAX_VALUE;
