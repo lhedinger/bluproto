@@ -47,8 +47,8 @@ public final class WorldgenSamples {
 				seeds[i - 2] = Long.parseLong(args[i]);
 			}
 		}
-		if (!view.equals("rivers") && !view.equals("terrain") && !view.equals("caves")) {
-			throw new IllegalArgumentException("views: rivers, terrain, caves");
+		if (!view.equals("rivers") && !view.equals("terrain") && !view.equals("caves") && !view.equals("deep")) {
+			throw new IllegalArgumentException("views: rivers, terrain, caves, deep");
 		}
 		List<BufferedImage> panels = new ArrayList<>();
 		for (long seed : seeds) {
@@ -58,7 +58,10 @@ public final class WorldgenSamples {
 				panels.add(terrainPanel(w, seed));
 			} else if (view.equals("caves")) {
 				System.out.println(String.format(Locale.ROOT, "seed %4d  %s", seed, caveSummary(w)));
-				panels.add(cavePanel(w, seed));
+				panels.add(cavePanel(w, seed, Worlds.CAVE_Z));
+			} else if (view.equals("deep")) {
+				System.out.println(String.format(Locale.ROOT, "seed %4d  %s", seed, deepSummary(w)));
+				panels.add(cavePanel(w, seed, Worlds.DEEP_Z));
 			} else {
 				Rivers r = traceRivers(w);
 				System.out.println(String.format(Locale.ROOT, "seed %4d  %s", seed, r.summary()));
@@ -67,7 +70,8 @@ public final class WorldgenSamples {
 		}
 		BufferedImage s = sheet(panels, 2);
 		write(view.equals("terrain") ? withLegend(s, TERRAIN_KEY)
-				: view.equals("caves") ? withCaveLegend(s) : s, out);
+				: view.equals("caves") ? withCaveLegend(s, CAVE_KEY)
+				: view.equals("deep") ? withCaveLegend(s, DEEP_KEY) : s, out);
 	}
 
 	// ---- measures ----------------------------------------------------------
@@ -534,7 +538,8 @@ public final class WorldgenSamples {
 	enum Cave {
 		ROCK(0x3d3a36, "rock"), STONE(0xcfc8bb, "stone floor"), WATER(0x0072B2, "water"),
 		SHALLOWS(0x56B4E9, "shallows"), FUNGUS(0x009E73, "fungus"), CRYSTAL(0xCC79A7, "crystal"),
-		DRY(0xE69F00, "sand, salt"), DROP(0x000000, "pit, vent"), BUILT(0x8a8a8a, "built");
+		DRY(0xE69F00, "sand, salt"), DROP(0x000000, "pit, vent"), BUILT(0xa0a0a0, "built"),
+		LICHEN(0x56B4E9, "lichen"), BASALT(0x8a6a50, "basalt"), MAGMA(0xD55E00, "magma");
 
 		final Color colour;
 		final String label;
@@ -545,17 +550,26 @@ public final class WorldgenSamples {
 		}
 	}
 
+	static final Cave[] CAVE_KEY = { Cave.ROCK, Cave.STONE, Cave.WATER, Cave.SHALLOWS, Cave.FUNGUS, Cave.CRYSTAL,
+			Cave.DRY, Cave.DROP, Cave.BUILT };
+	static final Cave[] DEEP_KEY = { Cave.ROCK, Cave.STONE, Cave.WATER, Cave.FUNGUS, Cave.LICHEN, Cave.CRYSTAL,
+			Cave.DRY, Cave.BASALT, Cave.MAGMA, Cave.BUILT };
+
 	/** Cave floor open to the sky: under a sinkhole, a gorge or a station's mouth. */
 	static final Color SKYLIGHT = new Color(0xF0E442);
 
 	static Cave cave(Tile.TileType t) {
 		switch (t) {
 		case TYPE_WALL:
-		case TYPE_BASALT:
 			return Cave.ROCK;
+		case TYPE_BASALT:
+			return Cave.BASALT;
+		case TYPE_LICHEN:
+			return Cave.LICHEN;
+		case TYPE_MAGMA:
+			return Cave.MAGMA;
 		case TYPE_STONE:
 		case TYPE_RUBBLE:
-		case TYPE_LICHEN:
 		case TYPE_STALAGMITE:
 		case TYPE_RAMPUP:
 		case TYPE_RAMPDOWN:
@@ -577,16 +591,18 @@ public final class WorldgenSamples {
 			return Cave.DRY;
 		case TYPE_HOLE:
 		case TYPE_VENT:
-		case TYPE_MAGMA:
 			return Cave.DROP;
 		default:
 			return Cave.BUILT;
 		}
 	}
 
-	/** The cave level, floor by class, under the surface's biome borders. */
-	static BufferedImage cavePanel(World w, long seed) {
-		int cols = w.getColums(), rows = w.getRows(), head = 18, z = Worlds.CAVE_Z;
+	/** A level below ground, floor by class, under the borders of what
+	 *  decides it: the surface biomes for the caves, the deep kinds for the
+	 *  underdark. */
+	static BufferedImage cavePanel(World w, long seed, int z) {
+		int cols = w.getColums(), rows = w.getRows(), head = 18;
+		boolean deep = z == Worlds.DEEP_Z;
 		BufferedImage img = new BufferedImage(cols * SCALE, rows * SCALE + head, BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = img.createGraphics();
 		g.setColor(Color.WHITE);
@@ -603,15 +619,17 @@ public final class WorldgenSamples {
 		g.setColor(new Color(255, 255, 255, 170));
 		for (int y = 0; y < rows - 1; y++) {
 			for (int x = 0; x < cols - 1; x++) {
-				Worlds.Biome b = map.coreAt(x, y);
-				if (b != map.coreAt(x + 1, y) || b != map.coreAt(x, y + 1)) {
+				Object b = deep ? Worlds.deepAt(map, cols, rows, x, y) : map.coreAt(x, y);
+				if (b != (deep ? Worlds.deepAt(map, cols, rows, x + 1, y) : map.coreAt(x + 1, y))
+						|| b != (deep ? Worlds.deepAt(map, cols, rows, x, y + 1) : map.coreAt(x, y + 1))) {
 					g.fillRect(x * SCALE, head + y * SCALE, SCALE, SCALE);
 				}
 			}
 		}
 		g.setColor(Color.BLACK);
 		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-		g.drawString("seed " + seed + "   level -1, white: surface biome borders", 4, 14);
+		g.drawString("seed " + seed + (deep ? "   level -2, white: deep biome borders"
+				: "   level -1, white: surface biome borders"), 4, 14);
 		g.dispose();
 		return img;
 	}
@@ -641,7 +659,34 @@ public final class WorldgenSamples {
 		return sb.toString();
 	}
 
-	static BufferedImage withCaveLegend(BufferedImage sheet) {
+	/** Each class's share of the underdark's floor, by its deep kind. */
+	static String deepSummary(World w) {
+		int cols = w.getColums(), rows = w.getRows(), z = Worlds.DEEP_Z, k = Cave.values().length;
+		Worlds.BiomeMap map = Worlds.BiomeMap.of(cols, rows);
+		java.util.Map<String, int[]> by = new java.util.TreeMap<>();
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				Cave c = cave(w.getTile(x, y, z).getType());
+				int[] n = by.computeIfAbsent(Worlds.deepAt(map, cols, rows, x, y).name, q -> new int[k + 1]);
+				n[c.ordinal()]++;
+				n[k]++;
+			}
+		}
+		StringBuilder sb = new StringBuilder();
+		for (var e : by.entrySet()) {
+			int[] n = e.getValue();
+			int all = n[k];
+			sb.append(String.format(Locale.ROOT, "%s %2.0f%%: open %2.0f water %2.0f fungus %2.0f lichen %2.0f salt %2.0f"
+					+ " basalt %2.0f magma %2.0f | ", e.getKey(), 100.0 * all / (cols * rows),
+					100.0 * (all - n[Cave.ROCK.ordinal()]) / all, 100.0 * n[Cave.WATER.ordinal()] / all,
+					100.0 * n[Cave.FUNGUS.ordinal()] / all, 100.0 * n[Cave.LICHEN.ordinal()] / all,
+					100.0 * n[Cave.DRY.ordinal()] / all, 100.0 * n[Cave.BASALT.ordinal()] / all,
+					100.0 * n[Cave.MAGMA.ordinal()] / all));
+		}
+		return sb.toString();
+	}
+
+	static BufferedImage withCaveLegend(BufferedImage sheet, Cave[] key) {
 		int h = 34;
 		BufferedImage o = new BufferedImage(sheet.getWidth(), sheet.getHeight() + h, BufferedImage.TYPE_INT_RGB);
 		Graphics2D g = o.createGraphics();
@@ -650,7 +695,7 @@ public final class WorldgenSamples {
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
 		int x = 8;
-		for (Cave c : Cave.values()) {
+		for (Cave c : key) {
 			g.setColor(c.colour);
 			g.fillRect(x, 9, 16, 16);
 			g.setColor(Color.WHITE);
@@ -660,7 +705,7 @@ public final class WorldgenSamples {
 		g.setColor(SKYLIGHT);
 		g.fillRect(x, 9, 16, 16);
 		g.setColor(Color.WHITE);
-		g.drawString("open to the sky", x + 21, 22);
+		g.drawString("open above", x + 21, 22);
 		g.drawImage(sheet, 0, h, null);
 		g.dispose();
 		return o;
