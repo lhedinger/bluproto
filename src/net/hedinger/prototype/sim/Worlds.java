@@ -6001,6 +6001,22 @@ public final class Worlds {
 					carved[c] = true;
 				}
 			}
+			// A stream one tile wide that steps on a diagonal touches its next
+			// tile only at a corner: it reads as a string of separate pools, and
+			// nothing swims down it. So it takes the lower of the two tiles
+			// round the corner as well, and runs on into the next one from there.
+			int ddx = d % cols - x, ddy = d / cols - y;
+			if (width == 1 && ddx != 0 && ddy != 0) {
+				int ax = x + ddx, by = y + ddy;
+				boolean side = elevation[ax][y] <= elevation[x][by];
+				int cx = side ? ax : x, cy = side ? y : by, c = cy * cols + cx;
+				if (open[c] && !((lake[c] || pond[c]) && !carved[c])) {
+					w.setTile(cx, cy, z, ford ? Tile.TileType.TYPE_SHALLOWS : Tile.TileType.TYPE_WATER);
+					w.getTile(cx, cy, z).setFertility(0);
+					w.setFlow(cx, cy, z, World.flowDir(d % cols - cx, d / cols - cy), speed, false, 0);
+					carved[c] = true;
+				}
+			}
 		}
 		// The new lakes take the shore the biomes give theirs: reeds at the
 		// water's edge, then a band of mud. A lake cut out of dry grass read as
