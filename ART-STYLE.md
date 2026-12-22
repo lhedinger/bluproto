@@ -355,7 +355,15 @@ One sun, straight overhead-north. The grammar:
   the silhouette: a silhouette shadow fills the gaps that make a compact glyph
   legible, and pushed far enough to clear the body it stops reading as shadow
   and becomes a second dark object parked underneath.
-- **Sanctioned translucency** — exactly four: (1) drop/contact shadows as
+- **Fog lies in banks.** Where it can stand is `Climate.fog`: humidity
+  averaged over four tiles each way, so it rolls off the water onto the
+  shore, cooler air fogging more, under the sky only. A slow noise drifts
+  east across that field, and a bank is where the two pass a threshold, with
+  an ordered-dither edge on whole art-pixels. A bank lifts everything under
+  it 0.3 toward white, bodies and trees included, as a shaft does. Haze,
+  wisps and every-other-row ground mist were tried beside it: haze was too
+  faint to read, wisps too thin on a phone, mist read as stripes.
+- **Sanctioned translucency** — exactly five: (1) drop/contact shadows as
   above; (2) the **blocky translucent oval** — an ellipse rasterised into
   art-pixel steps, each block *tinting* the ground (shrub shadows, hollows);
   (3) pheromone haze blocks (chunky art-pixels at low alpha — structure stays
@@ -364,7 +372,9 @@ One sun, straight overhead-north. The grammar:
   scrub thorns, cotton-grass tufts) draws at a single
   global **25% translucency** (`VEIL_ALPHA = 0.75`, defined once in
   `GroundTextures` and mirrored in the web client's `render.ts`), so a veiled
-  body always half-reads through its cover. Smooth `fillOval`/`arc`/
+  body always half-reads through its cover; (5) **air** — a light shaft,
+  steam and fog lift what is under them toward white, never more than 0.3,
+  on whole art-pixels. Smooth `fillOval`/`arc`/
   anti-aliased curves are **never** drawn into world art.
 
 ## 5. Entities

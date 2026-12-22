@@ -16915,6 +16915,49 @@ public class SimTests {
 		}
 	}
 
+	/**
+	 * Fog stands over water and rolls onto the shore, never on dry ground far
+	 * from it, never in the dark below ground, and warm air holds it off. The
+	 * viewer draws banks across this field (fog.ts), so what is pinned here is
+	 * where a bank can ever be seen.
+	 */
+	static class FogLiesOverWetCoolAir extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		private World pond(boolean vent) {
+			World w = room(44, 20, 2);
+			for (int z = 0; z < 2; z++) {
+				for (int x = 3; x <= 10; x++) {
+					for (int y = 6; y <= 13; y++) {
+						w.setTile(x, y, z, Tile.TileType.TYPE_WATER); // a lake, and one in the cave below
+					}
+				}
+			}
+			if (vent) {
+				w.setTile(14, 9, 1, Tile.TileType.TYPE_VENT);
+			}
+			return w;
+		}
+
+		@Override
+		public void run() {
+			seed(4);
+			World w = pond(false);
+			net.hedinger.prototype.engine.Climate c = w.climate();
+			assertGreater("fog stands over open water", c.fogAt(6.5, 9.5, 1), 0.8);
+			assertGreater("and rolls onto the shore beside it", c.fogAt(13.5, 9.5, 1), 0.2);
+			assertNear("dry ground far from water stays clear", 0.0, c.fogAt(38.5, 9.5, 1), 1e-12);
+			assertNear("and the dark below ground has none, lake or not", 0.0, c.fogAt(6.5, 9.5, 0), 1e-12);
+			seed(4);
+			World warm = pond(true);
+			assertLess("warm air beside the shore holds the fog off",
+					warm.climate().fogAt(13.5, 9.5, 1), c.fogAt(13.5, 9.5, 1));
+		}
+	}
+
 	/** The same seed and script produce the exact same end state. */
 	static class SameSeedSameOutcome extends Scenario {
 		@Override
@@ -24960,6 +25003,7 @@ public class SimTests {
 				new TheGroundIsMediterraneanAndTheRockBelowIsCool(),
 				new WaterWetsTheAirAndSunAndHeatDryIt(),
 				new ClimateIsReadOffTheGround(),
+				new FogLiesOverWetCoolAir(),
 				new SameSeedSameOutcome(),
 				new ASealedGoalIsRefusedCheaply(),
 				new TheRunnerReportsItsWorstStall(),

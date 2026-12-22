@@ -14,6 +14,7 @@ import { GLRenderer, PRESENT_FS, TILE_FS } from './gl';
 import { setFlora, type FloraRow } from './flora';
 import { GLINT_FS } from './fx';
 import { setMineralGrid } from './minerals';
+import { setFogGrid } from './fog';
 import { FLOW_FS } from './flow';
 import { VEG_KIND_MASK, VEIL_FS, advanceGait, overlayUsed, setFlowGrid, drawClimateLayer, drawWaterGlints, drawSteam, drawSenseHeat, render, renderGL, setLowMapSource, type ClimateField, type ClimateRange, type WorldMeta } from './render';
 import { WorldState } from './state';
@@ -360,7 +361,7 @@ const PERF_FLAGS: Array<[string, string]> = [
   ['sprites', 'creature sprites (off = dots)'],
   ['overlay', 'badges, rings & links'],
   ['minimap', 'minimap'],
-  ['tilefx', 'tile effects: water, falls, glints, steam, magma, crystals, tall grass, reeds'],
+  ['tilefx', 'tile effects: water, falls, glints, steam, magma, crystals, tall grass, reeds, fog'],
   ['parallax', 'below-floor parallax slide'],
   ['flora', 'trees and big shrubs'],
   ['below', 'creatures on the floor below'],
@@ -472,6 +473,18 @@ async function fetchVents(): Promise<void> {
     }
   } catch {
     /* transient; the vents stay quiet until the next fetch */
+  }
+}
+
+// Where fog can stand (Climate.fog, one byte a tile), fetched once per level
+// for the drifting fog banks (fog.ts).
+async function fetchFog(): Promise<void> {
+  setFogGrid(null, 0, 0, -1);
+  try {
+    const g = await fetchLevelGrid('/api/world/climate/fog');
+    if (g) setFogGrid(g.bytes, g.j.cols, g.j.rows, currentLevel);
+  } catch {
+    /* transient; the air stays clear until the next fetch */
   }
 }
 
@@ -731,6 +744,7 @@ function onMsg(m: ServerMsg, receivedAt: number): void {
       fetchBiomes();
       fetchFlora();
       fetchClimate();
+      fetchFog();
       // Tell the server which level to stream. The client says this on every
       // connection now, not only when someone taps: after a reconnect the two
       // ends have no other way to agree, and silence meant the server carried on
@@ -1927,6 +1941,7 @@ function goToLevel(z: number): void {
   fetchBiomes(); // and which biome lies where
   fetchFlora(); // and what grows on it
   fetchClimate(); // and so is the climate field
+  fetchFog(); // and where fog lies
   // The entity stream is filtered server-side to the watched level; asking
   // for the new one resyncs us with a full snapshot of it.
   net.send({ cmd: 'level', z: currentLevel, below: BELOW_BODIES });

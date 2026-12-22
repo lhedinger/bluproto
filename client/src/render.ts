@@ -23,6 +23,7 @@ import { chunkBoxes, screenRects } from './clip';
 import { drawFlowGL, flowLayers } from './flow';
 import { mineralLayers } from './minerals';
 import { swayLayers } from './sway';
+import { fogLayers } from './fog';
 import { floraAtlas, floraInView } from './flora';
 
 // The split-out drawing modules are part of this one's public face: callers
@@ -1081,6 +1082,16 @@ export function render(
     }
     g.globalAlpha = 1;
   }
+
+  // Fog banks over everything in the world, trees included (fog.ts).
+  if (chunkTiles > 0) {
+    g.imageSmoothingEnabled = false;
+    const tl = cam.screenToWorld(0, 0), br = cam.screenToWorld(cv.width, cv.height);
+    for (const f of fogLayers(cam.zoom, { x0: tl.x, y0: tl.y, x1: br.x, y1: br.y }, chunkTiles, level, state.tick)) {
+      const o = cam.worldToScreen(f.wx, f.wy);
+      g.drawImage(f.cv, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
+    }
+  }
 }
 
 /** Where the living bodies on a level stand, in world art-pixels: what a
@@ -1600,6 +1611,7 @@ const GL_LAYERS: Layer[] = [
   { name: 'veil', target: 'veil', sec: 'secTail', draw: drawVeil, drawn: () => veilClip },
   { name: 'lids', target: 'screen', sec: 'secTail', draw: drawLids },
   { name: 'flora', target: 'screen', sec: 'secTail', draw: drawFlora },
+  { name: 'fog', target: 'screen', sec: 'secTail', draw: drawFogGL },
 ];
 
 const ART_OFF = flagOff('art'); // the world drawn straight onto the screen
@@ -1909,6 +1921,17 @@ function drawLids(f: Frame): void {
 }
 
 /** Trees and the other standing plants, from one packed atlas. */
+/** The fog banks of the GL frame (fog.ts): over the bodies and the trees. */
+function drawFogGL(f: Frame): void {
+  if (!f.tiled) return;
+  const { glr, screen: cam, chunkTiles, level, playTick, view: v } = f;
+  const tl = cam.screenToWorld(0, 0), br = cam.screenToWorld(cam.w, cam.h);
+  for (const m of fogLayers(v.zoom, { x0: tl.x, y0: tl.y, x1: br.x, y1: br.y }, chunkTiles, level, Math.floor(playTick))) {
+    const o = cam.worldToScreen(m.wx, m.wy);
+    glr.layer('fog:' + m.key, m.cv, m.rev, null, o.x, o.y, chunkTiles * cam.scale, chunkTiles * cam.scale);
+  }
+}
+
 function drawFlora(f: Frame): void {
   if (FLORA_OFF) return;
   const { glr, screen: cam } = f;

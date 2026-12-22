@@ -121,8 +121,26 @@ public final class Climate {
 	@Unit("of humidity per degree C")
 	public static final double HUMID_HEAT_DRY = 0.02;
 
+	// --- fog -------------------------------------------------------------------
+	/** How far, in tiles each way, the air is averaged to place fog: fog is
+	 *  air, and it rolls off the water onto the shore instead of stopping at
+	 *  the bank the way the humidity raster's falloff nearly does. */
+	@Unit("tiles")
+	public static final int FOG_REACH = 4;
+	/** What each degree below the ground's own temperature adds to how close
+	 *  the air is to fog, and each degree above takes off: cool air fogs. */
+	@Unit("of humidity per degree C")
+	public static final double FOG_COOL = 0.03;
+	/** Averaged air this humid starts to fog, and this humid is full fog. */
+	@Unit("relative")
+	public static final double FOG_FROM = 0.3, FOG_FULL = 0.75;
+	/** Fog forms under the sky: a tile darker than shade is not where it lies. */
+	@Unit("of full sun")
+	public static final double FOG_SKY = 0.5;
+
 	private final int cols, rows, lvls;
 	private final double[][] light, temp, humid;
+	private final double[][] fog;
 
 	/** Builds all three fields for every level of {@code w}, from its tiles as
 	 *  they stand. Light first, since the other two read it: the fields are
@@ -134,6 +152,7 @@ public final class Climate {
 		light = new double[lvls][];
 		temp = new double[lvls][];
 		humid = new double[lvls][];
+		fog = new double[lvls][];
 		for (int z = lvls - 1; z >= 0; z--) {
 			light[z] = lightOf(w, z); // top down: light falls, so a floor reads the one above it
 		}
@@ -194,6 +213,75 @@ public final class Climate {
 	/** The humidity raster of level {@code z}, as {@link #light(int)}. */
 	public double[] humidity(int z) {
 		return humid[z];
+	}
+
+	/**
+	 * How much fog can stand on each tile of level {@code z}, 0..1, row-major
+	 * as {@link #light(int)}. Built on the first ask: nothing in the sim reads
+	 * it, only the viewer, which drifts banks of fog across it.
+	 *
+	 * <p>The humidity averaged over {@link #FOG_REACH} tiles each way, nudged
+	 * by how much cooler or warmer than the ground the tile is, then eased
+	 * from {@link #FOG_FROM} to {@link #FOG_FULL}. Only under the sky.
+	 */
+	public synchronized double[] fog(int z) {
+		if (fog[z] == null) {
+			fog[z] = fogOf(z);
+		}
+		return fog[z];
+	}
+
+	/** Fog on the tile holding {@code (x, y)} of level {@code z}, 0..1; none off the map. */
+	public double fogAt(double x, double y, int z) {
+		int tx = (int) Math.floor(x), ty = (int) Math.floor(y);
+		if (z < 0 || z >= lvls || tx < 0 || ty < 0 || tx >= cols || ty >= rows) {
+			return 0;
+		}
+		return fog(z)[ty * cols + tx];
+	}
+
+	private double[] fogOf(int z) {
+		double[] h = humid[z], t = temp[z], l = light[z];
+		// A box average as two running sums: across, then down.
+		double[] across = new double[cols * rows], avg = new double[cols * rows];
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				double s = 0;
+				int n = 0;
+				for (int dx = -FOG_REACH; dx <= FOG_REACH; dx++) {
+					int xx = x + dx;
+					if (xx >= 0 && xx < cols) {
+						s += h[y * cols + xx];
+						n++;
+					}
+				}
+				across[y * cols + x] = s / n;
+			}
+		}
+		for (int y = 0; y < rows; y++) {
+			for (int x = 0; x < cols; x++) {
+				double s = 0;
+				int n = 0;
+				for (int dy = -FOG_REACH; dy <= FOG_REACH; dy++) {
+					int yy = y + dy;
+					if (yy >= 0 && yy < rows) {
+						s += across[yy * cols + x];
+						n++;
+					}
+				}
+				avg[y * cols + x] = s / n;
+			}
+		}
+		double[] f = new double[cols * rows];
+		for (int i = 0; i < f.length; i++) {
+			if (l[i] < FOG_SKY) {
+				continue;
+			}
+			double air = avg[i] + FOG_COOL * (TEMP_SURFACE - t[i]);
+			double u = Math.max(0, Math.min(1, (air - FOG_FROM) / (FOG_FULL - FOG_FROM)));
+			f[i] = u * u * (3 - 2 * u);
+		}
+		return f;
 	}
 
 	private double at(double[][] f, double x, double y, int z, double off) {
