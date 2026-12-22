@@ -908,6 +908,10 @@ public final class Worlds {
 		final Biome[] laid;
 		/** The biome biases, blurred: {elevation, moisture} per tile. */
 		final double[] elevBias, moistBias;
+		/** The broad rain, and what the lowland's lines were set at: kept to
+		 *  read the high country's biomes ({@link #highAt}). */
+		private final double[] rain;
+		private final double midLand, upLine, wetLine, dryLine, woodLine, steppeLine;
 
 		private BiomeMap(int cols, int rows) {
 			this.cols = cols;
@@ -956,6 +960,13 @@ public final class Worlds {
 			double dryLine = quantile(below, dry, 1 - BADLANDS_SHARE / (1 - UPLAND_SHARE));
 			double woodLine = quantile(below, rain, 1 - WOODLAND_SHARE / (1 - UPLAND_SHARE));
 			double steppeLine = quantile(below, rain, STEPPE_SHARE / (1 - UPLAND_SHARE));
+			this.rain = rain;
+			this.upLine = upLine;
+			this.wetLine = wetLine;
+			this.dryLine = dryLine;
+			this.woodLine = woodLine;
+			this.steppeLine = steppeLine;
+			this.midLand = quantile(below, land, 0.5);
 			core = new Biome[n];
 			laid = new Biome[n];
 			for (int y = 0; y < rows; y++) {
@@ -1002,6 +1013,16 @@ public final class Worlds {
 
 		Biome coreAt(int x, int y) {
 			return core[y * cols + x];
+		}
+
+		/** The biome of the high country at (x, y): what its rain would make
+		 *  of land of middling height. Up on the tables the land is high
+		 *  everywhere, so height cannot tell one plateau from the next and it
+		 *  would be upland throughout; the rain still can. */
+		Biome highAt(int x, int y) {
+			int i = y * cols + x;
+			double k = BORDER_JITTER * (Utils.noise2(x + 9100, y + 4700, BORDER_PATCH_FREQ) - 0.5);
+			return classify(midLand, rain[i] + k, upLine, wetLine, dryLine, woodLine, steppeLine);
 		}
 
 		private static double quantile(java.util.List<Integer> over, double[] v, double q) {
@@ -1564,6 +1585,7 @@ public final class Worlds {
 		drownSurfacePockets(w, cols, rows);
 		sealSkyPockets(w, cols, rows);
 		// Last of all: the trees and big shrubs stand on the finished ground.
+		dressTheTables(w, cols, rows);
 		plantFlora(w, cols, rows, SURFACE_Z);
 		return w;
 	}
@@ -7049,6 +7071,75 @@ public final class Worlds {
 			}
 		}
 	}
+
+	/**
+	 * The tables wear the biome their rain makes of high ground.
+	 *
+	 * <p>Every table top was the same rocky ground with thin grass, whatever
+	 * lay round it: the biome map was read on the ground and the skyline built
+	 * its tables after, out of rock alone. Now a table's ground is read off its
+	 * rain as the ground's is ({@link BiomeMap#highAt}), thinned with height:
+	 * a wet plateau is moor -- moss, cotton grass, peat and a few tarns to
+	 * wade -- a damp one wooded heath, a mild one upland pasture, a dry one
+	 * grass and scrub, a badland one bare rock and sand; the upland's stays
+	 * rock. Each storey up is barer than the one below ({@link
+	 * #TABLE_THINNING}), and the third is mostly rock whatever its rain.
+	 *
+	 * <p>The last pass but the flora, so every pass that reads a table top
+	 * as rock -- the climbs, the springs' courses to the lip, the joins
+	 * between tables -- has run on the ground it was written for. Only table
+	 * rock is re-dressed, and only into ground a body can walk.
+	 */
+	private static void dressTheTables(World w, int cols, int rows) {
+		BiomeMap map = BiomeMap.of(cols, rows);
+		for (int z = SKY_Z; z < w.getLevels(); z++) {
+			int storey = z - SKY_Z + 1;
+			double keep = 1 - TABLE_THINNING * (storey - 1);
+			for (int x = 2; x < cols - 2; x++) {
+				for (int y = 2; y < rows - 2; y++) {
+					if (w.getTile(x, y, z).getType() != Tile.TileType.TYPE_ROCKY) {
+						continue;
+					}
+					double detail = Utils.noise2(x + 950 + z * 70, y + 640, 0.16);
+					double bare = Utils.noise2(x + 4100 + z * 90, y + 7300, 0.09);
+					if (bare > 0.35 + 0.45 * keep) {
+						continue; // a scoured patch: the rock the table is
+					}
+					Biome b = map.highAt(x, y);
+					Tile.TileType t;
+					double fert;
+					if (b == WETLAND) {
+						double hollow = Utils.noise2(x + 2600, y + 1500 + z * 40, 0.13);
+						t = hollow < 0.28 ? Tile.TileType.TYPE_SHALLOWS
+								: hollow > 0.6 ? Tile.TileType.TYPE_SPHAGNUM
+								: detail > 0.55 ? Tile.TileType.TYPE_SEDGE : Tile.TileType.TYPE_PEAT;
+						fert = t == Tile.TileType.TYPE_SPHAGNUM ? 0.35 : t == Tile.TileType.TYPE_SEDGE ? 0.30 : 0;
+					} else if (b == WOODLAND) {
+						t = detail > 0.6 ? Tile.TileType.TYPE_COVER
+								: detail > 0.45 ? Tile.TileType.TYPE_TALLGRASS : Tile.TileType.TYPE_FLOOR;
+						fert = t == Tile.TileType.TYPE_COVER ? 0.6 : 0.4;
+					} else if (b == MEADOW) {
+						t = detail > 0.58 ? Tile.TileType.TYPE_TALLGRASS : Tile.TileType.TYPE_FLOOR;
+						fert = 0.4;
+					} else if (b == STEPPE) {
+						t = detail > 0.6 ? Tile.TileType.TYPE_SCRUB : Tile.TileType.TYPE_FLOOR;
+						fert = 0.2;
+					} else if (b == BADLANDS) {
+						t = detail > 0.6 ? Tile.TileType.TYPE_SAND
+								: detail < 0.4 ? Tile.TileType.TYPE_SCRUB : Tile.TileType.TYPE_ROCKY;
+						fert = 0;
+					} else {
+						continue; // the upland: rock, as it was
+					}
+					setBare(w, x, y, z, t);
+					w.getTile(x, y, z).setFertility(fert * keep);
+				}
+			}
+		}
+	}
+
+	/** How much barer each storey of table is than the one below it. */
+	static final double TABLE_THINNING = 0.3;
 
 	/**
 	 * A table top nothing can reach is rock, and so is everything over it.
