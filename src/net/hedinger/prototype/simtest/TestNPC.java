@@ -634,7 +634,13 @@ public class TestNPC extends NPC {
 		a[AgentIO.A_ATTACH] = ride > 0.5 || (ride == 0 && getAttachTarget() != null && !isGrabbed()) ? 1 : 0;
 		a[AgentIO.A_INTERACT] = acts2[V_USE] > 0.5 ? 1 : 0;
 		double mate = acts2[V_MATE];
-		a[AgentIO.A_MATE] = mate < 0 ? 0 : 1; // auto: breed when the body's own gates allow
+		// auto: the mate reflex waits for reserves. It fires when glycogen is at the
+		// lineage's own breeding line (the reproF gene), which a womb body had
+		// stopped reading: age alone gated conception, so a starving body
+		// fertilised a womb that then took three quarters of what it digested.
+		// Greed stays the gene for when a body eats; reproF is the one for when
+		// it breeds. A mind that writes mate above 0 still asks at any reserve.
+		a[AgentIO.A_MATE] = mate < 0 ? 0 : mate > 0 || glycogen >= reproThreshold ? 1 : 0;
 		a[AgentIO.A_CALL] = acts2[V_CALL] > 0 ? acts2[V_CALL] : 0;
 		a[AgentIO.A_DEPOSIT] = acts2[V_SCENT] > 0.5 ? 1 : 0;
 		double mark = acts2[V_MARK];
