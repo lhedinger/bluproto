@@ -1019,11 +1019,11 @@ public class Grid {
 	}
 
 	/** The veil's opacity on this level: {@link RenderFx#holeDepth} for a pit
-	 *  in the ground, {@link RenderFx#skyDepth} for the sky's openings above
+	 *  in the ground, {@link RenderFx#skyVeil} for the sky's openings above
 	 *  it — the surface seen from above is open air away, not a storey of
 	 *  rock away. */
 	private double veilDepth() {
-		return level > world.getSurfaceZ() ? RenderFx.skyDepth : RenderFx.holeDepth;
+		return level > world.getSurfaceZ() ? RenderFx.skyVeil(level - world.getSurfaceZ()) : RenderFx.holeDepth;
 	}
 
 	/** Replaces an art-pixel — the tile sprite's paint included — with the

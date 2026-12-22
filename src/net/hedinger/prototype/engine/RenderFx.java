@@ -36,14 +36,27 @@ public final class RenderFx {
 	 * Only pits with a level under them show anything at all — see
 	 * {@code Grid.pitFloor}. */
 	public static double holeDepth = 0.7;
-	/** The same veil for the sky's openings, seen from the level above the
-	 * ground. A pit in rock hides the storey below in its own shadow, but the
-	 * sky is open air under daylight: the surface seen from above should still
-	 * read as the surface, only a storey off. At 0.7 the whole world arrived
-	 * at 30% from up there and read as night; 0.35 keeps the drop legible (the
-	 * tables stay fully lit, the lip and cliff carry the height) and the ground
-	 * at 65%. */
-	public static double skyDepth = 0.35;
+	/** The same veil for the sky's openings, seen from above the ground. A pit
+	 * in rock hides the storey below in its own shadow, but the sky is open air
+	 * under daylight: the surface seen from above should still read as the
+	 * surface, only further off. What each storey of open air takes off the
+	 * light of the ground seen through it: from {@code d} storeys up the ground reads at
+	 * {@code 1 - skyStep * d}, a straight line. The veils stack -- each level
+	 * the eye looks through lays its own over the view -- so each level's veil
+	 * is the share that keeps the product on that line ({@link #skyVeil}). One
+	 * flat 0.35 a level compounded instead: 65% a storey up, 27%
+	 * three up, which read as night. */
+	public static double skyStep = 0.12;
+
+	/** The veil over the open air of the level {@code d} storeys above the
+	 *  ground: the share of what is left that one more storey takes. */
+	public static double skyVeil(int d) {
+		if (d <= 0) {
+			return 0;
+		}
+		double below = 1 - skyStep * (d - 1), here = Math.max(0, 1 - skyStep * d);
+		return below <= 0 ? 1 : 1 - here / below;
+	}
 
 	private RenderFx() {
 	}

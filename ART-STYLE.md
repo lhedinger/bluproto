@@ -253,9 +253,12 @@ One sun, straight overhead-north. The grammar:
   the floor a storey down: showing all of it, darkly. At the default 0.7 the
   floor below reads through at 30% brightness, whole. The sky's openings are
   the one exception: seen from the level above the ground, the surface is open
-  air away rather than rock away, so they veil at `RenderFx.skyDepth` (0.35,
-  ground at 65%) — the drop still reads, because the tables stay fully lit and
-  the lip and cliff carry the height. This replaced a hashed
+  air away rather than rock away, so they veil lighter (`RenderFx.skyVeil`),
+  and the veils of the storeys stack to a straight line: the ground reads at
+  88% one storey up, 76% two up, 64% three up. A flat 0.35 a storey
+  multiplied instead (65%, 42%, 27%) and from the top floor read as night.
+  The drop still reads, because the tables stay fully lit and the lip and
+  cliff carry the height. This replaced a hashed
   scatter of fully-open pixels among void ones, which showed the floor bright
   but only in specks — and specks read as noise ON the pit, not a view
   through it. A window is better dim than perforated: continuity is what
