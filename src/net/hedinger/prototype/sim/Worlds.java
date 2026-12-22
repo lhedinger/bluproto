@@ -1171,6 +1171,73 @@ public final class Worlds {
 		}
 	}
 
+	/**
+	 * What the underdark is under each surface biome. Two levels down the
+	 * surface says less: water still seeps down from wet country, the hot
+	 * roots of the high country still lie under it, and the dry land's salt
+	 * still leaches down, but that is all. So four kinds, not six, with
+	 * borders far more ragged than the caves' (see {@link #deepAt}):
+	 * a sunless sea under wetland and woodland, salt deeps under the
+	 * badlands, a fire deep under the high ground, and lichen deeps, the
+	 * underdark as it always was, under meadow and steppe.
+	 *
+	 * <p>{@code half}: the half-width of the cavern band round the cave
+	 * field's middle. {@code room}: the line above which a slow field of its
+	 * own is hollow too, as broad caverns (above 1, none). {@code water}, {@code fungus}, {@code crystal}: as for
+	 * the caves, on the pool field. {@code salt}, {@code lichen}: the slow
+	 * fields above which bare stone is a salt pan or a lichen crust.
+	 * {@code heat}: added to the heat field, so basalt and magma come where
+	 * the deep runs hot and the sea's cold quenches them. Each kind keeps a
+	 * little of every ground: the fields are biased, not switched off.
+	 */
+	static final class DeepBiome {
+		final String name;
+		final double half, room, water, fungus, crystal, salt, lichen, heat;
+
+		DeepBiome(String name, double half, double room, double water, double fungus, double crystal,
+				double salt, double lichen, double heat) {
+			this.name = name;
+			this.half = half;
+			this.room = room;
+			this.water = water;
+			this.fungus = fungus;
+			this.crystal = crystal;
+			this.salt = salt;
+			this.lichen = lichen;
+			this.heat = heat;
+		}
+
+		/** Wide caverns round broad cold lakes, fungus on their shores. */
+		static final DeepBiome SUNLESS_SEA = new DeepBiome("sunless sea", 0.12, 0.64, 0.60, 0.53, 0.09, 0.86, 0.66, -0.12);
+		/** The underdark as it always was: lichen on bare stone, some of all. */
+		static final DeepBiome LICHEN_DEEP = new DeepBiome("lichen deep", 0.10, 2, 0.74, 0.64, 0.15, 0.76, 0.64, -0.02);
+		/** Dry pans of salt where lakes were; a rare pool, little to eat. */
+		static final DeepBiome SALT_DEEP = new DeepBiome("salt deep", 0.10, 0.68, 0.84, 0.78, 0.13, 0.60, 0.76, 0.02);
+		/** Narrow caverns over hot roots: basalt fields, magma, crystal. */
+		static final DeepBiome FIRE_DEEP = new DeepBiome("fire deep", 0.08, 2, 0.86, 0.80, 0.21, 0.84, 0.76, 0.16);
+
+		static DeepBiome under(Biome b) {
+			return b == WETLAND || b == WOODLAND ? SUNLESS_SEA
+					: b == BADLANDS ? SALT_DEEP
+					: b == UPLAND ? FIRE_DEEP
+					: LICHEN_DEEP;
+		}
+	}
+
+	/** How far, in tiles, the underdark reads the surface off from straight
+	 *  above: two levels of rock smear a border that far either way. */
+	static final int DEEP_SMEAR = 12;
+
+	/** The underdark's kind at (x, y): the surface biome at a point displaced
+	 *  by a slow field up to {@link #DEEP_SMEAR} tiles, so the deep's borders
+	 *  wander well off the surface's and lobes of one kind reach into the next. */
+	static DeepBiome deepAt(BiomeMap regions, int cols, int rows, int x, int y) {
+		int dx = (int) Math.round(2 * DEEP_SMEAR * (Utils.noise2(x + 8300, y + 2900, 0.018) - 0.5));
+		int dy = (int) Math.round(2 * DEEP_SMEAR * (Utils.noise2(x + 1900, y + 7700, 0.018) - 0.5));
+		int sx = Math.max(0, Math.min(cols - 1, x + dx)), sy = Math.max(0, Math.min(rows - 1, y + dy));
+		return DeepBiome.under(regions.coreAt(sx, sy));
+	}
+
 	/** How far, in tiles, the broad fields average the land and the rain on
 	 *  the full map: the scale at which a biome is decided. A smaller map
 	 *  averages over less, in proportion, so it has as many biomes in it. */
@@ -1535,7 +1602,7 @@ public final class Worlds {
 		// virgin rock (the plant floor and its stairwell are already down
 		// there and are not touched), then tied into the world with cut
 		// stairwells wherever cave floor sits over cavern floor ----
-		carveDeepCaverns(w, cols, rows);
+		carveDeepCaverns(w, cols, rows, regions);
 		linkDeepCaverns(w, cols, rows);
 		if (facility != null) {
 			layDeepLine(w, cols, rows, facility[0], facility[1]);
@@ -4840,7 +4907,8 @@ public final class Worlds {
 	 * Natural caverns for the bottom level, from the same kind of coordinate
 	 * noise as the caves above but a different fold of it — sparser, with
 	 * pools, fungus beds and crystal, and no pits: the bottom of the world
-	 * has nothing to open onto. Only virgin rock is carved, so the plant
+	 * has nothing to open onto. Its shape and its ground are the deep kind's
+	 * to say ({@link DeepBiome}). Only virgin rock is carved, so the plant
 	 * floor, its shell and its stairwell come through untouched. No polish
 	 * pass: the underdark is allowed to be rougher than the caves.
 	 */
@@ -4848,35 +4916,33 @@ public final class Worlds {
 	 *  {@link #MAGMA_POOL} it is molten; and within {@link #MAGMA_CHANNEL} of
 	 *  the lane field's mid-line, inside the basalt, a magma channel runs. */
 	static final double BASALT_FIELD = 0.64, MAGMA_POOL = 0.8, MAGMA_CHANNEL = 0.02;
-	/** Bare underdark stone above these is crusted with glow lichen, or a
-	 *  dried salt pan; each its own slow field, so the two lie apart. */
-	static final double LICHEN_FIELD = 0.7, SALT_FIELD = 0.74;
 	/** What a lichen crust can hold: a little over half a fungus bed's. */
 	static final double LICHEN_FERTILITY = 0.35;
 
-	private static void carveDeepCaverns(World w, int cols, int rows) {
+	private static void carveDeepCaverns(World w, int cols, int rows, BiomeMap regions) {
 		for (int x = 1; x < cols - 1; x++) {
 			for (int y = 1; y < rows - 1; y++) {
 				if (w.getTile(x, y, DEEP_Z).getType() != Tile.TileType.TYPE_WALL) {
 					continue; // someone built here; the rock stops being ours
 				}
+				DeepBiome db = deepAt(regions, cols, rows, x, y);
 				double cave = Utils.noise2(x + 910, y + 2400, 0.11);
-				if (cave <= 0.42 || cave >= 0.62) {
+				if (Math.abs(cave - 0.52) >= db.half && Utils.noise2(x + 4400, y + 5200, 0.06) <= db.room) {
 					continue;
 				}
 				double pool = Utils.noise2(x + 2100, y + 610, 0.13);
 				Tile.TileType t;
-				if (pool > 0.74) {
+				if (pool > db.water) {
 					t = Tile.TileType.TYPE_WATER;
-				} else if (pool > 0.64) {
+				} else if (pool > db.fungus) {
 					t = Tile.TileType.TYPE_FUNGUS;
-				} else if (pool < 0.15) {
-					t = pool < 0.06 ? Tile.TileType.TYPE_CRYSTAL
-							: pool < 0.11 ? Tile.TileType.TYPE_CRYSTAL_BED
+				} else if (pool < db.crystal) {
+					t = pool < db.crystal * 0.4 ? Tile.TileType.TYPE_CRYSTAL
+							: pool < db.crystal * 0.73 ? Tile.TileType.TYPE_CRYSTAL_BED
 							: Tile.TileType.TYPE_CRYSTAL_SPARSE;
-				} else if (Utils.noise2(x + 7100, y + 300, 0.09) > SALT_FIELD) {
+				} else if (Utils.noise2(x + 7100, y + 300, 0.09) > db.salt) {
 					t = Tile.TileType.TYPE_SALT; // a pan that dried: crust where a lake was
-				} else if (Utils.noise2(x + 6200, y + 4100, 0.15) > LICHEN_FIELD) {
+				} else if (Utils.noise2(x + 6200, y + 4100, 0.15) > db.lichen) {
 					t = Tile.TileType.TYPE_LICHEN; // the deep's slow second food, on bare rock
 				} else {
 					t = Tile.TileType.TYPE_STONE;
@@ -4886,12 +4952,15 @@ public final class Worlds {
 				// is still molten -- magma pools, and narrow magma channels winding
 				// through the basalt along a second field's mid-line. It takes the
 				// ground whatever the pool field said: there is no lake or fungus
-				// bed beside molten rock.
-				double heat = Utils.noise2(x + 3300, y + 1700, 0.07);
+				// bed beside molten rock. The deep's kind moves the basalt's line
+				// both ways, and the magma's only down: hot roots spread cooled
+				// rock wide but no more molten rock than anywhere, so a walker
+				// can still cross a fire deep, and a cold sea quenches both.
+				double heat = Utils.noise2(x + 3300, y + 1700, 0.07) + Math.min(0, db.heat);
 				double lane = Utils.noise2(x + 5000, y + 800, 0.05);
 				if (heat > MAGMA_POOL || (heat > BASALT_FIELD && Math.abs(lane - 0.5) < MAGMA_CHANNEL)) {
 					t = Tile.TileType.TYPE_MAGMA;
-				} else if (heat > BASALT_FIELD) {
+				} else if (heat + Math.max(0, db.heat) > BASALT_FIELD) {
 					t = Tile.TileType.TYPE_BASALT;
 				}
 				w.setTile(x, y, DEEP_Z, t);
