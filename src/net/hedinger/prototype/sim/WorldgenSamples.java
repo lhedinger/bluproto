@@ -545,6 +545,9 @@ public final class WorldgenSamples {
 		}
 	}
 
+	/** Cave floor open to the sky: under a sinkhole, a gorge or a station's mouth. */
+	static final Color SKYLIGHT = new Color(0xF0E442);
+
 	static Cave cave(Tile.TileType t) {
 		switch (t) {
 		case TYPE_WALL:
@@ -591,7 +594,9 @@ public final class WorldgenSamples {
 		Worlds.BiomeMap map = Worlds.BiomeMap.of(cols, rows);
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
-				g.setColor(cave(w.getTile(x, y, z).getType()).colour);
+				boolean open = w.getTile(x, y, z + 1).getType() == Tile.TileType.TYPE_HOLE
+						&& w.getTile(x, y, z).isWalkable();
+				g.setColor(open ? SKYLIGHT : cave(w.getTile(x, y, z).getType()).colour);
 				g.fillRect(x * SCALE, head + y * SCALE, SCALE, SCALE);
 			}
 		}
@@ -652,6 +657,10 @@ public final class WorldgenSamples {
 			g.drawString(c.label, x + 21, 22);
 			x += 21 + g.getFontMetrics().stringWidth(c.label) + 16;
 		}
+		g.setColor(SKYLIGHT);
+		g.fillRect(x, 9, 16, 16);
+		g.setColor(Color.WHITE);
+		g.drawString("open to the sky", x + 21, 22);
 		g.drawImage(sheet, 0, h, null);
 		g.dispose();
 		return o;
