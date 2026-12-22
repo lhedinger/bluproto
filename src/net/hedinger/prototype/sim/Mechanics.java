@@ -1233,9 +1233,9 @@ public final class Mechanics {
 						"Insulation: cold burn × (1 − coat), heat thirst × (1 + coat). No "
 						+ "setting is free."),
 				row("Night eye", num(Genome.NIGHT_EYE_MIN) + " – " + num(Genome.NIGHT_EYE_MAX), "of the sky",
-						"The light at which the eye keeps half its sight. Founders draw "
-						+ num(Genome.NIGHT_EYE_LO) + " – " + num(Genome.NIGHT_EYE_HI)
-						+ "; the default is the high end, a day creature. Sight = range × "
+						"The light at which the eye keeps half its sight. Founders draw the "
+						+ "whole range; the default is " + num(Genome.NIGHT_EYE_HI)
+						+ ", a day creature. Sight = range × "
 						+ "L (1 + dark) / (L + dark): full in sun, none in pitch dark. Its price is "
 						+ "in the perception burn, so a night eye pays everywhere and gains only in "
 						+ "low light."));

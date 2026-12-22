@@ -54,7 +54,9 @@ public final class Worlds {
 	 */
 	static net.hedinger.prototype.entities.Genome mindedGenome() {
 		net.hedinger.prototype.entities.Genome g = net.hedinger.prototype.entities.Genome.random();
-		g.size = 5 + Utils.random() * 12; // 5..17: room for both grazer and hunter builds
+		// The whole legal size range (it was 5..17): room for grazer and hunter builds.
+		g.size = net.hedinger.prototype.entities.Genome.SIZE_MIN + Utils.random()
+				* (net.hedinger.prototype.entities.Genome.SIZE_MAX - net.hedinger.prototype.entities.Genome.SIZE_MIN);
 		g.speed = 0.04 + Utils.random() * 0.03;
 		g.metabolism = 0.02;
 		// The walking pace is a gene, drawn in Genome.random (Genome.pace).
