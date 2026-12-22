@@ -1514,6 +1514,7 @@ public final class Worlds {
 		layFords(w, cols, rows, SURFACE_Z);
 		joinAcrossWater(w, cols, rows, SURFACE_Z);
 		drownSurfacePockets(w, cols, rows);
+		sealSkyPockets(w, cols, rows);
 		// Last of all: the trees and big shrubs stand on the finished ground.
 		plantFlora(w, cols, rows, SURFACE_Z);
 		return w;
@@ -6990,6 +6991,44 @@ public final class Worlds {
 			for (int y = 0; y < rows; y++) {
 				if (w.getTile(x, y, SURFACE_Z).isWalkable() && !seen[SURFACE_Z][x][y]) {
 					setBare(w, x, y, SURFACE_Z, Tile.TileType.TYPE_WATER);
+				}
+			}
+		}
+	}
+
+	/**
+	 * A table top nothing can reach is rock, and so is everything over it.
+	 *
+	 * <p>The skyline demolishes a table it cut no climb onto, but a climb
+	 * can land on a ledge that is itself cut off -- on seed 1 at 144x88, once
+	 * the high country left the map's edge, a three-storey summit's one climb
+	 * came down onto seven tiles of the storey below, which led nowhere: 314
+	 * tiles of table no body could reach. Left as rock to the top, as the
+	 * skyline leaves the tables it gives up on: rock over rock, never a hole
+	 * over rock.
+	 */
+	private static void sealSkyPockets(World w, int cols, int rows) {
+		int[] seed = null;
+		for (int x = 2; x < cols - 2 && seed == null; x++) {
+			for (int y = 2; y < rows - 2; y++) {
+				if (w.getTile(x, y, SURFACE_Z).isWalkable()) {
+					seed = new int[] { x, y };
+					break;
+				}
+			}
+		}
+		if (seed == null) {
+			return;
+		}
+		boolean[][][] seen = reachableFrom(w, cols, rows, seed);
+		for (int z = SURFACE_Z + 1; z < w.getLevels(); z++) {
+			for (int x = 0; x < cols; x++) {
+				for (int y = 0; y < rows; y++) {
+					if (w.getTile(x, y, z).isWalkable() && !seen[z][x][y]) {
+						for (int up = z; up < w.getLevels(); up++) {
+							setBare(w, x, y, up, Tile.TileType.TYPE_WALL);
+						}
+					}
 				}
 			}
 		}
