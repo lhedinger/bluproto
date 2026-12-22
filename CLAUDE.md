@@ -161,6 +161,8 @@ Format for a reader who scans on a phone, not one who reads in order
 - **Decisions:** label them (A, B, C), give a default for each, and end with
   how to answer ("reply with A, B and C, or defaults").
 - About half the words of normal prose.
+- **Ticks:** give seconds or minutes with every tick count (33 ticks per
+  second): "18,700 ticks (9.4 min)".
 
 Challenge before you agree. Do not accept a request, a plan or a claim only
 because the user gave it:
