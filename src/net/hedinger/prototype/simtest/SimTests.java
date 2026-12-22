@@ -4126,17 +4126,22 @@ public class SimTests {
 			World w = net.hedinger.prototype.sim.Worlds.demoTerrain(42);
 			int cols = w.getColums(), rows = w.getRows();
 
-			// The surface is the level that grows grass; it must be the TOP level.
-			int surface = -1;
+			// The surface is the level that grows the most grass. Not the only
+			// one: the tables wear their own pasture since they took a biome.
+			int surface = -1, most = 0;
 			for (int z = 0; z < w.getLevels(); z++) {
-				for (int x = 0; x < cols && surface != z; x++) {
+				int grass = 0;
+				for (int x = 0; x < cols; x++) {
 					for (int y = 0; y < rows; y++) {
 						Tile t = w.getTile(x, y, z);
 						if (t.getType() == FLOOR && t.getFertility() > 0) {
-							surface = z;
-							break;
+							grass++;
 						}
 					}
+				}
+				if (grass > most) {
+					most = grass;
+					surface = z;
 				}
 			}
 			// Found by looking for grass, then checked against the level the
@@ -17376,7 +17381,9 @@ public class SimTests {
 								== Tile.TileType.TYPE_WALL) {
 							overRock++;
 						}
-						if (t != Tile.TileType.TYPE_ROCKY) {
+						// A table's ground, of whatever biome: walkable, not a climb.
+						if (!w.getTile(x, y, sky).isWalkable() || t == Tile.TileType.TYPE_RAMPUP
+								|| t == Tile.TileType.TYPE_RAMPDOWN) {
 							continue;
 						}
 						for (int dx = -1; dx <= 1; dx++) {
@@ -17395,11 +17402,9 @@ public class SimTests {
 								} else if (n == Tile.TileType.TYPE_WALL && sky + 1 < w.getLevels()
 										&& !w.getTile(nx, ny, sky + 1).isDrop()) {
 									continue; // the base of a higher table: a cliff going up, not a wall
-								} else if (n != Tile.TileType.TYPE_ROCKY
-										&& n != Tile.TileType.TYPE_RAMPDOWN
-										&& n != Tile.TileType.TYPE_RAMPUP
-										&& n != Tile.TileType.TYPE_SHALLOWS
+								} else if (!w.getTile(nx, ny, sky).isWalkable()
 										&& n != Tile.TileType.TYPE_WATER) {
+									// (a table wears its biome's ground now, all of it walkable)
 									// (a RAMPUP beside a table is the climb to the storey
 									// above; water is a spring's brook across the table)
 									walled++;
@@ -18010,7 +18015,10 @@ public class SimTests {
 							int lift = net.hedinger.prototype.sim.Worlds.escarpment(x, y, cols, rows);
 							if (lift == k) {
 								step++;
-								if (w.getTile(x, y, z).getType() == Tile.TileType.TYPE_ROCKY) {
+								Tile.TileType tt = w.getTile(x, y, z).getType();
+								// table ground of any biome: walkable, not a climb
+								if (w.getTile(x, y, z).isWalkable() && tt != Tile.TileType.TYPE_RAMPUP
+										&& tt != Tile.TileType.TYPE_RAMPDOWN) {
 									table++;
 								}
 							}
