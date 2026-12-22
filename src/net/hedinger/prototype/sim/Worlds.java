@@ -1502,14 +1502,9 @@ public final class Worlds {
 						t = Tile.TileType.TYPE_SAND;
 					} else if (deep > cb.vent) {
 						t = Tile.TileType.TYPE_VENT;
-					} else if (deep < 0.08) {
-						// The odd cavern floor gives way entirely: a natural
-						// pit, and on the lowest level a pit is bottomless --
-						// whatever falls in leaves the world. The corridor
-						// carver paves straight through pit fields, so the
-						// backbone always bridges them.
-						t = Tile.TileType.TYPE_HOLE;
 					} else {
+						// No pits by chance: a way down is a formation with a
+						// reason and a landing (cutVerticalFormations).
 						t = Tile.TileType.TYPE_STONE;
 					}
 				} else {
@@ -1551,6 +1546,9 @@ public final class Worlds {
 		// the passes above placed. Where the cave under the cut is solid rock
 		// the gorge keeps going, through both levels, down to the underdark ----
 		carveRavine(w, cols, rows);
+
+		// ---- sinkholes and chasms: the ways down that the rock itself makes ----
+		cutVerticalFormations(w, cols, rows, regions);
 
 		// ---- final connectivity repair: the underdark and the gorge were
 		// carved after connectLevels' seal, so flood the world once more from
@@ -7224,6 +7222,182 @@ public final class Worlds {
 
 	/** How much barer each storey of table is than the one below it. */
 	static final double TABLE_THINNING = 0.3;
+
+	/**
+	 * The ways down the rock makes for itself: sinkholes from the surface into
+	 * the caves, and chasms from the caves into the underdark.
+	 *
+	 * <p>The caves had pits by chance -- the odd floor tile where a noise
+	 * field ran low, three in a hundred -- and a pit is a way in that is not a
+	 * way back. Now a way down is a formation with a reason. A sinkhole opens
+	 * where soft rock (under a meadow or a wetland) lies over a cave chamber:
+	 * the ground falls in over it, and under a wetland the water follows and
+	 * the cave floor beneath is a pool to wade (a cenote). A chasm opens where
+	 * the caves are cut deepest -- crystal fissures under high ground, and the
+	 * floors of the flooded grottoes -- over a cavern of the underdark.
+	 *
+	 * <p>A drop is cut only over floor a body can land on that is already tied
+	 * into the world, so whatever falls can climb back out by the stairs that
+	 * reached it. They are few ({@link #SINKHOLES}, {@link #CHASMS} per
+	 * 50,000 tiles of map) and far apart ({@link #FORMATION_SPACING}), sited
+	 * where a slow field peaks, so the layout of each level stays readable.
+	 */
+	private static void cutVerticalFormations(World w, int cols, int rows, BiomeMap biomes) {
+		int[] seed = mainlandSeed(w, cols, rows);
+		if (seed == null) {
+			return;
+		}
+		boolean[][][] reach = reachableFrom(w, cols, rows, seed);
+		double scale = cols * rows / 50000.0;
+		// Sinkholes: surface over a reachable cave chamber, in soft rock.
+		java.util.List<int[]> sinks = sites(cols, rows, (int) Math.max(1, Math.round(SINKHOLES * scale)), 15000,
+				(x, y) -> {
+					Biome b = biomes.at(x, y);
+					Tile up = w.getTile(x, y, SURFACE_Z);
+					return (b == MEADOW || b == WETLAND) && up.isWalkable() && naturalGround(up.getType())
+							&& chamber(w, reach, x, y, CAVE_Z, 2) >= 12;
+				});
+		for (int[] c : sinks) {
+			boolean wet = biomes.at(c[0], c[1]) == WETLAND;
+			for (int dy = -2; dy <= 2; dy++) {
+				for (int dx = -2; dx <= 2; dx++) {
+					int x = c[0] + dx, y = c[1] + dy;
+					if (dx * dx + dy * dy > 5 || !reach[CAVE_Z][x][y]
+							|| !naturalGround(w.getTile(x, y, SURFACE_Z).getType())
+							|| !caveFloor(w.getTile(x, y, CAVE_Z).getType())) {
+						continue; // over natural cave floor only: never into what was built
+					}
+					setBare(w, x, y, SURFACE_Z, Tile.TileType.TYPE_HOLE);
+					if (wet) {
+						setBare(w, x, y, CAVE_Z, Tile.TileType.TYPE_SHALLOWS);
+					}
+				}
+			}
+		}
+		// Chasms: the caves' deepest floors over a reachable cavern below.
+		java.util.List<int[]> chasms = sites(cols, rows, (int) Math.max(1, Math.round(CHASMS * scale)), 23000,
+				(x, y) -> {
+					Biome b = biomes.at(x, y);
+					return (b == UPLAND || b == WETLAND) && reach[CAVE_Z][x][y]
+							&& w.getTile(x, y, CAVE_Z).isWalkable()
+							&& chamber(w, reach, x, y, DEEP_Z, 1) >= 6;
+				});
+		for (int[] c : chasms) {
+			for (int dy = -1; dy <= 1; dy++) {
+				for (int dx = -1; dx <= 1; dx++) {
+					int x = c[0] + dx, y = c[1] + dy;
+					Tile.TileType t = w.getTile(x, y, CAVE_Z).getType();
+					if (reach[CAVE_Z][x][y] && reach[DEEP_Z][x][y] && w.getTile(x, y, DEEP_Z).isWalkable()
+							&& caveFloor(t) && caveFloor(w.getTile(x, y, DEEP_Z).getType())) {
+						setBare(w, x, y, CAVE_Z, Tile.TileType.TYPE_HOLE);
+					}
+				}
+			}
+		}
+	}
+
+	/** Natural cave floor a formation may open through: never a built floor. */
+	private static boolean caveFloor(Tile.TileType t) {
+		switch (t) {
+		case TYPE_STONE, TYPE_FUNGUS, TYPE_CRYSTAL_SPARSE, TYPE_SAND, TYPE_SHALLOWS, TYPE_LICHEN, TYPE_SALT,
+				TYPE_BASALT:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	/** Sinkholes per 50,000 tiles of map. */
+	static final int SINKHOLES = 3;
+	/** Chasms per 50,000 tiles of map. */
+	static final int CHASMS = 4;
+	/** The least distance, in tiles, between two formations of a kind. */
+	static final int FORMATION_SPACING = 36;
+
+	/** How many reachable, walkable tiles of level {@code z} lie within
+	 *  {@code r} of (x, y): the floor a drop there lands on. */
+	private static int chamber(World w, boolean[][][] reach, int x, int y, int z, int r) {
+		int n = 0;
+		for (int dy = -r; dy <= r; dy++) {
+			for (int dx = -r; dx <= r; dx++) {
+				int nx = x + dx, ny = y + dy;
+				if (nx >= 0 && ny >= 0 && nx < w.getColums() && ny < w.getRows() && reach[z][nx][ny]
+						&& w.getTile(nx, ny, z).isWalkable()) {
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	/** Up to {@code want} sites that pass {@code fits}, best first by a slow
+	 *  field (offset by {@code salt}), each {@link #FORMATION_SPACING} from
+	 *  the others. Coordinate noise only: no RNG. */
+	private static java.util.List<int[]> sites(int cols, int rows, int want, int salt,
+			java.util.function.BiPredicate<Integer, Integer> fits) {
+		java.util.List<double[]> cand = new java.util.ArrayList<>();
+		for (int x = 6; x < cols - 6; x++) {
+			for (int y = 6; y < rows - 6; y++) {
+				// Two fields of unrelated scales: value noise alone peaks on its
+				// lattice, and every site fell on a twelve-and-a-half-tile grid.
+				double score = (Utils.noise2(x + salt, y + salt, 0.071)
+						+ 0.6 * Utils.noise2(x + salt * 2, y + 977, 0.193)) / 1.6;
+				if (score > 0.55 && fits.test(x, y)) {
+					cand.add(new double[] { score, x, y });
+				}
+			}
+		}
+		cand.sort((a, b) -> Double.compare(b[0], a[0]));
+		java.util.List<int[]> out = new java.util.ArrayList<>();
+		for (double[] c : cand) {
+			if (out.size() >= want) {
+				break;
+			}
+			boolean clear = true;
+			for (int[] o : out) {
+				clear &= Math.hypot(o[0] - c[1], o[1] - c[2]) >= FORMATION_SPACING;
+			}
+			if (clear) {
+				out.add(new int[] { (int) c[1], (int) c[2] });
+			}
+		}
+		return out;
+	}
+
+	/** A tile of the largest walkable stretch of the surface: the mainland. */
+	private static int[] mainlandSeed(World w, int cols, int rows) {
+		boolean[] mark = new boolean[cols * rows];
+		int[] best = null;
+		int bestSize = 0;
+		for (int x = 2; x < cols - 2; x++) {
+			for (int y = 2; y < rows - 2; y++) {
+				if (mark[y * cols + x] || !w.getTile(x, y, SURFACE_Z).isWalkable()) {
+					continue;
+				}
+				int size = 0;
+				java.util.ArrayDeque<Integer> q = new java.util.ArrayDeque<Integer>();
+				q.add(y * cols + x);
+				mark[y * cols + x] = true;
+				while (!q.isEmpty()) {
+					int c = q.poll();
+					size++;
+					for (int k = 0; k < 4; k++) {
+						int nx = c % cols + Tile.dirDx(k), ny = c / cols + Tile.dirDy(k), j = ny * cols + nx;
+						if (nx >= 0 && ny >= 0 && nx < cols && ny < rows && !mark[j]
+								&& w.getTile(nx, ny, SURFACE_Z).isWalkable()) {
+							mark[j] = true;
+							q.add(j);
+						}
+					}
+				}
+				if (size > bestSize) {
+					bestSize = size;
+					best = new int[] { x, y };
+				}
+			}
+		}
+		return best;
+	}
 
 	/**
 	 * A table top nothing can reach is rock, and so is everything over it.
