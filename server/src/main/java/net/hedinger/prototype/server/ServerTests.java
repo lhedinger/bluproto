@@ -1407,11 +1407,11 @@ public final class ServerTests {
 					check("a pit over a floor opens onto it", openPixels(img, p, y0) > 0);
 					// The veil's weight is the level's: a pit in the ground hides
 					// the storey below at holeDepth, the sky's openings show the
-					// surface at the lighter skyDepth. Both are the exact alpha
+					// surface at the lighter skyVeil. Both are the exact alpha
 					// the bake wrote, so a drift in either constant or in which
 					// level reads which is caught here and not by eye.
 					double depth = z > terrain.getSurfaceZ()
-							? net.hedinger.prototype.engine.RenderFx.skyDepth
+							? net.hedinger.prototype.engine.RenderFx.skyVeil(z - terrain.getSurfaceZ())
 							: net.hedinger.prototype.engine.RenderFx.holeDepth;
 					int want = (int) (depth * 255 + 0.5);
 					int got = artPixel(img, p[0], p[1] - y0, 6, 6) >>> 24;
@@ -1483,8 +1483,16 @@ public final class ServerTests {
 			check("a pit over a ramp opens onto it (" + overRamp[0] + "," + overRamp[1] + " z" + rz + ")",
 					openPixels(img, overRamp, y0) > 0);
 		}
-		check("the sky is lighter than a pit", net.hedinger.prototype.engine.RenderFx.skyDepth
+		check("the sky is lighter than a pit", net.hedinger.prototype.engine.RenderFx.skyVeil(1)
 				< net.hedinger.prototype.engine.RenderFx.holeDepth);
+		// The sky's veils stack to a straight line: the ground d storeys down
+		// reads at 1 - skyStep * d, however many veils that takes.
+		double seen = 1;
+		for (int d = 1; d < terrain.getLevels() - terrain.getSurfaceZ(); d++) {
+			seen *= 1 - net.hedinger.prototype.engine.RenderFx.skyVeil(d);
+			check("the ground " + d + " storeys down reads at 1 - skyStep * " + d,
+					Math.abs(seen - (1 - net.hedinger.prototype.engine.RenderFx.skyStep * d)) < 1e-9);
+		}
 	}
 
 	/**
