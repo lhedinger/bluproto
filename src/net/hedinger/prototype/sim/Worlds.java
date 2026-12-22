@@ -1093,6 +1093,57 @@ public final class Worlds {
 	 *  water for a station, is an islet: sealed as rock, not given a way down. */
 	static final int ISLET = 80;
 
+	/**
+	 * What the cave level grows under each surface biome. The caves were one
+	 * blend of rock, pools, fungus and crystal from end to end of every map,
+	 * with nothing to say what lay overhead. Water and roots come down, rock
+	 * hardens under high ground, and dust and salt leach out of dry land, so
+	 * under a wetland the caves flood, under a woodland they are rich with
+	 * fungus, under the high ground they are narrow and full of crystal, and
+	 * under the badlands they are sand with little to eat.
+	 *
+	 * <p>{@code open}: how much of the cave field is hollow, as a half-width
+	 * round its middle. {@code water}, {@code fungus}: the pool field above
+	 * which there is water, and fungus round it. {@code crystal}: the pool
+	 * field below which crystal stands. {@code dry}: below which, past the
+	 * crystal, the floor is sand. {@code vent}: the depth field above
+	 * which a vent opens.
+	 */
+	static final class CaveBiome {
+		final double open, water, fungus, crystal, dry, vent;
+
+		CaveBiome(double open, double water, double fungus, double crystal, double dry, double vent) {
+			this.open = open;
+			this.water = water;
+			this.fungus = fungus;
+			this.crystal = crystal;
+			this.dry = dry;
+			this.vent = vent;
+		}
+
+		/** Flooded grottoes: wide, wet, a broad damp band of fungus. */
+		static final CaveBiome GROTTO = new CaveBiome(0.15, 0.60, 0.50, 0.05, 0, 0.92);
+		/** Root hollows: the richest fungus, little crystal. */
+		static final CaveBiome HOLLOWS = new CaveBiome(0.14, 0.74, 0.55, 0.10, 0, 0.88);
+		/** Limestone halls: the caves as they always were. */
+		static final CaveBiome HALLS = new CaveBiome(0.14, 0.72, 0.62, 0.18, 0, 0.85);
+		/** Dry galleries: little water, sand underfoot here and there. */
+		static final CaveBiome GALLERIES = new CaveBiome(0.13, 0.80, 0.72, 0.15, 0.24, 0.85);
+		/** Sand caves: sand floors, a rare pool, almost nothing to eat. */
+		static final CaveBiome SAND_CAVES = new CaveBiome(0.13, 0.88, 0.82, 0.20, 0.40, 0.82);
+		/** Crystal caverns: hard rock, narrow ways, crystal and vents. */
+		static final CaveBiome CRYSTAL_CAVERNS = new CaveBiome(0.11, 0.80, 0.72, 0.32, 0, 0.76);
+
+		static CaveBiome under(Biome b) {
+			return b == WETLAND ? GROTTO
+					: b == WOODLAND ? HOLLOWS
+					: b == STEPPE ? GALLERIES
+					: b == BADLANDS ? SAND_CAVES
+					: b == UPLAND ? CRYSTAL_CAVERNS
+					: HALLS;
+		}
+	}
+
 	/** How far, in tiles, the broad fields average the land and the rain on
 	 *  the full map: the scale at which a biome is decided. A smaller map
 	 *  averages over less, in proportion, so it has as many biomes in it. */
@@ -1396,27 +1447,33 @@ public final class Worlds {
 			for (int y = 0; y < rows; y++) {
 				double cave = Utils.noise2(x + 210, y + 770, 0.11);
 				double pool = Utils.noise2(x + 1300, y + 90, 0.13);
+				CaveBiome cb = CaveBiome.under(regions.at(x, y));
 				Tile.TileType t;
 				if (x < 1 || y < 1 || x >= cols - 1 || y >= rows - 1) {
 					t = Tile.TileType.TYPE_WALL; // sealed edge
-				} else if (cave > 0.38 && cave < 0.66) {
+				} else if (Math.abs(cave - 0.52) < cb.open) {
 					// Pool cores are water; the damp ground skirting a pool grows
 					// bioluminescent fungus beds (the caves' only food); the
 					// driest stone sprouts crystal clusters and, in the odd
 					// geothermal pocket, vent mouths; the rest is bare stone.
+					// What the cave grows is the surface's to say (CaveBiome).
 					double deep = Utils.noise2(x + 40, y + 1500, 0.3);
-					if (pool > 0.72) {
+					if (pool > cb.water) {
 						t = Tile.TileType.TYPE_WATER;
-					} else if (pool > 0.62) {
+					} else if (pool > cb.fungus) {
 						t = Tile.TileType.TYPE_FUNGUS;
-					} else if (pool < 0.18) {
+					} else if (pool < cb.crystal) {
 						// Crystal fields grade by density from the core out: a
 						// blocking formation spine, a packed bed that slows a
 						// wader, then loose shards on ordinary stone.
-						t = pool < 0.07 ? Tile.TileType.TYPE_CRYSTAL
-								: pool < 0.125 ? Tile.TileType.TYPE_CRYSTAL_BED
+						t = pool < cb.crystal * 0.39 ? Tile.TileType.TYPE_CRYSTAL
+								: pool < cb.crystal * 0.7 ? Tile.TileType.TYPE_CRYSTAL_BED
 								: Tile.TileType.TYPE_CRYSTAL_SPARSE;
-					} else if (deep > 0.85) {
+					} else if (pool < cb.dry) {
+						// A dry cave's floor is the sand the surface above it is
+						// made of, sifted down. (Salt pans are the underdark's.)
+						t = Tile.TileType.TYPE_SAND;
+					} else if (deep > cb.vent) {
 						t = Tile.TileType.TYPE_VENT;
 					} else if (deep < 0.08) {
 						// The odd cavern floor gives way entirely: a natural
