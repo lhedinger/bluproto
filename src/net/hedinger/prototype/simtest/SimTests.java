@@ -7075,8 +7075,9 @@ public class SimTests {
 	 * world's evolvability into that one constant. Raised to the founder draw's
 	 * 0.05, the same rate hit the brain's instructions and within ten
 	 * generations 44% of grazers had lost the one seek write they live by. The
-	 * floor sits between, below the founder draw, so a lineage can settle
-	 * without fossilising and a program still survives its births.
+	 * floor sits between, so a lineage can settle without fossilising and a
+	 * program still survives its births. Founders draw the whole legal range,
+	 * floor to ceiling, so some begin on the floor.
 	 */
 	static class ALineageCannotFossilise extends Scenario {
 		@Override
@@ -7094,8 +7095,8 @@ public class SimTests {
 				Genome c = Genome.child(line, line.mutationRate);
 				lowest = Math.min(lowest, c.mutationRate);
 			}
-			assertTrue("the floor is below where founders begin, so a lineage can settle",
-					Genome.MUT_FLOOR < Genome.MUT_LO);
+			assertTrue("the floor is above zero, so no lineage fossilises",
+					Genome.MUT_FLOOR > 0.01);
 			assertNear("and no child gets below it ("
 					+ String.format("lowest %.4f against the floor %.2f", lowest, Genome.MUT_FLOOR) + ")",
 					Genome.MUT_FLOOR, lowest, 1e-12);

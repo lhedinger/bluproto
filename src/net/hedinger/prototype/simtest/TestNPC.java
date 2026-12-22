@@ -301,8 +301,8 @@ public class TestNPC extends NPC {
 	 * size of quarry a hunter will name, and how thin a patch a grazer will stand
 	 * on. One reading of it, the other way round, is how soon it wants more. At
 	 * zero a body waits until it is starving and then gorges; at the top it never
-	 * stops eating. The founders' spread of 0.5 to 2 starts at 0.75 to 0.3 empty,
-	 * and the reference greed of 1 at 0.6.
+	 * stops eating. Founders draw the whole range, 0 to 3, so they start from
+	 * 0.9 empty down to always; the reference greed of 1 starts at 0.6.
 	 *
 	 * <p>The latch is what makes "waits until starving" mean gorge-and-wait. A
 	 * line with no memory would have a body eat only while it stood past it, a
@@ -365,8 +365,8 @@ public class TestNPC extends NPC {
 
 	/**
 	 * Where a grazer's greed puts the line it walks off a patch at, as a share
-	 * of the tile's cap per unit of greed. Founders draw greed from 0.5 to 2,
-	 * so their lines run from a tenth to two fifths of a tile -- either side
+	 * of the tile's cap per unit of greed. Founders draw greed from 0 to 3,
+	 * so their lines run from none to three fifths of a tile -- either side
 	 * of the range's own cliff, the quarter below which a grazed tile rests a
 	 * day before it regrows ({@code Tile.DEPLETION_LEVEL}). That is the point:
 	 * some lineages strip a patch into the cliff and some leave before it, and

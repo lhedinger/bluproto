@@ -383,11 +383,6 @@ public class Genome {
 	 *  evolution, bounded so a lineage can neither fossilise at zero nor dissolve
 	 *  at a huge rate. */
 	public double mutationRate = 0.1;
-	/** The founder draw of {@link #mutationRate}. */
-	@Unit("per gene")
-	public static final double MUT_LO = 0.05;
-	@Unit("per gene")
-	public static final double MUT_HI = 0.15;
 	/** The floor the gene can never cross. In a steady world selection on the
 	 *  rate only pushes down -- most mutations hurt, so the parent that jitters
 	 *  its young least leaves the most intact descendants -- and the gene
@@ -586,7 +581,7 @@ public class Genome {
 	 * across empty ground, a wide one combs a patch.
 	 */
 	public static void spreadSearch(Genome g) {
-		g.searchCast = 0.15 + Utils.random() * 2.0;
+		g.searchCast = Utils.random() * SEARCH_CAST_MAX;
 	}
 
 	/**
@@ -642,15 +637,19 @@ public class Genome {
 	 * elk calf about a fourteenth. Those proportions cannot exist here: a body
 	 * is a whole number of pixels and a newborn is at least one, which for
 	 * founders of 5..17 px is already 6..20% of the adult -- the gene's own
-	 * floor, 0.12, is that pixel for a reference 8 px body. So the draw now
-	 * reaches down to that floor and stops at 0.30, a little under the old
-	 * centre. The bounds are untouched: both ends are still real strategies,
-	 * a big newborn dear and close to its adult body, a small one cheap and
-	 * facing a long childhood, and selection is free to take a lineage
-	 * either way.
+	 * floor, 0.12, is that pixel for a reference 8 px body. The draw then
+	 * reached down to that floor and stopped at 0.30.
+	 *
+	 * <p>It now covers the whole legal range, 0.12..0.60, as every bounded gene
+	 * does: a seed range narrower than the legal one hides ground from
+	 * selection. On the live world hunters needed a childhood about as long as
+	 * their life, a larger newborn was one way out, and no hunter lineage
+	 * lasted long enough to find the half of the range that was not seeded.
+	 * Both ends are real strategies, a big newborn dear and close to its adult
+	 * body, a small one cheap and facing a long childhood.
 	 */
 	public static void spreadBirth(Genome g) {
-		g.birthSize = 0.12 + Utils.random() * 0.18;
+		g.birthSize = 0.12 + Utils.random() * 0.48;
 	}
 
 	/**
@@ -741,22 +740,26 @@ public class Genome {
 		g.boldness = Utils.random() * 0.3;
 		spreadStrategy(g);
 		// Founders differ in appetite from the start, so selection has something to
-		// act on before mutation has had time to make any.
-		g.greed = 0.5 + Utils.random() * 1.5;
-		g.determination = 1.0 + Utils.random() * 2.0;
-		g.patience = (int) Math.round(200 + Utils.random() * 1800);
+		// act on before mutation has had time to make any. Greed, determination,
+		// patience, the mutation rate and the instinct are each drawn across the
+		// whole range the gene can legally hold.
+		g.greed = Utils.random() * GREED_MAX;
+		g.determination = 1.0 + Utils.random() * (DETERMINATION_MAX - 1.0);
+		g.patience = (int) Math.round(PATIENCE_MIN + Utils.random() * (PATIENCE_MAX - PATIENCE_MIN));
 		// Life history spread across founders too, so the r/K axis, evolvability
 		// and the foraging instinct all vary from the first generation.
 		g.reproFraction = 0.6 + Utils.random() * 0.3;
 		g.reproCostFraction = 0.35 + Utils.random() * 0.3;
-		g.mutationRate = MUT_LO + Utils.random() * (MUT_HI - MUT_LO);
-		g.instinct = 0.5 + Utils.random() * 0.5;
+		g.mutationRate = MUT_FLOOR + Utils.random() * (MUT_MAX - MUT_FLOOR);
+		g.instinct = Utils.random();
 		spreadSearch(g);
-		// Lifespan: 12 to 25 days at the reference body and pace, which spans one
-		// short career to a dozen children. Deliberately a spread and not an
-		// optimum -- founders are seeding, not a configuration to get right.
+		// Lifespan: the whole legal range, 5 to 50 days at the reference body and
+		// pace (it was 12 to 25). Deliberately a spread and not an optimum --
+		// founders are seeding, not a configuration to get right. The short end
+		// is shorter than a large body's childhood; such a founder leaves no
+		// young, which is selection's to find.
 		// Drawn LAST so every draw above it keeps the stream it had.
-		g.maxAge = (int) Math.round(24000 + Utils.random() * 26000);
+		g.maxAge = (int) Math.round(10000 + Utils.random() * 90000);
 		// Milk: a fifth to four fifths of the endowment as a meal in the gut, the
 		// rest as glycogen. A spread that avoids only the corners where a calf
 		// is born either unable to digest or unable to stand. Drawn after maxAge
@@ -784,7 +787,7 @@ public class Genome {
 	}
 
 	/**
-	 * Draws a founder's {@link #nightEye}: {@link #NIGHT_EYE_LO}..{@link #NIGHT_EYE_HI},
+	 * Draws a founder's {@link #nightEye}: {@link #NIGHT_EYE_MIN}..{@link #NIGHT_EYE_MAX},
 	 * uniform, so the founding herd and its hunters hold eyes from one that
 	 * is nearly as good in a cave's dim light as in the sun to one that is
 	 * half blind out of the sun. Which end pays is the world's to settle: the
@@ -793,7 +796,7 @@ public class Genome {
 	 * everywhere.
 	 */
 	public static void spreadNightEye(Genome g) {
-		g.nightEye = NIGHT_EYE_LO + Utils.random() * (NIGHT_EYE_HI - NIGHT_EYE_LO);
+		g.nightEye = NIGHT_EYE_MIN + Utils.random() * (NIGHT_EYE_MAX - NIGHT_EYE_MIN);
 	}
 
 	/**
@@ -831,9 +834,11 @@ public class Genome {
 	 *  read, from the coolant run to a vent's mouth. */
 	@net.hedinger.prototype.engine.Unit("degrees C")
 	public static final double THERMAL_OPT_MIN = -5, THERMAL_OPT_MAX = 45;
-	/** Where founders' {@link #nightEye} is drawn from: an eye that keeps half
-	 *  its sight at a twentieth of the sun to one that needs half the sun for
-	 *  it. The high end is the default and the day creature. */
+	/** Two reference eyes: a night eye that keeps half its sight at a twentieth
+	 *  of the sun, and the day eye that needs half the sun for it. The day eye
+	 *  is the default and the one the eye's price is measured against. Founders
+	 *  were once drawn between the two; they now draw the whole legal range,
+	 *  {@link #NIGHT_EYE_MIN}..{@link #NIGHT_EYE_MAX}. */
 	@net.hedinger.prototype.engine.Unit("share of the sky")
 	public static final double NIGHT_EYE_LO = 0.05, NIGHT_EYE_HI = 0.5;
 	/** The gene's own bounds: a floor above zero, since the law divides by
