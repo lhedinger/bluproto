@@ -78,6 +78,13 @@ Two consequences worth holding on to:
   change and read the guild counts; a scenario passing is necessary and nowhere
   near sufficient.
 
+- **Seed the whole legal range.** A founder draws each bounded gene across the
+  range the gene can legally hold. Narrow a seed range only where part of it is
+  unviable, and give the measurement in the code beside the draw. A seed range
+  narrower than the legal one hides ground from selection: hunters were seeded
+  with a birth size of 0.12 to 0.30 of a legal 0.12 to 0.60, and no lineage
+  lasted long enough to find the rest.
+
 Viability of the seed is therefore the real constraint on how hard a knob can be
 turned, and it is worth measuring directly rather than inferring. When travel
 cost was recalibrated, the ceiling turned out to be a founder predator's ability
