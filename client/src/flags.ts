@@ -20,8 +20,8 @@ const params = typeof location !== 'undefined'
 export const flagOff = (k: string): boolean => params.get(k) === '0';
 
 /** `tilefx=0`: every live effect on the tiles still -- moving water and its
- *  falls, water glints, steam, churning magma, glinting crystals and the
- *  swaying tall grass. One
+ *  falls, water glints, steam, churning magma, glinting crystals, the
+ *  swaying tall grass and reeds. One
  *  switch for the lot, so a frame can be judged with nothing moving in it. It
  *  replaced a flag per layer (flow, glints, steam, minerals); it was briefly
  *  `motion`, which read as if the creatures would stop too. The effects ride

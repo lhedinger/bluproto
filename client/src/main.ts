@@ -360,7 +360,7 @@ const PERF_FLAGS: Array<[string, string]> = [
   ['sprites', 'creature sprites (off = dots)'],
   ['overlay', 'badges, rings & links'],
   ['minimap', 'minimap'],
-  ['tilefx', 'tile effects: water, falls, glints, steam, magma, crystals, tall grass'],
+  ['tilefx', 'tile effects: water, falls, glints, steam, magma, crystals, tall grass, reeds'],
   ['parallax', 'below-floor parallax slide'],
   ['flora', 'trees and big shrubs'],
   ['below', 'creatures on the floor below'],
