@@ -615,53 +615,101 @@ public final class Worlds {
 	private static final double RELIEF_TWO = 0.95, RELIEF_THREE = 0.98;
 
 	/**
-	 * The escarpment: the east side of the world rises in three steps, one
-	 * storey each, so a body crossing the map climbs the whole height of the
-	 * sky and comes down it again. Each step is the fraction of the width it
-	 * occupies from the east edge on average, outermost first, and its cliff
-	 * line wanders along its length on two scales -- a long swell and a short
-	 * chop on top of it -- read off coordinate noise so it draws no RNG.
+	 * The escarpment: the high country, rising in three steps of one storey
+	 * each, so a body crossing it climbs the whole height of the sky and
+	 * comes down it again.
 	 *
-	 * <p>Each step wanders on its own. The lines are not parallel, so a step
-	 * is broad here and a ledge there, and where a higher step's line swings
-	 * out past the one below it the two drops stack into one sheer cliff two
-	 * or three storeys tall, straight from the plain. There is no way up such
-	 * a face and none is cut: a climb spans one storey and needs floor at its
-	 * foot, and the floor there is air. The first cut of this had the three
-	 * lines at fixed spacing with a few tiles of wobble, and every step was a
-	 * rectangle with a ragged edge.
+	 * <p>It was the east side of the world on every seed: each step a fixed
+	 * share of the width from the east edge, its cliff line wandering along
+	 * it. Every map had its plateaus on the right and its plain on the left.
+	 * Now the high country is wherever a slow massif field ({@link
+	 * #MASSIF_FREQ}) runs highest: a block of tables in the middle of one map,
+	 * a ridge along the north of another, two shoulders at the corners of a
+	 * third. Each step is still the same share of the map, outermost first
+	 * ({@link #ESCARPMENT_STEPS}), set per map as a level of that field, so
+	 * the high country is as large as it was wherever it lies.
+	 *
+	 * <p>Each step reads the field with its own wander added -- a long swell
+	 * and a short chop -- so the lines are not parallel: a step is broad here
+	 * and a ledge there, and where a higher step's line swings out past the
+	 * one below it the two drops stack into one sheer cliff two or three
+	 * storeys tall, straight from the plain. There is no way up such a face
+	 * and none is cut: a climb spans one storey and needs floor at its foot,
+	 * and the floor there is air.
 	 *
 	 * <p>The step is land, not scenery: the ground under it is rock, which is
 	 * what lifts the tables onto the storeys the way an outcrop lifts a mesa,
 	 * and the rivers read the lift as height and flow away from it rather
-	 * than pooling against a cliff.
+	 * than pooling against a cliff. All of it comes off coordinate noise, so
+	 * it draws no RNG.
 	 */
 	private static final double[] ESCARPMENT_STEPS = { 0.25, 0.167, 0.083 };
-	/** How far a cliff line swings either side of its step's mean, as a share
-	 *  of the width: the swell, and the chop on top of it. The swell is more
-	 *  than the spacing between steps, which is what lets the lines cross. */
-	private static final double ESCARPMENT_SWELL = 0.12, ESCARPMENT_CHOP = 0.03;
+	/** How far each step's line wanders off the massif field, in the field's
+	 *  own units: the swell, and the chop on top of it. The swell is enough
+	 *  to let the lines cross. */
+	private static final double ESCARPMENT_SWELL = 0.08, ESCARPMENT_CHOP = 0.025;
 	/** Each step's swell has its own wavelength, so the lines are shapes of
 	 *  their own rather than three copies of one wave at different offsets. */
 	private static final double[] ESCARPMENT_WAVELENGTH = { 0.009, 0.014, 0.021 };
+	/** How fast the massif field turns: the high country comes in blocks
+	 *  about 1/this tiles across. */
+	static final double MASSIF_FREQ = 0.007;
 
 	/** How many storeys the escarpment lifts the ground at (x, y): none on the
-	 *  plain, and east of each step's cliff line the height of that step --
+	 *  plain, and inside each step's cliff line the height of that step --
 	 *  the highest line crossed wins, so a higher step reaching out past a
 	 *  lower one lifts the ground its own height. */
 	public static int escarpment(int x, int y, int cols, int rows) {
-		int lift = 0;
-		for (int k = 0; k < ESCARPMENT_STEPS.length; k++) {
-			double swell = (Utils.noise2(y + 7000 + k * 3100, 40 + k * 300,
-					ESCARPMENT_WAVELENGTH[k]) - 0.5) * 2 * cols * ESCARPMENT_SWELL;
-			double chop = (Utils.noise2(y + 9100 + k * 1700, 80 + k * 500, 0.05) - 0.5) * 2
-					* cols * ESCARPMENT_CHOP;
-			double edge = cols * (1 - ESCARPMENT_STEPS[k]) + swell + chop;
-			if (x >= edge) {
-				lift = k + 1;
+		if (x < 0 || y < 0 || x >= cols || y >= rows) {
+			return 0;
+		}
+		return Escarpment.of(cols, rows).lift[y * cols + x];
+	}
+
+	/** The escarpment of one map size and seed, worked out once: its levels
+	 *  are shares of the whole map, so each needs the whole field. */
+	private static final class Escarpment {
+		final int cols, rows;
+		final byte[] lift;
+
+		private Escarpment(int cols, int rows) {
+			this.cols = cols;
+			this.rows = rows;
+			int n = cols * rows;
+			lift = new byte[n];
+			for (int k = 0; k < ESCARPMENT_STEPS.length; k++) {
+				double[] f = new double[n];
+				for (int y = 0; y < rows; y++) {
+					for (int x = 0; x < cols; x++) {
+						f[y * cols + x] = Utils.noise2(x + 33000, y + 29000, MASSIF_FREQ)
+								+ ESCARPMENT_SWELL * (Utils.noise2(x + 7000 + k * 3100, y + 40 + k * 300,
+										ESCARPMENT_WAVELENGTH[k]) - 0.5) * 2
+								+ ESCARPMENT_CHOP * (Utils.noise2(x + 9100 + k * 1700, y + 80 + k * 500, 0.05)
+										- 0.5) * 2;
+					}
+				}
+				double[] sorted = f.clone();
+				java.util.Arrays.sort(sorted);
+				double line = sorted[(int) ((1 - ESCARPMENT_STEPS[k]) * (n - 1))];
+				for (int i = 0; i < n; i++) {
+					if (f[i] >= line) {
+						lift[i] = (byte) (k + 1);
+					}
+				}
 			}
 		}
-		return lift;
+
+		private static Escarpment cached;
+		private static long cachedSeed;
+
+		static synchronized Escarpment of(int cols, int rows) {
+			long seed = Utils.getSeed();
+			if (cached == null || cached.cols != cols || cached.rows != rows || cachedSeed != seed) {
+				cached = new Escarpment(cols, rows);
+				cachedSeed = seed;
+			}
+			return cached;
+		}
 	}
 
 	/** A cliff is climbed by its length, not its area: one climb per this many
