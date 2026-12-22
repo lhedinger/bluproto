@@ -5633,6 +5633,12 @@ public final class Worlds {
 		for (int i = 0; i < n; i++) {
 			if (toLake[i] > 0 && toLake[i] <= LAKE_DRAW) {
 				h[i] -= LAKE_PULL * (LAKE_DRAW + 1 - toLake[i]) / (LAKE_DRAW + 1);
+				// And the wander fades out toward the shore: it is there to bend
+				// a river, not to lift the ground between a river and the lake it
+				// is running down to, which sent rivers past lakes they stood above.
+				int x = i % cols, y = i / cols;
+				double wander = MEANDER * (Utils.noise2(x + 3100, y + 4100, MEANDER_FREQ) - 0.5);
+				h[i] -= wander * (LAKE_DRAW + 1 - toLake[i]) / (LAKE_DRAW + 1.0);
 			}
 		}
 		// The flood: from every outlet inward, lowest first. A tile is reached
