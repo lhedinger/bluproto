@@ -3617,6 +3617,64 @@ public class SimTests {
 	}
 
 	/**
+	 * Under the v2 interface the mate reflex waits for reserves: a body with a
+	 * blank mind fertilises its womb only when its glycogen is at its lineage's
+	 * breeding line (the reproF gene). Below the line it does not. A mind that
+	 * writes mate above 0 breeds at any reserve, one that writes below 0 never
+	 * does, and a second write of the same value changes nothing.
+	 */
+	static class TheMateReflexWaitsForReserves extends Scenario {
+		private TestNPC body(World w, double x, Mind mind, double glycogenShare) {
+			Genome bud = Genome.phenotype(9, 0.0, 5, 6, Math.PI * 2, 100000);
+			bud.markers = new double[] { 0.5, 0.5, 0.5 };
+			bud.sexuality = 0.0; // buds: no partner in the question
+			TestNPC n = TestNPC.minded(x, 4.5, 0, bud, mind).withClade(Genome.Clade.SCAVENGER).withMetabolic();
+			n.grown().fattened().withGlycogen(glycogenShare * n.glycogenCapacity());
+			w.spawnEntity(n);
+			return n;
+		}
+
+		@Override
+		public void run() {
+			seed(77);
+			boolean was = TestNPC.V2_CLADES.contains(Genome.Clade.SCAVENGER);
+			TestNPC.V2_CLADES.add(Genome.Clade.SCAVENGER);
+			try {
+				World w = room(30, 10);
+				Mind blank = (sensors, act) -> { };
+				Mind once = (sensors, act) -> act[TestNPC.V_MATE] = 1;
+				Mind twice = (sensors, act) -> {
+					act[TestNPC.V_MATE] = 1;
+					act[TestNPC.V_MATE] = 1;
+				};
+				Mind never = (sensors, act) -> act[TestNPC.V_MATE] = -1;
+				TestNPC lean = body(w, 3.5, blank, 0.3);
+				TestNPC fed = body(w, 8.5, blank, 1.0);
+				TestNPC asks = body(w, 13.5, once, 0.3);
+				TestNPC asksTwice = body(w, 18.5, twice, 0.3);
+				TestNPC refuses = body(w, 23.5, never, 1.0);
+				assertTrue("the lean bodies start below their breeding line",
+						lean.getGlycogen() < lean.reproThreshold() && asks.getGlycogen() < asks.reproThreshold());
+				assertTrue("and the fed ones at or above it",
+						fed.getGlycogen() >= fed.reproThreshold() && refuses.getGlycogen() >= refuses.reproThreshold());
+				w.think();
+				tick(w, 8);
+				assertTrue("below the line the reflex does not fertilise the womb", !lean.pregnant());
+				assertTrue("at the line it does", fed.pregnant());
+				assertTrue("a mind that asks breeds at any reserve", asks.pregnant());
+				assertTrue("a mind that refuses does not breed, fed or not", !refuses.pregnant());
+				assertTrue("a second write of the same value changes nothing: both are pregnant",
+						asksTwice.pregnant());
+				assertNear("and with the same womb", asks.womb(), asksTwice.womb(), 1e-9);
+			} finally {
+				if (!was) {
+					TestNPC.V2_CLADES.remove(Genome.Clade.SCAVENGER);
+				}
+			}
+		}
+	}
+
+	/**
 	 * What a lineage eats is inherited. A scavenger's child is a scavenger, budded
 	 * or crossed — without which the niche cannot grow whatever else is true of it,
 	 * because every scavenger that ever managed to breed produced a grazer and the
@@ -24767,6 +24825,7 @@ public class SimTests {
 				new AFlyerAndAWalkerDoNotShoveEachOther(),
 				new AFloorIsSolidToTheTouch(),
 				new ScavengerYoungAreScavengers(),
+				new TheMateReflexWaitsForReserves(),
 				new AWombFillsFromTheGutOnceFertilised(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),
