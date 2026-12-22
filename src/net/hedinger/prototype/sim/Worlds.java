@@ -1102,17 +1102,27 @@ public final class Worlds {
 	 * fungus, under the high ground they are narrow and full of crystal, and
 	 * under the badlands they are sand with little to eat.
 	 *
-	 * <p>{@code open}: how much of the cave field is hollow, as a half-width
-	 * round its middle. {@code water}, {@code fungus}: the pool field above
+	 * <p>Each has its own shape (see the fields). {@code water}, {@code fungus}: the pool field above
 	 * which there is water, and fungus round it. {@code crystal}: the pool
 	 * field below which crystal stands. {@code dry}: below which, past the
 	 * crystal, the floor is sand. {@code vent}: the depth field above
 	 * which a vent opens.
 	 */
 	static final class CaveBiome {
-		final double open, water, fungus, crystal, dry, vent;
+		/** {@code base}: the half-width of the passages every cave biome shares,
+		 *  wider in soft rock and narrower in hard. {@code rooms}: hollow where its own field runs high, as chambers;
+		 *  otherwise a band round the field's middle, as winding passages.
+		 *  {@code freq}: how fast that field turns -- the size of a chamber,
+		 *  the length of a passage. {@code open}: the chamber's line, or the
+		 *  passage's half-width. */
+		final boolean rooms;
+		final double base, freq, open, water, fungus, crystal, dry, vent;
 
-		CaveBiome(double open, double water, double fungus, double crystal, double dry, double vent) {
+		CaveBiome(double base, boolean rooms, double freq, double open, double water, double fungus,
+				double crystal, double dry, double vent) {
+			this.base = base;
+			this.rooms = rooms;
+			this.freq = freq;
 			this.open = open;
 			this.water = water;
 			this.fungus = fungus;
@@ -1121,18 +1131,35 @@ public final class Worlds {
 			this.vent = vent;
 		}
 
-		/** Flooded grottoes: wide, wet, a broad damp band of fungus. */
-		static final CaveBiome GROTTO = new CaveBiome(0.15, 0.60, 0.50, 0.05, 0, 0.92);
-		/** Root hollows: the richest fungus, little crystal. */
-		static final CaveBiome HOLLOWS = new CaveBiome(0.14, 0.74, 0.55, 0.10, 0, 0.88);
+		/** Whether (x, y) is hollow. The limestone halls read the cave field
+		 *  as the caves always did; the others read a field of their own, so
+		 *  each has a shape and not only a floor. */
+		boolean hollow(int x, int y, double cave) {
+			// The shared passages first, narrower or wider by the rock, so a
+			// cave biome's own shape is reached from the rest and not sealed
+			// as a pocket no stairwell found.
+			if (Math.abs(cave - 0.52) < base) {
+				return true;
+			}
+			if (this == HALLS) {
+				return false;
+			}
+			double f = Utils.noise2(x + 2470 + (int) (freq * 10000), y + 3810, freq);
+			return rooms ? f > open : Math.abs(f - 0.5) < open;
+		}
+
+		/** Flooded grottoes: few, wide chambers, wet, a broad damp band of fungus. */
+		static final CaveBiome GROTTO = new CaveBiome(0.12, true, 0.07, 0.56, 0.60, 0.50, 0.05, 0, 0.92);
+		/** Root hollows: many small chambers, the richest fungus, little crystal. */
+		static final CaveBiome HOLLOWS = new CaveBiome(0.11, true, 0.14, 0.56, 0.74, 0.55, 0.10, 0, 0.88);
 		/** Limestone halls: the caves as they always were. */
-		static final CaveBiome HALLS = new CaveBiome(0.14, 0.72, 0.62, 0.18, 0, 0.85);
-		/** Dry galleries: little water, sand underfoot here and there. */
-		static final CaveBiome GALLERIES = new CaveBiome(0.13, 0.80, 0.72, 0.15, 0.24, 0.85);
-		/** Sand caves: sand floors, a rare pool, almost nothing to eat. */
-		static final CaveBiome SAND_CAVES = new CaveBiome(0.13, 0.88, 0.82, 0.20, 0.40, 0.82);
-		/** Crystal caverns: hard rock, narrow ways, crystal and vents. */
-		static final CaveBiome CRYSTAL_CAVERNS = new CaveBiome(0.11, 0.80, 0.72, 0.32, 0, 0.76);
+		static final CaveBiome HALLS = new CaveBiome(0.14, false, 0.11, 0.14, 0.72, 0.62, 0.18, 0, 0.85);
+		/** Dry galleries: long, narrow, winding; little water, sand here and there. */
+		static final CaveBiome GALLERIES = new CaveBiome(0.08, false, 0.05, 0.08, 0.80, 0.72, 0.15, 0.24, 0.85);
+		/** Sand caves: broad open floors of sand, a rare pool, almost nothing to eat. */
+		static final CaveBiome SAND_CAVES = new CaveBiome(0.10, true, 0.09, 0.50, 0.88, 0.82, 0.20, 0.40, 0.82);
+		/** Crystal caverns: hard rock split by narrow fissures; crystal and vents. */
+		static final CaveBiome CRYSTAL_CAVERNS = new CaveBiome(0.08, false, 0.16, 0.07, 0.80, 0.72, 0.32, 0, 0.76);
 
 		static CaveBiome under(Biome b) {
 			return b == WETLAND ? GROTTO
@@ -1451,7 +1478,7 @@ public final class Worlds {
 				Tile.TileType t;
 				if (x < 1 || y < 1 || x >= cols - 1 || y >= rows - 1) {
 					t = Tile.TileType.TYPE_WALL; // sealed edge
-				} else if (Math.abs(cave - 0.52) < cb.open) {
+				} else if (cb.hollow(x, y, cave)) {
 					// Pool cores are water; the damp ground skirting a pool grows
 					// bioluminescent fungus beds (the caves' only food); the
 					// driest stone sprouts crystal clusters and, in the odd
