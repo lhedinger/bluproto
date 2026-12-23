@@ -2259,7 +2259,7 @@ public class TestNPC extends NPC {
 				continue;
 			}
 			double d = distance(n.getX(), n.getY(), n.getZ());
-			if (d < bestD) {
+			if (d < bestD && canWalkTo(n)) {
 				bestD = d;
 				best = n;
 			}
@@ -2802,7 +2802,7 @@ public class TestNPC extends NPC {
 				continue;
 			}
 			double score = preyScore(n);
-			if (score > bar && isInLOS(n)) {
+			if (score > bar && isInLOS(n) && canWalkTo(n)) {
 				bar = score;
 				best = n;
 			}
@@ -2824,7 +2824,7 @@ public class TestNPC extends NPC {
 				continue;
 			}
 			double score = preyScore(n);
-			if (score > bar && walkableLineTo((int) n.getX(), (int) n.getY())) {
+			if (score > bar && canWalkTo(n)) {
 				bar = score;
 				best = n;
 			}
@@ -3146,6 +3146,18 @@ public class TestNPC extends NPC {
 			// its removal, or a carcass eaten out of what this mouth may take.
 			huntPick = null;
 		}
+		// A quarry is one a walk gets to: asked each tick, because both ends
+		// move. The answer also aims the chase (preyReach), round a pond when
+		// that is the way.
+		if (huntPick != null && !(tracing && huntPick == preyTarget
+				? aimAt(preyReach, seenX, seenY, false) : aimAt(preyReach, huntPick))) {
+			if (preyTarget == huntPick) {
+				preyTarget = null;
+				tracing = false;
+				seenQuarry = null;
+			}
+			huntPick = null;
+		}
 		senseFieldAndBody(s); // wider hunt/flee/kin channels, body state, obstacle whiskers
 		attentionDropped.clear();
 		limitAttention(s); // ...of which only as many as this mind can hold survive
@@ -3451,7 +3463,8 @@ public class TestNPC extends NPC {
 		}
 		if (preyD < Double.MAX_VALUE) {
 			s[AgentIO.S_PREY_PROX] = 1.0 / (1.0 + preyD);
-			s[AgentIO.S_PREY_BEARING] = wrap(Math.atan2(preyDy, preyDx) - D) / Math.PI;
+			s[AgentIO.S_PREY_BEARING] = niche().hunts() ? bearingTo(preyReach)
+					: wrap(Math.atan2(preyDy, preyDx) - D) / Math.PI;
 		} else {
 			s[AgentIO.S_PREY_PROX] = 0;
 			s[AgentIO.S_PREY_BEARING] = 0;
@@ -3540,6 +3553,7 @@ public class TestNPC extends NPC {
 				forageCol = t == null ? -1 : (int) t.getX();
 				forageRow = t == null ? -1 : (int) t.getY();
 			}
+			dropCarrionOutOfReach();
 			if (forageCol < 0) {
 				s[AgentIO.S_FORAGE_PROX] = 0;
 				s[AgentIO.S_FORAGE_BEARING] = 0;
@@ -3547,7 +3561,7 @@ public class TestNPC extends NPC {
 			}
 			double cdx = forageCol + 0.5 - X, cdy = forageRow + 0.5 - Y;
 			s[AgentIO.S_FORAGE_PROX] = 1.0 / (1.0 + len(cdx, cdy));
-			s[AgentIO.S_FORAGE_BEARING] = wrap(Math.atan2(cdy, cdx) - D) / Math.PI;
+			s[AgentIO.S_FORAGE_BEARING] = bearingTo(forageReach);
 			return;
 		}
 		// A hunter's food is a living body, so its forage channel points at the
@@ -3564,10 +3578,11 @@ public class TestNPC extends NPC {
 		// to quarry only when no carcass is in scent -- see scavengesAsCub.
 		if (scavengesAsCub()) {
 			scanCarrion();
+			dropCarrionOutOfReach();
 			if (forageCol >= 0) {
 				double cdx = forageCol + 0.5 - X, cdy = forageRow + 0.5 - Y;
 				s[AgentIO.S_FORAGE_PROX] = 1.0 / (1.0 + len(cdx, cdy));
-				s[AgentIO.S_FORAGE_BEARING] = wrap(Math.atan2(cdy, cdx) - D) / Math.PI;
+				s[AgentIO.S_FORAGE_BEARING] = bearingTo(forageReach);
 				return;
 			}
 		}
@@ -3580,7 +3595,7 @@ public class TestNPC extends NPC {
 			}
 			double qdx = quarryX(quarry) - X, qdy = quarryY(quarry) - Y;
 			s[AgentIO.S_FORAGE_PROX] = 1.0 / (1.0 + len(qdx, qdy));
-			s[AgentIO.S_FORAGE_BEARING] = wrap(Math.atan2(qdy, qdx) - D) / Math.PI;
+			s[AgentIO.S_FORAGE_BEARING] = bearingTo(preyReach); // aimed in senseInto
 			return;
 		}
 		// A parasite's food is a bigger living body, so its forage channel points
@@ -3595,9 +3610,16 @@ public class TestNPC extends NPC {
 				s[AgentIO.S_FORAGE_BEARING] = 0;
 				return;
 			}
+			if (host != getAttachTarget() && !aimAt(forageReach, host)) {
+				heldHost = null; // no walk gets to it any more
+				s[AgentIO.S_FORAGE_PROX] = 0;
+				s[AgentIO.S_FORAGE_BEARING] = 0;
+				return;
+			}
 			double hdx = host.getX() - X, hdy = host.getY() - Y;
 			s[AgentIO.S_FORAGE_PROX] = 1.0 / (1.0 + len(hdx, hdy));
-			s[AgentIO.S_FORAGE_BEARING] = wrap(Math.atan2(hdy, hdx) - D) / Math.PI;
+			s[AgentIO.S_FORAGE_BEARING] = host == getAttachTarget()
+					? wrap(Math.atan2(hdy, hdx) - D) / Math.PI : bearingTo(forageReach);
 			return;
 		}
 		// The sweep is dear (every tile within range), so its reasons to run
@@ -3605,12 +3627,19 @@ public class TestNPC extends NPC {
 		// no longer matching -- are heard on sense ticks only: a mind that
 		// flickers between wants no longer sweeps the map every tick.
 		boolean due = forageScanAt == Long.MIN_VALUE // never scanned: answer this tick
+				|| reachDeferred // the last scan was left short by a spent flood
 				|| net.hedinger.prototype.engine.Scan.due(now, getID(), FORAGE_SCAN_PERIOD) // staggered by id
 				|| ((sensedThisTick || mind == null) && (tileWanted != tileScanned // the mind asked for different ground
 						|| (forageCol >= 0 && tileScoreAt(forageCol, forageRow, now) <= 0))); // no longer matches
 		tileScanned = tileWanted;
 		if (due) {
+			reachDeferred = false;
 			scanForage(now);
+		}
+		if (forageCol >= 0 && !aimAt(forageReach, forageCol + 0.5, forageRow + 0.5, true)) {
+			forageCol = -1; // no walk gets there any more: dropped, and looked for again
+			forageRow = -1;
+			forageScanAt = Long.MIN_VALUE;
 		}
 		if (forageCol < 0) {
 			s[AgentIO.S_FORAGE_PROX] = 0;
@@ -3619,7 +3648,12 @@ public class TestNPC extends NPC {
 		}
 		double dx = forageCol + 0.5 - X, dy = forageRow + 0.5 - Y;
 		s[AgentIO.S_FORAGE_PROX] = 1.0 / (1.0 + len(dx, dy));
-		s[AgentIO.S_FORAGE_BEARING] = wrap(Math.atan2(dy, dx) - D) / Math.PI;
+		s[AgentIO.S_FORAGE_BEARING] = bearingTo(forageReach);
+	}
+
+	/** The bearing sensor's value for the point {@code reach} says to walk at. */
+	private double bearingTo(Reach reach) {
+		return wrap(Math.atan2(reach.y - Y, reach.x - X) - D) / Math.PI;
 	}
 
 	/**
@@ -3716,7 +3750,7 @@ public class TestNPC extends NPC {
 			double score = carrionScore(n);
 			// Same reachability rule as the grazer's forage: a carcass on the far
 			// side of rock is not a meal, it is a wall to press against.
-			if (score > bestScore && walkableLineTo((int) n.getX(), (int) n.getY())) {
+			if (score > bestScore && canWalkTo(n)) {
 				bestScore = score;
 				best = n;
 			}
@@ -3761,6 +3795,24 @@ public class TestNPC extends NPC {
 	 * handled here by dropping a target that has gone rather than by re-deciding
 	 * every tick.
 	 */
+	/** Lets go of a held carcass no walk gets to, and aims the forage walk at
+	 *  the one that is kept. Each tick: a carcass does not move, and the body
+	 *  does. */
+	private void dropCarrionOutOfReach() {
+		NPC t = carrionTarget;
+		if (forageCol < 0 || t == null) {
+			return;
+		}
+		if (atHand(t)) {
+			forageReach.x = forageCol + 0.5; // in reach with no walk; the channel
+			forageReach.y = forageRow + 0.5; // reads the tile's centre, as before
+		} else if (!aimAt(forageReach, forageCol + 0.5, forageRow + 0.5, false)) {
+			carrionTarget = null;
+			forageCol = -1;
+			forageRow = -1;
+		}
+	}
+
 	private NPC heldCarrion() {
 		NPC t = carrionTarget;
 		if (t == null) {
@@ -3777,35 +3829,40 @@ public class TestNPC extends NPC {
 	private NPC carrionTarget = null;
 
 	/**
-	 * Whether this body could actually walk to the centre of tile
-	 * {@code (tx, ty)} in a straight line from where it stands.
+	 * Whether this body could walk to the centre of tile {@code (tx, ty)} in a
+	 * straight line from where it stands: a flyer through open air, a body on
+	 * foot over ground, so its line also stops at water, magma and a hole.
 	 *
-	 * <p>A straight line is exactly the right question, because a straight line is
-	 * exactly what the body will do: {@code A_SEEK} steers at a bearing and walks
-	 * it, with no pathfinding anywhere in the loop. So a target chosen without this
-	 * check is a target the creature will walk INTO A WALL trying to reach --
-	 * measured underground, a minded forager picking a patch six tiles away through
-	 * rock, then pressing against the stone at quarter throttle until it starved.
-	 * The engine has a real {@code findPath}, but asking it here would answer a
-	 * question the body cannot act on: it has no way to follow a path around a
-	 * corner, so "reachable by some route" would still strand it.
+	 * <p>A straight line is the first question, because a straight line is what
+	 * the body does: {@code A_SEEK} steers at a bearing and walks it. A target
+	 * chosen without this check is one the creature walks INTO A WALL trying to
+	 * reach -- measured underground, a minded forager picking a patch six tiles
+	 * away through rock, then pressing against the stone at quarter throttle
+	 * until it starved. When the line fails the flood is asked ({@link #walkTo},
+	 * {@link #aimAt}), which also says which way to walk.
 	 *
 	 * <p>Walks the segment in half-tile steps -- short enough that no step skips
 	 * over a wall, since {@link net.hedinger.prototype.engine.Entity#MAX_STEP} is
 	 * itself half a tile -- and requires every one of them to be a legal move from
 	 * the last. Pure tile reads, no allocation.
 	 */
-	private boolean walkableLineTo(int tx, int ty) {
-		return lineTo(tx, ty, false);
-	}
-
-	/** {@link #walkableLineTo} for a body on foot: the line also stops at water,
-	 *  magma and a hole. */
 	private boolean groundLineTo(int tx, int ty) {
-		return lineTo(tx, ty, !isFlying());
+		return lineTo(tx, ty, !isFlying(), false);
 	}
 
-	private boolean lineTo(int tx, int ty, boolean onFoot) {
+	/** Whether this body cannot stand on tile {@code (tx, ty)}: rock, or for
+	 *  one on foot water, magma or a hole. A walk to such a tile -- water a
+	 *  mind asked to find -- ends at its edge, and that is arrival. A walk to
+	 *  a body is not asked this way: a bird over a pond is out of reach. */
+	private boolean reachedAtItsEdge(int tx, int ty) {
+		if (!getWorld().isValid(tx, ty, getLvl())) {
+			return false;
+		}
+		net.hedinger.prototype.engine.Tile t = getWorld().getTile(tx, ty, getLvl());
+		return t.isSolid() || (!isFlying() && t.stopsWalker());
+	}
+
+	private boolean lineTo(int tx, int ty, boolean onFoot, boolean toEdge) {
 		double gx = tx + 0.5, gy = ty + 0.5;
 		double dx = gx - X, dy = gy - Y;
 		double dist = len(dx, dy);
@@ -3814,9 +3871,13 @@ public class TestNPC extends NPC {
 		}
 		int steps = (int) Math.ceil(dist / 0.5);
 		double px = X, py = Y;
+		boolean edge = toEdge && reachedAtItsEdge(tx, ty);
 		for (int i = 1; i <= steps; i++) {
 			double f = i / (double) steps;
 			double nx = X + dx * f, ny = Y + dy * f;
+			if (edge && (int) nx == tx && (int) ny == ty) {
+				return true; // at the edge of a tile it cannot stand on: there
+			}
 			if (!getWorld().isConnectedSpace(px, py, Z, nx, ny, Z)) {
 				return false;
 			}
@@ -3824,14 +3885,163 @@ public class TestNPC extends NPC {
 			// is the flyer's, and a walker stops at the bank: the same two the
 			// unstick reflex counts as terrain in the way (terrainBlockedAhead).
 			net.hedinger.prototype.engine.Tile over = getWorld().getTile(nx, ny, Z);
-			if (onFoot && over != null && (over.blocksWalkers()
-					|| over.getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_HOLE)) {
+			if (onFoot && over != null && over.stopsWalker()) {
 				return false;
 			}
 			px = nx;
 			py = ny;
 		}
 		return true;
+	}
+
+	// ---- reach: the walk to a target -----------------------------------------
+	//
+	// A target is something a walk gets to, or it is no target. A straight walk
+	// is asked first (groundLineTo), and only when that fails the flood
+	// (ReachFlood): a target past a pond is kept when a walk round the pond
+	// gets there, and the body is steered round by the flood's tiles; a target
+	// no walk reaches is not picked, and one already held is dropped. The same
+	// for each thing a body walks to: quarry, carcass, host, ground, mate. Before
+	// this a hunter stood at a bank and watched a grazer on the far side until
+	// it was winded, and a grazer walked at grass across the water.
+
+	/** What a body knows of the walk to the one target of a channel: asked
+	 *  again when it or the target changes tile, and every
+	 *  {@link #REACH_RECHECK} ticks in between. */
+	private static final class Reach {
+		static final byte NONE = 0, DIRECT = 1, ROUTED = 2, BLOCKED = 3;
+		byte state = NONE;
+		int fromC, fromR, toC, toR, lvl;
+		long at;
+		/** Where to walk now: the target, or the corner of the route to turn at. */
+		double x, y;
+	}
+
+	/** How long an answer about a walk stands with both ends on their tiles. */
+	@Unit("ticks")
+	static final int REACH_RECHECK = 8;
+
+	/** The walk to this body's quarry, the walk to its forage (a carcass, a
+	 *  host, a tile of ground) and the walk to its mate. One each, because a
+	 *  body holds one of each at a time: a cub a carcass and a quarry. */
+	private final Reach preyReach = new Reach(), forageReach = new Reach(), mateReach = new Reach();
+
+	/**
+	 * The length in tiles of the walk from here to tile {@code (tx, ty)}:
+	 * {@code dist} when a straight walk gets there, the flood's steps when one
+	 * round what is in the way does, and {@code NaN} when none does within
+	 * {@code maxSteps} (or the flood is spent for this tick, and the next scan
+	 * asks again). For a scan: one flood serves each candidate it asks about.
+	 */
+	private double walkTo(int tx, int ty, double dist, int maxSteps, boolean toEdge) {
+		if (lineTo(tx, ty, !isFlying(), toEdge)) {
+			return dist;
+		}
+		int steps = getWorld().reach().steps((int) X, (int) Y, getLvl(), isFlying(), tx, ty, maxSteps, toEdge);
+		if (steps == net.hedinger.prototype.engine.ReachFlood.DEFERRED) {
+			reachDeferred = true;
+		}
+		return steps < 0 ? Double.NaN : Math.max(dist, steps);
+	}
+
+	/** Whether a walk gets from here to where {@code n} stands, or none is
+	 *  needed: it is {@link #atHand}. */
+	private boolean canWalkTo(NPC n) {
+		return atHand(n) || !Double.isNaN(walkTo((int) n.getX(), (int) n.getY(), 0, Integer.MAX_VALUE, false));
+	}
+
+	/**
+	 * Whether {@code n} is near enough to bite, eat off or mate with from
+	 * here: the two bodies' half widths and the longest of the three reaches.
+	 * A body is a tile or more across, so one at a bank is in reach of one
+	 * across a stream a tile wide, and it needs no walk to get there.
+	 */
+	private boolean atHand(NPC n) {
+		return n.getLvl() == getLvl() && distance(n.getX(), n.getY(), n.getZ()) <= (getSize() + n.getSize()) / 2.0
+				+ Math.max(ATTACK_REACH, Math.max(CARRION_REACH, MATE_REACH));
+	}
+
+	/** {@link #aimAt} a body: at hand is in reach with no walk to ask about. */
+	private boolean aimAt(Reach reach, NPC n) {
+		if (atHand(n)) {
+			reach.x = n.getX();
+			reach.y = n.getY();
+			return true;
+		}
+		return aimAt(reach, n.getX(), n.getY(), false);
+	}
+
+	/** A scan was left short by a spent flood and runs again on the next tick. */
+	private boolean reachDeferred = false;
+
+	/**
+	 * Points {@code reach} at {@code (tx, ty)} and says whether a walk gets
+	 * there. After a true, {@code reach.x, reach.y} is where to walk now: the
+	 * point itself, or the furthest tile of the route that a straight walk
+	 * reaches from here.
+	 */
+	private boolean aimAt(Reach reach, double tx, double ty, boolean toEdge) {
+		int tc = (int) tx, tr = (int) ty, c = (int) X, r = (int) Y, l = getLvl();
+		long now = getWorld().getTick();
+		boolean same = reach.state != Reach.NONE && tc == reach.toC && tr == reach.toR && c == reach.fromC
+				&& r == reach.fromR && l == reach.lvl;
+		if (!same || (reach.state != Reach.BLOCKED && now - reach.at >= REACH_RECHECK)) {
+			plan(reach, tc, tr, c, r, l, now, toEdge);
+		}
+		if (reach.state == Reach.BLOCKED) {
+			return false;
+		}
+		if (reach.state != Reach.ROUTED) {
+			reach.x = tx; // the point, not its tile's centre
+			reach.y = ty;
+		}
+		return true;
+	}
+
+	private void plan(Reach reach, int tc, int tr, int c, int r, int l, long now, boolean toEdge) {
+		boolean sameTarget = reach.state != Reach.NONE && tc == reach.toC && tr == reach.toR && l == reach.lvl;
+		if (lineTo(tc, tr, !isFlying(), toEdge)) {
+			reach.state = Reach.DIRECT;
+		} else {
+			net.hedinger.prototype.engine.ReachFlood flood = getWorld().reach();
+			int steps = flood.steps(c, r, l, isFlying(), tc, tr, Integer.MAX_VALUE, toEdge);
+			if (steps == net.hedinger.prototype.engine.ReachFlood.DEFERRED) {
+				// Not answered this tick. Walk on as before -- to the corner
+				// already held for this target, else straight -- and ask again
+				// on the next tick: the keys are left stale on purpose.
+				if (!(sameTarget && reach.state == Reach.ROUTED)) {
+					reach.state = Reach.NONE;
+				}
+				return;
+			}
+			int n = steps < 0 ? 0 : flood.route();
+			if (n == 1) {
+				reach.state = Reach.DIRECT; // beside a tile it cannot stand on: there
+			} else if (n < 2) {
+				reach.state = Reach.BLOCKED;
+			} else {
+				// The furthest tile of the route a straight walk reaches. Tile 1
+				// is the next one over, which a straight walk always reaches;
+				// further ones are tried at doubling strides, and the next plan,
+				// a tile on, looks again.
+				int turn = 1;
+				for (int i = 2; i < n; i *= 2) {
+					if (!groundLineTo(flood.routeCol(i), flood.routeRow(i))) {
+						break;
+					}
+					turn = i;
+				}
+				reach.state = Reach.ROUTED;
+				reach.x = flood.routeCol(turn) + 0.5;
+				reach.y = flood.routeRow(turn) + 0.5;
+			}
+		}
+		reach.fromC = c;
+		reach.fromR = r;
+		reach.toC = tc;
+		reach.toR = tr;
+		reach.lvl = l;
+		reach.at = now;
 	}
 
 	private void scanForage(long now) {
@@ -3864,11 +4074,18 @@ public class TestNPC extends NPC {
 				double score = prize(q, dist);
 				// Reachability is checked ONLY for a tile that would take the lead,
 				// not for every candidate: the ray is the expensive part and the
-				// running maximum improves a handful of times per scan.
-				if (score > best && walkableLineTo(tx, ty)) {
-					best = score;
-					forageCol = tx;
-					forageRow = ty;
+				// running maximum improves a handful of times per scan. A tile
+				// round a corner is scored by the walk to it, not the straight
+				// line, and the flood is told how long a walk still takes the
+				// lead, so it looks no further than that.
+				if (score > best) {
+					int worth = best <= 0 ? Integer.MAX_VALUE : (int) Math.floor(prize(q, 0) / best - 1);
+					double walk = walkTo(tx, ty, dist, worth, true);
+					if (!Double.isNaN(walk) && (walk == dist || prize(q, walk) > best)) {
+						best = walk == dist ? score : prize(q, walk);
+						forageCol = tx;
+						forageRow = ty;
+					}
 				}
 			}
 		}
@@ -4044,7 +4261,8 @@ public class TestNPC extends NPC {
 	 */
 	private NPC nearestMate() {
 		for (NPC n : targets.values()) { // what the pass saw, nearest first
-			if (n == this || n.isDead() || n.isRemoved() || n instanceof Item || !canMateWith(n)) {
+			if (n == this || n.isDead() || n.isRemoved() || n instanceof Item || !canMateWith(n)
+					|| !canWalkTo(n)) { // a partner across the water is no partner
 				continue;
 			}
 			return n;
@@ -4118,8 +4336,11 @@ public class TestNPC extends NPC {
 		if (distance(p.getX(), p.getY(), p.getZ()) <= reach) {
 			matingWith = p; // in reach: the exchange starts next tick
 			matingTicks = 0;
+		} else if (!aimAt(mateReach, p)) {
+			heldMate = null; // no walk gets to it any more: the next pass looks again
+			return AgentIO.INTENT_INVALID;
 		} else {
-			mateSteer = wrap(Math.atan2(p.getY() - Y, p.getX() - X) - D);
+			mateSteer = wrap(Math.atan2(mateReach.y - Y, mateReach.x - X) - D);
 		}
 		return AgentIO.INTENT_PENDING;
 	}

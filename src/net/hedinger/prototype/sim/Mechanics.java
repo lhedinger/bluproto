@@ -1267,6 +1267,11 @@ public final class Mechanics {
 				row("Chase limit", "glycogen above " + pct(NPC.EXHAUSTION), "of the store",
 						"A hunter keeps its quarry until it is exhausted. Below the floor it wants "
 						+ "no living body, and a carcass still. No gene sets a time."),
+				row("Reach", num(net.hedinger.prototype.engine.ReachFlood.RANGE), "tiles",
+						"A target is one a walk gets to: quarry, carcass, host, ground or mate. A straight "
+						+ "walk is tried first. When water, a hole or rock is in the way, the body "
+						+ "looks for a walk round it inside this distance and follows it. A target "
+						+ "with no such walk is not picked, and a held one is dropped."),
 				row("Mate reach", num(Genome.MATE_REACH) + " ÷ (1 + 2 × xenophobia)", "colour distance",
 						"How close a partner's colour must be, both ways, for courtship. Drifted "
 						+ "colours stop clearing it, and that is what makes species."),
