@@ -3675,6 +3675,104 @@ public class SimTests {
 	}
 
 	/**
+	 * Two faults of the hunt reflex, each seen on the live world and measured
+	 * on seeds 7 and 3, with a blank mind under the v2 interface.
+	 *
+	 * <p>A hunter at its carcass stands. The steer aimed at the food under its
+	 * feet, a bearing that is noise, and the body turned as far as a tick
+	 * allows on every tick.
+	 *
+	 * <p>A held quarry one step into cover is not lost. Sight is tile to tile
+	 * and a body in a thicket is seen only from that tile, so the hunter at its
+	 * heels lost it, and stood within arrival distance of the last-seen spot
+	 * already: of chases that ended with the quarry alive and patience left,
+	 * 74-96% ended with it under 1.5 tiles away.
+	 */
+	static class TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength extends Scenario {
+		private TestNPC hunter(World w, double x, double y, double greed) {
+			Genome hg = new Genome();
+			hg.size = 8;
+			hg.speed = 0.06;
+			hg.greed = greed;
+			hg.patience = Genome.PATIENCE_MAX;
+			hg.brain = new net.hedinger.prototype.entities.Brain(new int[16][4]); // blank: reflexes only
+			TestNPC h = TestNPC.mindedPredator(x, y, 0, hg).grown().withHunger(0.6).withReproCooldown(100_000_000);
+			w.spawnEntity(h);
+			return h;
+		}
+
+		private World bare(int cols, int rows) {
+			World w = room(cols, rows);
+			for (int x = 1; x < cols - 1; x++) {
+				for (int y = 1; y < rows - 1; y++) {
+					w.getTile(x, y, 0).setFertility(0.0);
+				}
+			}
+			return w;
+		}
+
+		private void standsAtItsCarcass() {
+			seed(301);
+			World w = bare(16, 9);
+			Genome mg = new Genome();
+			mg.size = 8;
+			mg.speed = 0;
+			TestNPC meal = TestNPC.grazer(6.5, 4.5, 0, mg).grown();
+			w.spawnEntity(meal);
+			tick(w, 1);
+			meal.kill();
+			// The greediest founder: its appetite never closes, so it stays on the
+			// meal, eating as the gut makes room, where the reference greed rests.
+			TestNPC h = hunter(w, 3.5, 4.5, Genome.GREED_MAX);
+			double before = h.totalSwallowed();
+			tick(w, 200); // the walk there and the first mouthfuls
+			assertGreater("the hunter reached its carcass and ate", h.totalSwallowed(), before);
+			assertGreater("with meat still on the body", meal.freshMeat(), 0.0);
+			double turned = 0, x0 = h.getX(), y0 = h.getY(), d = h.getDirection();
+			for (int t = 0; t < 300; t++) {
+				tick(w, 1);
+				turned += Math.abs(Math.atan2(Math.sin(h.getDirection() - d), Math.cos(h.getDirection() - d)));
+				d = h.getDirection();
+			}
+			assertLess("at its meal it does not turn on the spot (radians in 300 ticks)", turned, 1.0);
+			assertLess("and it stays there", Math.hypot(h.getX() - x0, h.getY() - y0), 0.5);
+		}
+
+		private void keepsQuarryOneStepIntoCover() {
+			seed(302);
+			World w = bare(20, 9);
+			TestNPC h = hunter(w, 3.5, 4.5, 1.0);
+			TestNPC prey = TestNPC.inert(10.5, 4.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			int t = 0;
+			while (t < 400 && Math.hypot(prey.getX() - h.getX(), prey.getY() - h.getY()) > 1.3) {
+				tick(w, 1);
+				t++;
+			}
+			assertLess("the hunter ran its quarry down to arm's length", t, 400);
+			assertEquals("and had not bitten it yet", 100, (int) prey.getHealth());
+			w.setTile(10, 4, 0, Tile.TileType.TYPE_COVER); // the quarry is in a thicket now
+			tick(w, 120);
+			assertLess("cover at arm's length does not end the chase: the quarry is bitten",
+					prey.getHealth(), 100);
+		}
+
+		@Override
+		public void run() {
+			boolean was = TestNPC.V2_CLADES.contains(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			try {
+				standsAtItsCarcass();
+				keepsQuarryOneStepIntoCover();
+			} finally {
+				if (!was) {
+					TestNPC.V2_CLADES.remove(Genome.Clade.PREDATOR);
+				}
+			}
+		}
+	}
+
+	/**
 	 * What a lineage eats is inherited. A scavenger's child is a scavenger, budded
 	 * or crossed — without which the niche cannot grow whatever else is true of it,
 	 * because every scavenger that ever managed to breed produced a grazer and the
@@ -24865,6 +24963,7 @@ public class SimTests {
 				new AFloorIsSolidToTheTouch(),
 				new ScavengerYoungAreScavengers(),
 				new TheMateReflexWaitsForReserves(),
+				new TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength(),
 				new AWombFillsFromTheGutOnceFertilised(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),
