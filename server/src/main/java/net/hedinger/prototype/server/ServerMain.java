@@ -679,7 +679,7 @@ public final class ServerMain {
 					"data", java.util.Base64.getEncoder().encodeToString(c)));
 		});
 
-		// The surface biome under each tile (index into names, plus one; 0 none),
+		// The biome under each tile of a level (index into names, plus one; 0 none),
 		// for the viewer's readout of where it is looking. Static per level.
 		app.get("/api/world/biomes/{z}", ctx -> {
 			byte[] c = host.biomes(Integer.parseInt(ctx.pathParam("z")));
