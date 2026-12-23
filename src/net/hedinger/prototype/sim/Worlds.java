@@ -2758,6 +2758,7 @@ public final class Worlds {
 			return null; // un-carved: no way out through the rock
 		}
 		punchDoors(w, CAVE_Z, x0, y0, W, H);
+		w.addPlace(sectorName(HALLS), CAVE_Z, x0, y0, x0 + W - 1, y0 + H - 1);
 
 		// Furnishing: the stack the loader marshals to, on the marshalling
 		// deck; the vault's cache, and the hazard standing guard over it.
@@ -2775,7 +2776,9 @@ public final class Worlds {
 
 		// The floor below, joined to this one by every stairwell the two plans
 		// can agree on.
-		sinkWorks(w, cols, rows, x0, y0, W, H);
+		if (sinkWorks(w, cols, rows, x0, y0, W, H)) {
+			w.addPlace(sectorName(WORKS), DEEP_Z, x0, y0, x0 + W - 1, y0 + H - 1);
+		}
 
 		// The campus: three sectors packed against the halls and against each
 		// other, sharing walls where they can and standing off a corridor's
@@ -2796,6 +2799,19 @@ public final class Worlds {
 		layLine(w, cols, rows, CAVE_Z, pt[0], pt[1], outliers(
 				new Leg(Tile.dirDx(d), Tile.dirDy(d), BIODOME, null), spilt));
 		return site;
+	}
+
+	/** What the viewer calls a building, by the plan it was stamped from. */
+	static String sectorName(String[] plan) {
+		return plan == HALLS ? "research halls"
+				: plan == WORKS ? "reactor complex"
+				: plan == COOLANT ? "coolant reserve"
+				: plan == ADMIN ? "administration"
+				: plan == WAREHOUSE ? "freight warehouse"
+				: plan == BIODOME ? "biodome"
+				: plan == MINEHEAD ? "mine head"
+				: plan == LAMBDA_LOWER || plan == LAMBDA_UPPER ? "gate complex"
+				: "facility";
 	}
 
 	/** The facility's shell, both floors: the plans' interior plus one. */
@@ -3699,6 +3715,7 @@ public final class Worlds {
 		int[] box = stopBox(ex, ey, leg, leg.stop);
 		int x0 = box[0], y0 = box[1], sw = box[2], sh = box[3];
 		stampPlan(w, z, x0, y0, oriented(leg.stop, leg), true);
+		w.addPlace(sectorName(leg.stop), z, x0, y0, x0 + sw - 1, y0 + sh - 1);
 		// The two portals, on the walls the track runs through.
 		if (leg.dx != 0) {
 			setBare(w, x0, ey, z, Tile.TileType.TYPE_RAIL);
@@ -3719,6 +3736,8 @@ public final class Worlds {
 						setBare(w, x, y, z + 1, Tile.TileType.TYPE_WALL);
 					}
 				}
+			} else {
+				w.addPlace(sectorName(above), z + 1, x0, y0, x0 + sw - 1, y0 + sh - 1);
 			}
 		}
 		if (leg.dx != 0) {

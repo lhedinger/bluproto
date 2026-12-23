@@ -693,6 +693,12 @@ public final class ServerMain {
 					"data", java.util.Base64.getEncoder().encodeToString(c)));
 		});
 
+		// The named buildings of a level, [name, x0, y0, x1, y1] a row (ends
+		// included), for the viewer's readout. Static, fetched once per level.
+		app.get("/api/world/places/{z}", ctx -> {
+			ctx.json(Map.of("places", host.places(Integer.parseInt(ctx.pathParam("z")))));
+		});
+
 		// The trees and big shrubs of a level, [kind, gx, gy, layout, mirror] a
 		// row. Static, fetched once per level like the flow.
 		app.get("/api/world/flora/{z}", ctx -> {
