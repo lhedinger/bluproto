@@ -841,6 +841,12 @@ public class Tile {
 		return isWater() || type == TileType.TYPE_MAGMA;
 	}
 
+	/** What ends a walk at this tile's edge: {@link #blocksWalkers}, and a hole.
+	 *  The one ground rule of the straight-line test and of {@link ReachFlood}. */
+	public boolean stopsWalker() {
+		return blocksWalkers() || type == TileType.TYPE_HOLE;
+	}
+
 	public boolean isFlyable() {
 		return type.isOpen();
 	}

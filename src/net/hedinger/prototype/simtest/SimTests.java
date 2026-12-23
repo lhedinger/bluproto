@@ -3834,6 +3834,262 @@ public class SimTests {
 	}
 
 	/**
+	 * A target is something a walk gets to. A body asks a straight walk first,
+	 * and when water, a hole or rock is in the way it asks the flood
+	 * ({@link net.hedinger.prototype.engine.ReachFlood}): a target round a pond
+	 * is kept and the body walks round, and one on an island is not picked.
+	 * The same rule for each thing a body walks to: a hunter and its quarry, a
+	 * grazer and its grass, a scavenger and its carcass, a body and its mate.
+	 *
+	 * <p>Before this a hunter held a quarry it saw across water and stood at
+	 * the bank until it was winded, and a grazer picked grass across water and
+	 * walked at the bank.
+	 */
+	static class ATargetNoWalkReachesIsDropped extends TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength {
+		/** A room with a pond two tiles wide down its middle, open ground above
+		 *  and below it. */
+		World pond() {
+			World w = bare(24, 13);
+			for (int x = 10; x <= 11; x++) {
+				for (int y = 3; y <= 9; y++) {
+					w.setTile(x, y, 0, Tile.TileType.TYPE_WATER);
+				}
+			}
+			return w;
+		}
+
+		/** Water on the eight tiles round {@code (cx, cy)}: an island of one tile. */
+		void moat(World w, int cx, int cy) {
+			for (int x = cx - 1; x <= cx + 1; x++) {
+				for (int y = cy - 1; y <= cy + 1; y++) {
+					if (x != cx || y != cy) {
+						w.setTile(x, y, 0, Tile.TileType.TYPE_WATER);
+					}
+				}
+			}
+		}
+
+		boolean wet(World w, TestNPC n) {
+			return w.getTile((int) n.getX(), (int) n.getY(), 0).isWater();
+		}
+
+		TestNPC grazer(World w, double x, double y) {
+			Genome g = new Genome();
+			g.size = 6;
+			g.speed = 0.05;
+			g.losRange = 12;
+			g.brain = new net.hedinger.prototype.entities.Brain(new int[16][4]); // blank: reflexes only
+			TestNPC n = TestNPC.mindedForager(x, y, 0, g).grown().withHunger(0.9).withHydration(1.0)
+					.withReproCooldown(100_000_000);
+			w.spawnEntity(n);
+			return n;
+		}
+
+		private void theFloodCountsTheWalk() {
+			seed(310);
+			World w = pond();
+			net.hedinger.prototype.engine.ReachFlood f = w.reach();
+			int far = Integer.MAX_VALUE;
+			// Up three rows to clear the pond, nine columns over, three rows down.
+			assertEquals("a walk round the pond is counted in steps", 15, f.steps(5, 5, 0, false, 14, 5, far, false));
+			int n = f.route();
+			assertEquals("the route holds each tile of it, both ends in", 16, n);
+			assertEquals("from where the body stands", 5, f.routeCol(0));
+			assertEquals("to the target", 14, f.routeCol(n - 1));
+			for (int i = 0; i < n; i++) {
+				assertTrue("and no tile of it is water", !(w.getTile(f.routeCol(i), f.routeRow(i), 0).isWater()));
+			}
+			assertEquals("a flyer goes straight over", 9, f.steps(5, 5, 0, true, 14, 5, far, false));
+			assertEquals("a walk longer than it is worth is no walk",
+					net.hedinger.prototype.engine.ReachFlood.UNREACHABLE, f.steps(5, 6, 0, false, 14, 6, 10, false));
+			assertEquals("and the same flood goes on when more is asked", 17, f.steps(5, 6, 0, false, 14, 6, far, false));
+			moat(w, 17, 6);
+			assertEquals("no walk gets to an island", net.hedinger.prototype.engine.ReachFlood.UNREACHABLE,
+					f.steps(5, 7, 0, false, 17, 6, far, false));
+			assertEquals("a flyer lands on it", 13, f.steps(5, 7, 0, true, 17, 6, far, false));
+			assertEquals("a pond tile is not walked onto", net.hedinger.prototype.engine.ReachFlood.UNREACHABLE,
+					f.steps(5, 5, 0, false, 10, 5, far, false));
+			assertEquals("and is reached at its edge when the edge is what was asked", 4,
+					f.steps(5, 5, 0, false, 10, 5, far, true));
+			int was = net.hedinger.prototype.engine.ReachFlood.TILES_PER_TICK;
+			net.hedinger.prototype.engine.ReachFlood.TILES_PER_TICK = 0;
+			try {
+				assertEquals("with this tick's share spent the question waits",
+						net.hedinger.prototype.engine.ReachFlood.DEFERRED, f.steps(5, 8, 0, false, 14, 8, far, false));
+			} finally {
+				net.hedinger.prototype.engine.ReachFlood.TILES_PER_TICK = was;
+			}
+			assertEquals("and is answered when asked again", 13, f.steps(5, 8, 0, false, 14, 8, far, false));
+		}
+
+		private void aHunterRunsRoundThePond() {
+			seed(311);
+			World w = pond();
+			TestNPC h = hunter(w, 6.5, 6.5, 1.0);
+			TestNPC prey = TestNPC.inert(14.5, 6.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			int t = 0;
+			boolean swam = false;
+			while (t < 900 && prey.getHealth() >= 100) {
+				tick(w, 1);
+				swam |= wet(w, h);
+				t++;
+			}
+			assertLess("the hunter ran round the pond and bit the quarry on the far bank (ticks)", t, 900);
+			assertTrue("and did not go through the water", !(swam));
+		}
+
+		private void aHunterWaitsItsTurnForTheFlood() {
+			seed(312);
+			World w = pond();
+			TestNPC h = hunter(w, 6.5, 6.5, 1.0);
+			TestNPC prey = TestNPC.inert(14.5, 6.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			int was = net.hedinger.prototype.engine.ReachFlood.TILES_PER_TICK;
+			net.hedinger.prototype.engine.ReachFlood.TILES_PER_TICK = 0;
+			try {
+				tick(w, 40);
+				assertGreater("with no share of the flood the question is put off", w.reach().deferred, 0);
+				assertNear("and a quarry not yet known to be in reach is not taken up", 0.0, h.sensorSnapshot()[AgentIO.S_PREY_PROX], 0.0);
+			} finally {
+				net.hedinger.prototype.engine.ReachFlood.TILES_PER_TICK = was;
+			}
+			int t = 0;
+			while (t < 900 && prey.getHealth() >= 100) {
+				tick(w, 1);
+				t++;
+			}
+			assertLess("on a later tick it is answered and the hunt goes on (ticks)", t, 900);
+		}
+
+		private void aHunterLeavesQuarryOnAnIsland() {
+			seed(313);
+			World w = bare(24, 13);
+			moat(w, 16, 6);
+			TestNPC h = hunter(w, 8.5, 6.5, 1.0);
+			TestNPC prey = TestNPC.inert(16.5, 6.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			tick(w, 8);
+			double held = 0;
+			for (int t = 0; t < 300; t++) {
+				tick(w, 1);
+				held = Math.max(held, h.sensorSnapshot()[AgentIO.S_PREY_PROX]);
+				held = Math.max(held, h.sensorSnapshot()[AgentIO.S_FORAGE_PROX]);
+			}
+			assertNear("a quarry no walk gets to is never taken up", 0.0, held, 0.0);
+			assertGreater("the flood was asked", w.reach().floods, 0);
+		}
+
+		private void aGrazerWalksRoundThePondToGrass() {
+			seed(314);
+			World w = pond();
+			w.getTile(15, 6, 0).setFertility(1.0); // the one tile of grass, on the far bank
+			tick(w, 1);
+			TestNPC g = grazer(w, 6.5, 6.5);
+			double grass = w.getTile(15, 6, 0).getVegetation(w.getTick());
+			assertGreater("there is grass on the far bank", grass, 0.0);
+			int t = 0;
+			boolean swam = false;
+			while (t < 1500 && w.getTile(15, 6, 0).getVegetation(w.getTick()) >= grass) {
+				tick(w, 1);
+				swam |= wet(w, g);
+				t++;
+			}
+			assertLess("the grazer walked round the pond and ate the grass (ticks)", t, 1500);
+			assertTrue("and did not go through the water", !(swam));
+		}
+
+		private void aGrazerLeavesGrassOnAnIsland() {
+			seed(315);
+			World w = bare(24, 13);
+			w.getTile(15, 6, 0).setFertility(1.0);
+			moat(w, 15, 6);
+			tick(w, 1);
+			TestNPC g = grazer(w, 8.5, 6.5);
+			assertGreater("there is grass on the island", w.getTile(15, 6, 0).getVegetation(w.getTick()), 0.0);
+			double held = 0;
+			for (int t = 0; t < 200; t++) {
+				tick(w, 1);
+				held = Math.max(held, g.sensorSnapshot()[AgentIO.S_FORAGE_PROX]);
+			}
+			assertNear("grass no walk gets to is never picked", 0.0, held, 0.0);
+		}
+
+		private void aScavengerIsAimedRoundThePond(boolean island) {
+			seed(316);
+			World w = island ? bare(24, 13) : pond();
+			Genome g = Genome.phenotype(9, 0.0, 5, 6, Math.PI * 2, 100000);
+			TestNPC body = TestNPC.breeder(14.5, 6.5, 0, g);
+			w.spawnEntity(body);
+			tick(w, 2);
+			body.damage(500);
+			tick(w, 1);
+			if (island) {
+				moat(w, 14, 6);
+			}
+			Mind still = (sensors, act) -> { };
+			TestNPC scav = TestNPC.minded(7.5, 6.5, 0, g.copy(), still).withClade(Genome.Clade.SCAVENGER)
+					.withHeading(0);
+			w.spawnEntity(scav);
+			tick(w, 3);
+			double[] sense = scav.sensorSnapshot();
+			if (island) {
+				assertNear("a carcass no walk gets to is not smelled as forage", 0.0, sense[AgentIO.S_FORAGE_PROX], 0.0);
+			} else {
+				assertGreater("the scavenger smells the carcass across the pond", sense[AgentIO.S_FORAGE_PROX], 0.0);
+				assertGreater("and is aimed round the pond, not at the water (bearing, half turns)",
+						Math.abs(sense[AgentIO.S_FORAGE_BEARING]), 0.1);
+			}
+		}
+
+		private void aMateAcrossThePondIsWalkedRoundTo() {
+			seed(317);
+			World w = pond();
+			Mind willing = (sn, a) -> {
+				a[AgentIO.A_MATE] = 1;
+				a[AgentIO.A_THROTTLE] = 0.6;
+			};
+			Mind waits = (sn, a) -> a[AgentIO.A_MATE] = 1;
+			Genome g = Genome.phenotype(7, 0.05, 5, 12, Math.PI * 2, 100000);
+			TestNPC a = TestNPC.minded(7.5, 6.5, 0, g.copy(), willing).grown().withHunger(0.2);
+			TestNPC b = TestNPC.minded(14.5, 6.5, 0, g.copy(), waits).grown().withHunger(0.2);
+			w.spawnEntity(a);
+			w.spawnEntity(b);
+			boolean swam = false;
+			double nearest = Double.MAX_VALUE;
+			for (int t = 0; t < 600; t++) {
+				tick(w, 1);
+				swam |= wet(w, a);
+				nearest = Math.min(nearest, Math.hypot(a.getX() - b.getX(), a.getY() - b.getY()));
+			}
+			assertTrue("a body that wants a mate does not go into the water for one", !swam);
+			assertLess("a partner across the pond is walked round to (nearest, tiles)", nearest, 2.5);
+		}
+
+		@Override
+		public void run() {
+			// Blank minds on the v2 interface: go = 0 is the reflex, which walks a
+			// hungry body to its food.
+			java.util.Set<Genome.Clade> was = java.util.EnumSet.copyOf(TestNPC.V2_CLADES);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.HERBIVORE);
+			try {
+				theFloodCountsTheWalk();
+				aHunterRunsRoundThePond();
+				aHunterWaitsItsTurnForTheFlood();
+				aHunterLeavesQuarryOnAnIsland();
+				aGrazerWalksRoundThePondToGrass();
+				aGrazerLeavesGrassOnAnIsland();
+				aScavengerIsAimedRoundThePond(false);
+				aScavengerIsAimedRoundThePond(true);
+				aMateAcrossThePondIsWalkedRoundTo();
+			} finally {
+				TestNPC.V2_CLADES.retainAll(was);
+			}
+		}
+	}
+
+	/**
 	 * What a lineage eats is inherited. A scavenger's child is a scavenger, budded
 	 * or crossed — without which the niche cannot grow whatever else is true of it,
 	 * because every scavenger that ever managed to breed produced a grazer and the
@@ -25090,6 +25346,7 @@ public class SimTests {
 				new TheMateReflexWaitsForReserves(),
 				new TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength(),
 				new AHunterRunsToThePointWhereItLastSawItsQuarry(),
+				new ATargetNoWalkReachesIsDropped(),
 				new AWombFillsFromTheGutOnceFertilised(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),

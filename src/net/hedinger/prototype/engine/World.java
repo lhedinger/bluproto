@@ -1737,6 +1737,17 @@ public class World {
 
 	private WaterField[] waterWalk, waterFly;
 
+	private ReachFlood reach;
+
+	/** This world's reach test: whether a walk gets to a tile, and by which
+	 *  tiles. See {@link ReachFlood}. */
+	public ReachFlood reach() {
+		if (reach == null) {
+			reach = new ReachFlood(this);
+		}
+		return reach;
+	}
+
 	/** Packed (x&lt;&lt;16|y) of the nearest water/shallows tile a walking body could
 	 *  reach from {@code (x,y,z)}, or -1 when none is reachable. */
 	public int nearestWaterTile(double x, double y, double z) {
