@@ -1498,16 +1498,16 @@ final class WorldHost {
 	 * the world, like the water mask beside it, so the client fetches it once
 	 * per level and moves the water the bake can only draw still.
 	 */
-	/** The surface biome of each tile on level z (see {@code Worlds.biomeGrid});
-	 *  all 0 off the surface, where no biome was laid. Null for a world that is
-	 *  not the demo, or a level that does not exist. */
+	/** The biome of each tile on level z (see {@code Worlds.biomeGrid}):
+	 *  the surface's, the caves' or the underdark's; all 0 above the ground,
+	 *  where no biome was laid. Null for a world that is not the demo, or a
+	 *  level that does not exist. */
 	byte[] biomes(int z) {
 		net.hedinger.prototype.engine.World w = runner.world();
 		if (!"demo".equals(worldKind) || z < 0 || z >= w.getLevels()) {
 			return null;
 		}
-		return z == w.getSurfaceZ() ? net.hedinger.prototype.sim.Worlds.biomeGrid(w.getColums(), w.getRows())
-				: new byte[w.getColums() * w.getRows()];
+		return net.hedinger.prototype.sim.Worlds.biomeGrid(w.getColums(), w.getRows(), w.getSurfaceZ() - z);
 	}
 
 	byte[] flow(int z) {

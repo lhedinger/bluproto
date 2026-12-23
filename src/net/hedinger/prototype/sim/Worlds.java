@@ -1117,11 +1117,13 @@ public final class Worlds {
 		 *  {@code freq}: how fast that field turns -- the size of a chamber,
 		 *  the length of a passage. {@code open}: the chamber's line, or the
 		 *  passage's half-width. */
+		final String name;
 		final boolean rooms;
 		final double base, freq, open, water, fungus, crystal, dry, vent;
 
-		CaveBiome(double base, boolean rooms, double freq, double open, double water, double fungus,
+		CaveBiome(String name, double base, boolean rooms, double freq, double open, double water, double fungus,
 				double crystal, double dry, double vent) {
+			this.name = name;
 			this.base = base;
 			this.rooms = rooms;
 			this.freq = freq;
@@ -1151,17 +1153,17 @@ public final class Worlds {
 		}
 
 		/** Flooded grottoes: few, wide chambers, wet, a broad damp band of fungus. */
-		static final CaveBiome GROTTO = new CaveBiome(0.12, true, 0.07, 0.56, 0.60, 0.50, 0.05, 0, 0.92);
+		static final CaveBiome GROTTO = new CaveBiome("flooded grottoes", 0.12, true, 0.07, 0.56, 0.60, 0.50, 0.05, 0, 0.92);
 		/** Root hollows: many small chambers, the richest fungus, little crystal. */
-		static final CaveBiome HOLLOWS = new CaveBiome(0.11, true, 0.14, 0.56, 0.74, 0.55, 0.10, 0, 0.88);
+		static final CaveBiome HOLLOWS = new CaveBiome("root hollows", 0.11, true, 0.14, 0.56, 0.74, 0.55, 0.10, 0, 0.88);
 		/** Limestone halls: the caves as they always were. */
-		static final CaveBiome HALLS = new CaveBiome(0.14, false, 0.11, 0.14, 0.72, 0.62, 0.18, 0, 0.85);
+		static final CaveBiome HALLS = new CaveBiome("limestone halls", 0.14, false, 0.11, 0.14, 0.72, 0.62, 0.18, 0, 0.85);
 		/** Dry galleries: long, narrow, winding; little water, sand here and there. */
-		static final CaveBiome GALLERIES = new CaveBiome(0.08, false, 0.05, 0.08, 0.80, 0.72, 0.15, 0.24, 0.85);
+		static final CaveBiome GALLERIES = new CaveBiome("dry galleries", 0.08, false, 0.05, 0.08, 0.80, 0.72, 0.15, 0.24, 0.85);
 		/** Sand caves: broad open floors of sand, a rare pool, almost nothing to eat. */
-		static final CaveBiome SAND_CAVES = new CaveBiome(0.10, true, 0.09, 0.50, 0.88, 0.82, 0.20, 0.40, 0.82);
+		static final CaveBiome SAND_CAVES = new CaveBiome("sand caves", 0.10, true, 0.09, 0.50, 0.88, 0.82, 0.20, 0.40, 0.82);
 		/** Crystal caverns: hard rock split by narrow fissures; crystal and vents. */
-		static final CaveBiome CRYSTAL_CAVERNS = new CaveBiome(0.08, false, 0.16, 0.07, 0.80, 0.72, 0.32, 0, 0.76);
+		static final CaveBiome CRYSTAL_CAVERNS = new CaveBiome("crystal caverns", 0.08, false, 0.16, 0.07, 0.80, 0.72, 0.32, 0, 0.76);
 
 		static CaveBiome under(Biome b) {
 			return b == WETLAND ? GROTTO
@@ -1262,23 +1264,34 @@ public final class Worlds {
 		return BiomeMap.of(w.getColums(), w.getRows()).at(x, y).name;
 	}
 
-	/** The surface biomes' names, in the order {@link #biomeGrid} numbers
-	 *  them from 1 (0 is "no biome"). */
+	/** The biomes' names, surface, caves and underdark, in the order
+	 *  {@link #biomeGrid} numbers them from 1 (0 is "no biome"). */
 	public static String[] biomeNames() {
 		return new String[] { WETLAND.name, BADLANDS.name, UPLAND.name, WOODLAND.name, MEADOW.name,
-				STEPPE.name };
+				STEPPE.name, CaveBiome.GROTTO.name, CaveBiome.HOLLOWS.name, CaveBiome.HALLS.name,
+				CaveBiome.GALLERIES.name, CaveBiome.SAND_CAVES.name, CaveBiome.CRYSTAL_CAVERNS.name,
+				DeepBiome.SUNLESS_SEA.name, DeepBiome.LICHEN_DEEP.name, DeepBiome.SALT_DEEP.name,
+				DeepBiome.FIRE_DEEP.name };
 	}
 
-	/** The biome of every surface tile, row by row: an index into
-	 *  {@link #biomeNames} plus one. The same biome map the surface was laid by,
-	 *  so the viewer names the ground it shows. */
-	public static byte[] biomeGrid(int cols, int rows) {
+	/** The biome of every tile of the level {@code depth} below the surface
+	 *  (0 the surface, 1 the caves, 2 the underdark), row by row: an index
+	 *  into {@link #biomeNames} plus one, or all 0 for a level with none. The
+	 *  same maps the levels were laid by, so the viewer names the ground it
+	 *  shows. */
+	public static byte[] biomeGrid(int cols, int rows, int depth) {
 		BiomeMap map = BiomeMap.of(cols, rows);
 		java.util.List<String> names = java.util.Arrays.asList(biomeNames());
 		byte[] out = new byte[cols * rows];
+		if (depth < 0 || depth > 2) {
+			return out;
+		}
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
-				out[y * cols + x] = (byte) (names.indexOf(map.at(x, y).name) + 1);
+				String name = depth == 0 ? map.at(x, y).name
+						: depth == 1 ? CaveBiome.under(map.at(x, y)).name
+						: deepAt(map, cols, rows, x, y).name;
+				out[y * cols + x] = (byte) (names.indexOf(name) + 1);
 			}
 		}
 		return out;
