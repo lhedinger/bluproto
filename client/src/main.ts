@@ -523,6 +523,30 @@ async function fetchBiomes(): Promise<void> {
   }
 }
 
+// The named buildings of the level, [name, x0, y0, x1, y1] (ends included),
+// for the readout: zoomed in on one, it names the building, not the biome.
+let places: [string, number, number, number, number][] = [];
+async function fetchPlaces(): Promise<void> {
+  places = [];
+  const epoch = levelEpoch;
+  try {
+    const r = await fetch(`/api/world/places/${currentLevel}?v=${hello ? hello.build : '0'}`);
+    if (!r.ok || epoch !== levelEpoch) return;
+    const j = await r.json();
+    if (epoch === levelEpoch) places = j.places ?? [];
+  } catch {
+    /* no names: the viewer works without them */
+  }
+}
+
+/** The building at tile (x, y), or ''. */
+function placeAt(x: number, y: number): string {
+  for (const [name, x0, y0, x1, y1] of places) {
+    if (x >= x0 && x < x1 + 1 && y >= y0 && y < y1 + 1) return name;
+  }
+  return '';
+}
+
 /** The biome index at tile (x, y), clamped onto the map; 0 for none. */
 function biomeAt(x: number, y: number): number {
   if (!biomeGrid || !meta) return 0;
@@ -531,13 +555,20 @@ function biomeAt(x: number, y: number): number {
   return biomeGrid[cy * meta.cols + cx];
 }
 
-/** What the readout names: the biome at the centre of the view; or, when the
- *  view is wide enough to hold more than one (a corner differs from the
- *  centre), the level's own name; or '' where the level has no biomes. */
+/** How many tiles across the view may span, at most, for the readout to
+ *  name the building at its centre: about a building and its neighbours. */
+const PLACE_VIEW_TILES = 80;
+
+/** What the readout names: zoomed in on a building, the building at the
+ *  centre of the view; else, when the view holds more than one biome (a
+ *  corner differs from the centre), the level's own name; else the biome
+ *  at the centre; or '' where the level has none of these. */
 function biomeInView(): string {
+  const hw = cv.width / 2 / cam.scale, hh = cv.height / 2 / cam.scale;
+  const place = placeAt(cam.cx, cam.cy);
+  if (place && 2 * Math.max(hw, hh) <= PLACE_VIEW_TILES) return place;
   const i = biomeAt(cam.cx, cam.cy);
   if (i === 0) return '';
-  const hw = cv.width / 2 / cam.scale, hh = cv.height / 2 / cam.scale;
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     if (biomeAt(cam.cx + dx * hw, cam.cy + dy * hh) !== i) return levelWord(currentLevel);
   }
@@ -762,6 +793,7 @@ function onMsg(m: ServerMsg, receivedAt: number): void {
       fetchVents();
       fetchFlow();
       fetchBiomes();
+      fetchPlaces();
       fetchFlora();
       fetchClimate();
       fetchFog();
@@ -1959,6 +1991,7 @@ function goToLevel(z: number): void {
   fetchVents(); // and where the vents breathe
   fetchFlow(); // and which way it moves
   fetchBiomes(); // and which biome lies where
+  fetchPlaces(); // and which building
   fetchFlora(); // and what grows on it
   fetchClimate(); // and so is the climate field
   fetchFog(); // and where fog lies
