@@ -18026,6 +18026,43 @@ public class SimTests {
 	}
 
 	/**
+	 * Every building the generator stamps below the ground carries a name for
+	 * the viewer: the facility's two floors and each stop on the lines, each
+	 * inside the map, none over another on its level, and none left with the
+	 * generic fallback name.
+	 */
+	static class EveryBuildingHasAName extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.WORLDGEN;
+		}
+
+		@Override
+		public void run() {
+			for (long s : new long[] { 7, 42 }) {
+				World w = sharedTerrain(s);
+				java.util.List<World.Place> ps = w.places();
+				java.util.Set<String> names = new java.util.HashSet<>();
+				for (World.Place p : ps) {
+					names.add(p.name());
+					assertTrue("seed " + s + ": " + p.name() + " lies inside the map", p.x0() >= 0 && p.y0() >= 0
+							&& p.x1() < w.getColums() && p.y1() < w.getRows() && p.x0() < p.x1() && p.y0() < p.y1());
+					assertTrue("seed " + s + ": " + p.name() + " lies below the ground", p.z() < w.getSurfaceZ());
+					for (World.Place q : ps) {
+						boolean over = p != q && p.z() == q.z() && p.x0() <= q.x1() && q.x0() <= p.x1()
+								&& p.y0() <= q.y1() && q.y0() <= p.y1();
+						assertTrue("seed " + s + ": " + p.name() + " and " + q.name() + " do not overlap", !over);
+					}
+				}
+				assertTrue("seed " + s + ": no building is left as the fallback", !names.contains("facility"));
+				for (String n : new String[] { "research halls", "reactor complex", "administration" }) {
+					assertTrue("seed " + s + ": the " + n + " is named (" + names + ")", names.contains(n));
+				}
+			}
+		}
+	}
+
+	/**
 	 * Magma, the underdark's molten ground: a walker cannot cross it and a
 	 * flyer can, basalt beside it is ground to walk, and it heats the air round
 	 * it far past anything else below the ground.
@@ -24696,6 +24733,7 @@ public class SimTests {
 				new OpenGroundVariesInSoftPatches(),
 				new TheLiveMagmaIsPaintedFromItsRamp(),
 				new TheUnderdarkRunsHot(),
+				new EveryBuildingHasAName(),
 				new TheDeepGrowsLichenAndDriesToSalt(),
 				new TheRavineIsCutButTheWorldHolds(),
 				new TheSkyIsMostlyEmptyAndNothingFloats(),

@@ -277,6 +277,7 @@ final class WorldHost {
 		var terrain = mesa ? net.hedinger.prototype.sim.BlackMesa.build(newSeed)
 				: sized ? Worlds.demoTerrain(newSeed, worldCols, worldRows)
 				: Worlds.demoTerrain(newSeed); // entity-free twin, for the bake
+		places = terrain.places(); // a world restored from a save keeps no names; the twin does
 		int cols = r.world().getColums(), rows = r.world().getRows();
 		int cxN = (cols + CHUNK_TILES - 1) / CHUNK_TILES;
 		int cyN = (rows + CHUNK_TILES - 1) / CHUNK_TILES;
@@ -1508,6 +1509,20 @@ final class WorldHost {
 			return null;
 		}
 		return net.hedinger.prototype.sim.Worlds.biomeGrid(w.getColums(), w.getRows(), w.getSurfaceZ() - z);
+	}
+
+	/** The named buildings of the current world (see {@code World.Place}). */
+	private volatile java.util.List<net.hedinger.prototype.engine.World.Place> places = java.util.List.of();
+
+	/** The named buildings on level z, one row each: {@code [name, x0, y0, x1, y1]}. */
+	java.util.List<Object[]> places(int z) {
+		java.util.List<Object[]> out = new java.util.ArrayList<>();
+		for (var p : places) {
+			if (p.z() == z) {
+				out.add(new Object[] { p.name(), p.x0(), p.y0(), p.x1(), p.y1() });
+			}
+		}
+		return out;
 	}
 
 	byte[] flow(int z) {

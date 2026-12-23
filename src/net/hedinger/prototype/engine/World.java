@@ -92,6 +92,24 @@ public class World {
 	IntObjectMap<Entity> entities;
 	LinkedHashSet<Entity> spawnQueue;
 
+	/** A named built area on level {@code z}: tiles x0..x1, y0..y1, ends
+	 *  included. The generator records one for each building it stamps, so
+	 *  the viewer can say whose rooms these are. */
+	public record Place(String name, int z, int x0, int y0, int x1, int y1) {
+	}
+
+	private final java.util.List<Place> places = new java.util.ArrayList<>();
+
+	/** Records a named area (see {@link Place}). */
+	public void addPlace(String name, int z, int x0, int y0, int x1, int y1) {
+		places.add(new Place(name, z, x0, y0, x1, y1));
+	}
+
+	/** The named areas, in the order they were built. */
+	public java.util.List<Place> places() {
+		return java.util.Collections.unmodifiableList(places);
+	}
+
 	public World(int c, int r, int l) {
 
 		if (c < 1 || r < 1 || l < 1) {
