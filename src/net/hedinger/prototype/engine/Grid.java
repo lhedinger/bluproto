@@ -622,7 +622,7 @@ public class Grid {
 							// cross-section top, and a face band where the mass fronts
 							// open ground to the south; wallDepth then adds the raised
 							// read -- cornice, base shadow, silhouette rims.
-							boolean face = !wallS && aj >= A * 0.55;
+							boolean face = !wallS && aj >= A * WALL_FACE;
 							boolean lit = !wallN && aj < A * 0.28;
 							if (cl == GroundTextures.CLS_WALL) {
 								col = face ? GroundTextures.wallFace(gx, gy)
@@ -640,6 +640,10 @@ public class Grid {
 								col = face ? GroundTextures.steelFace(gx, gy)
 										: GroundTextures.steelTop(gx, gy, lit);
 							}
+							// The value split: the top in the light, the face in its
+							// own shade, so a mass stands off the ground round it.
+							// Before the raised read, so its rims keep their weight.
+							col = face ? darken(col, WALL_FACE_SINK) : lighten(col, WALL_TOP_LIFT);
 							col = wallDepth(col, ai, aj, A, wallS, wallE, wallW);
 						} else if (cl == GroundTextures.CLS_SERVER) {
 							// A rack is a solid and takes the raised read like any
@@ -980,9 +984,18 @@ public class Grid {
 	 * shadow with the ground), and a dark silhouette rim on cap edges that
 	 * meet open ground east or west.
 	 */
+	/** Where a wall's south face begins, as a share of the tile down from its
+	 *  north edge: the row there is the cornice and the face runs below it to
+	 *  the foot. At 0.55 the face was a sliver and a block read flat; at 0.35
+	 *  it stands a storey tall. The client's falls mirror it (flow.ts CORNICE). */
+	static final double WALL_FACE = 0.35;
+	/** How much a wall's top is lifted and its face sunk on top of their
+	 *  textures: the contrast that stands a mass off the ground round it. */
+	static final double WALL_TOP_LIFT = 1.22, WALL_FACE_SINK = 0.78;
+
 	private static int wallDepth(int col, int ai, int aj, int A,
 			boolean wallS, boolean wallE, boolean wallW) {
-		int faceTop = (int) (A * 0.55);
+		int faceTop = (int) (A * WALL_FACE);
 		if (!wallS && aj >= faceTop) {
 			if (aj == faceTop) {
 				return lighten(col, 1.35); // the cornice catches the light
