@@ -509,8 +509,8 @@ let flowGrid: Uint8Array | null = null;
 // Below the ground, the level's light field too: the bake darkens the still
 // water by it, and the moving water's marks must darken with it.
 let lightGrid: Uint8Array | null = null;
-// The surface biome under each tile (index into biomeNames, plus one; 0 none),
-// for the readout beside the tick: which biome the view is centred on.
+// The biome under each tile of the level (index into biomeNames, plus one; 0
+// none), for the readout beside the tick: which biome the view is centred on.
 let biomeGrid: Uint8Array | null = null;
 let biomeNames: string[] = [];
 async function fetchBiomes(): Promise<void> {
@@ -523,13 +523,33 @@ async function fetchBiomes(): Promise<void> {
   }
 }
 
-/** The biome at the centre of the view, or '' off the surface or the map. */
+/** The biome index at tile (x, y), clamped onto the map; 0 for none. */
+function biomeAt(x: number, y: number): number {
+  if (!biomeGrid || !meta) return 0;
+  const cx = Math.max(0, Math.min(meta.cols - 1, Math.floor(x)));
+  const cy = Math.max(0, Math.min(meta.rows - 1, Math.floor(y)));
+  return biomeGrid[cy * meta.cols + cx];
+}
+
+/** What the readout names: the biome at the centre of the view; or, when the
+ *  view is wide enough to hold more than one (a corner differs from the
+ *  centre), the level's own name; or '' where the level has no biomes. */
 function biomeInView(): string {
-  if (!biomeGrid || !meta) return '';
-  const x = Math.floor(cam.cx), y = Math.floor(cam.cy);
-  if (x < 0 || y < 0 || x >= meta.cols || y >= meta.rows) return '';
-  const i = biomeGrid[y * meta.cols + x];
-  return i > 0 ? biomeNames[i - 1] ?? '' : '';
+  const i = biomeAt(cam.cx, cam.cy);
+  if (i === 0) return '';
+  const hw = cv.width / 2 / cam.scale, hh = cv.height / 2 / cam.scale;
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    if (biomeAt(cam.cx + dx * hw, cam.cy + dy * hh) !== i) return levelWord(currentLevel);
+  }
+  return biomeNames[i - 1] ?? '';
+}
+
+/** A level's name in words, for the biome readout: the floor buttons and the
+ *  inspector keep the numbers (levelName). */
+function levelWord(z: number): string {
+  const depth = z - surfaceZ();
+  return depth === 0 ? 'surface' : depth === -1 ? 'caves' : depth === -2 ? 'underdark'
+      : depth > 0 ? 'high ground' : 'the deep';
 }
 
 async function fetchFlow(): Promise<void> {
