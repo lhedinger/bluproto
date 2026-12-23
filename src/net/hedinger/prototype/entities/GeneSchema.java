@@ -200,8 +200,6 @@ public final class GeneSchema {
 				g -> g.mutationRate, (g, v) -> g.mutationRate = v);
 		add("inst", "forage drive", Drift.ADD, 0, 1, false,
 				g -> g.instinct, (g, v) -> g.instinct = v);
-		add("patience", "ticks", Drift.MULT, Genome.PATIENCE_MIN, Genome.PATIENCE_MAX, true,
-				g -> g.patience, (g, v) -> g.patience = (int) v);
 		// How big a lineage builds its young. Bounded below where the 1px floor in
 		// beginGrowth would flatten the gene out for every body in the world, and
 		// above well short of 1: a child born its parents' size would be a body

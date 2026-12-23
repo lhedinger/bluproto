@@ -2048,23 +2048,8 @@ public class TestNPC extends NPC {
 		}
 		double got = scavenge();
 		totalIntake += got;
-		if (got > 0) {
-			lastMouthfulAt = age; // the hunt is paying: patience counts from here too
-		}
 		return got;
 	}
-
-	/**
-	 * When this hunter last took a mouthful off a carcass. Patience runs from
-	 * the last time the hunt PAID -- a bite landed on living prey, or a
-	 * mouthful taken off the kill -- and eating did not count: a hunter at
-	 * its kill, full and eating again as its gut made room, was "going
-	 * nowhere" by the bite clock alone, spurned the body after one patience
-	 * and walked off to hunt again with meat still on it (traced in
-	 * AHunterAtItsMealIsNotHuntingForSport: spurned at tick 600 of a 600
-	 * patience, with 0.28 of the body still fresh).
-	 */
-	private long lastMouthfulAt = Long.MIN_VALUE / 2;
 
 	/**
 	 * One bite into a LIVING animal: a wound, and a scream. It feeds nothing.
@@ -2439,13 +2424,19 @@ public class TestNPC extends NPC {
 	 * empty gut, closed for good -- nothing refills glycogen but food -- so a
 	 * hunter could starve with prey standing in reach. The latch already says
 	 * when a hunter feeds; the scan only has to say what.
+	 *
+	 * <p>Glycogen says how long a chase lasts. A living body is not wanted by
+	 * a hunter that is {@link #winded}: it lets the quarry go and takes no
+	 * other. A carcass is still wanted, because eating is how the store comes
+	 * back. A patience gene used to end a chase on a clock (30 to 6,000 ticks); a
+	 * mind that wants to stop sooner reads its glycogen and writes go.
 	 */
 	private double appetite(NPC n) {
 		if (n.isDead()) {
 			double meatEnergy = n.freshMeat() * NPC.LEAN_DENSITY * NPC.FLESH_ASSIMILATION;
 			return meatEnergy <= 0 ? 0 : Math.min(1.0, gutRoom(hunger) / meatEnergy);
 		}
-		if (!hunting()) {
+		if (!hunting() || winded()) {
 			return 0;
 		}
 		if (!isMinded()) {
@@ -2461,6 +2452,38 @@ public class TestNPC extends NPC {
 		// bigger than the gut would otherwise never be worth taking.
 		double meal = NPC.FRESH_SHARE * n.leanMass() * NPC.LEAN_DENSITY * NPC.FLESH_ASSIMILATION;
 		return gutRoom(hunger) >= Math.min(meal, gutRoom(forageOnset())) ? 1 : 0;
+	}
+
+	/** Whether the last look found this hunter winded, and its store then. */
+	private boolean winded = false;
+	private double windedStore = 0;
+
+	/**
+	 * Whether this hunter has run its store down and not yet got it back.
+	 *
+	 * <p>A hunter is winded from the moment its glycogen is at the exhaustion
+	 * floor ({@link #canExert}: below it a body cannot bite and can only
+	 * crawl). It stays winded while the store climbs, until it is back at
+	 * {@link NPC#GROWTH_RESERVE} of capacity. Without that second line a
+	 * hunter with a meal in its gut sat on the floor: each tick of digestion
+	 * lifted it over, it ran for a few ticks, and it fell back, every 40
+	 * ticks or so, for as long as the quarry stayed in sight.
+	 *
+	 * <p>It is not winded any more the moment its store stops climbing with
+	 * the body able to exert. Nothing refills glycogen but a meal and fat, so
+	 * a line above the floor, once crossed on an empty gut, closed for good,
+	 * and a hunter starved with prey standing in reach (the {@code reserve}
+	 * gene's stamina line did that). A store that falls is a store with
+	 * nothing more coming: the hunter hunts on what it has.
+	 */
+	private boolean winded() {
+		if (!canExert()) {
+			winded = true;
+		} else if (winded && (glycogen >= NPC.GROWTH_RESERVE * glycogenCapacity() || glycogen < windedStore)) {
+			winded = false;
+		}
+		windedStore = glycogen;
+		return winded;
 	}
 
 	/** The meat energy this hunter's gut can take at the given hunger, above
@@ -2509,15 +2532,6 @@ public class TestNPC extends NPC {
 	}
 
 	/**
-	 * How long a chase runs without a bite landing before this body lets the
-	 * quarry go -- {@code Genome.patience}. A body with no genome never gives up,
-	 * which is what every hunter did before the gene.
-	 */
-	private long patience() {
-		return genome == null ? Long.MAX_VALUE / 4 : Math.max(1, genome.patience);
-	}
-
-	/**
 	 * The quarry this hunter has committed to running down, if that choice is
 	 * still worth keeping; null when it should look again.
 	 *
@@ -2536,11 +2550,9 @@ public class TestNPC extends NPC {
 	 * scavenger's business), when it is removed, when it goes up or down a floor,
 	 * when it stops being edible at all, and when it goes out of sight — cover is
 	 * a real refuge and a commitment must not see through it. And dropped when
-	 * the chase has outrun the lineage's {@link #patience()} with no bite landed:
-	 * a quarry across water is in plain sight and out of reach forever, and a
-	 * hunter that never lets go starves at the shore. The animal it gives up on
-	 * is spurned for as long again, so the next look finds something else rather
-	 * than the same standoff.
+	 * the hunter is {@link #winded}: its {@link #appetite} for a living body
+	 * is gone, so glycogen is what ends a chase that does not end in a bite or
+	 * a lost quarry. No clock ends one.
 	 */
 	private NPC heldPrey(boolean cannibal) {
 		NPC t = preyTarget;
@@ -2590,12 +2602,6 @@ public class TestNPC extends NPC {
 			seenX = t.getX();
 			seenY = t.getY();
 		}
-		if (age - Math.max(chaseSince, Math.max(lastBiteAt, lastMouthfulAt)) > patience()) {
-			spurned = t;
-			spurnedUntil = age + patience();
-			preyTarget = null; // going nowhere: let it go, and look elsewhere
-			return null;
-		}
 		return t;
 	}
 
@@ -2608,7 +2614,7 @@ public class TestNPC extends NPC {
 	 * its heels, and the run to the last-seen spot ended at once, because the
 	 * hunter stood within {@link #TRACE_ARRIVE} of that spot already. Measured
 	 * on seeds 7 and 3 over 40,000 ticks: of the chases that ended with the
-	 * quarry alive and not out of patience, 74-96% ended with it under 1.5
+	 * quarry alive and the hunter not yet given up, 74-96% ended with it under 1.5
 	 * tiles away, and the hunter then took up another quarry in another
 	 * direction.
 	 *
@@ -2661,12 +2667,6 @@ public class TestNPC extends NPC {
 	private double quarryY(NPC q) {
 		return tracing && q == preyTarget ? seenY : q.getY();
 	}
-	/** When the chase of {@link #preyTarget} began; with {@link #lastBiteAt} the
-	 *  clock {@link #patience()} runs against. */
-	private long chaseSince = 0;
-	/** The quarry last given up on, and until when it stays off the menu. */
-	private NPC spurned = null;
-	private long spurnedUntil = Long.MIN_VALUE / 2;
 
 	/** This tick's answer from {@link #scanPrey}, resolved once in
 	 *  {@code senseInto} and read by both the prey and the forage channel.
@@ -2798,9 +2798,6 @@ public class TestNPC extends NPC {
 			if (!edibleQuarry(n, cannibal)) {
 				continue;
 			}
-			if (n == spurned && age < spurnedUntil) {
-				continue; // given up on: off the menu until patience has run again
-			}
 			if (distance(n.getX(), n.getY(), n.getZ()) > LOS_RANGE) {
 				continue;
 			}
@@ -2833,9 +2830,6 @@ public class TestNPC extends NPC {
 			}
 		}
 		if (best != null) {
-			if (best != preyTarget) {
-				chaseSince = age; // a new chase starts the patience clock afresh
-			}
 			preyTarget = best; // nothing held, or something worth turning for
 			tracing = false;
 			if (best != null && !best.isDead()) {
@@ -6200,7 +6194,6 @@ public class TestNPC extends NPC {
 		mates = null;
 		matingWith = null;
 		preyTarget = null;
-		spurned = null;
 		huntPick = null;
 		heldMate = null;
 		heldHost = null;
