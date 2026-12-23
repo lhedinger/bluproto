@@ -3689,7 +3689,7 @@ public class SimTests {
 	 * 74-96% ended with it under 1.5 tiles away.
 	 */
 	static class TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength extends Scenario {
-		private TestNPC hunter(World w, double x, double y, double greed) {
+		TestNPC hunter(World w, double x, double y, double greed) {
 			Genome hg = new Genome();
 			hg.size = 8;
 			hg.speed = 0.06;
@@ -3701,7 +3701,7 @@ public class SimTests {
 			return h;
 		}
 
-		private World bare(int cols, int rows) {
+		World bare(int cols, int rows) {
 			World w = room(cols, rows);
 			for (int x = 1; x < cols - 1; x++) {
 				for (int y = 1; y < rows - 1; y++) {
@@ -3764,6 +3764,68 @@ public class SimTests {
 			try {
 				standsAtItsCarcass();
 				keepsQuarryOneStepIntoCover();
+			} finally {
+				if (!was) {
+					TestNPC.V2_CLADES.remove(Genome.Clade.PREDATOR);
+				}
+			}
+		}
+	}
+
+	/**
+	 * A hunter that loses sight of its quarry runs to the point where it last
+	 * saw it, not to within a tile of it. That point is where the quarry stood
+	 * before a thicket hid it, so it lies outside the thicket: a hunter that
+	 * stopped a tile short stood in the open and never came near the edge.
+	 *
+	 * <p>The quarry here walks on through the cover and is far away by the
+	 * time the hunter arrives, so nothing but the point draws the hunter. It
+	 * goes to the point, and it stands there: it does not circle a point that
+	 * its turn is too wide to touch.
+	 */
+	static class AHunterRunsToThePointWhereItLastSawItsQuarry extends TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength {
+		@Override
+		public void run() {
+			boolean was = TestNPC.V2_CLADES.contains(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			try {
+				seed(304);
+				World w = bare(40, 9);
+				for (int x = 14; x < 39; x++) {
+					for (int y = 1; y < 8; y++) {
+						w.setTile(x, y, 0, Tile.TileType.TYPE_COVER); // a thicket, wall to wall
+					}
+				}
+				TestNPC h = hunter(w, 3.5, 4.2, 1.0);
+				TestNPC prey = TestNPC.mover(9.5, 4.5, 0, 0).withSpeed(0.045).withSize(6);
+				w.spawnEntity(prey);
+				double spotX = 0, spotY = 0;
+				int t = 0;
+				while (t < 400 && prey.getX() < 14) {
+					spotX = prey.getX(); // the last place it stood in the open
+					spotY = prey.getY();
+					tick(w, 1);
+					t++;
+				}
+				assertLess("the quarry walked into the thicket", t, 400);
+				assertGreater("with the hunter still well behind it",
+						Math.hypot(prey.getX() - h.getX(), prey.getY() - h.getY()), 3.0);
+				double nearest = Double.MAX_VALUE;
+				for (t = 0; t < 300; t++) {
+					tick(w, 1);
+					nearest = Math.min(nearest, Math.hypot(h.getX() - spotX, h.getY() - spotY));
+				}
+				assertLess("the hunter ran to the point where it last saw the quarry (tiles)", nearest, 0.3);
+				assertEquals("the quarry was never reached", 100, (int) prey.getHealth());
+				double turned = 0, x0 = h.getX(), y0 = h.getY(), d = h.getDirection();
+				for (t = 0; t < 200; t++) {
+					tick(w, 1);
+					turned += Math.abs(Math.atan2(Math.sin(h.getDirection() - d), Math.cos(h.getDirection() - d)));
+					d = h.getDirection();
+				}
+				assertLess("there it lets the quarry go and does not circle the point (radians in 200 ticks)",
+						turned, 1.0);
+				assertLess("and it stays", Math.hypot(h.getX() - x0, h.getY() - y0), 0.5);
 			} finally {
 				if (!was) {
 					TestNPC.V2_CLADES.remove(Genome.Clade.PREDATOR);
@@ -24964,6 +25026,7 @@ public class SimTests {
 				new ScavengerYoungAreScavengers(),
 				new TheMateReflexWaitsForReserves(),
 				new TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength(),
+				new AHunterRunsToThePointWhereItLastSawItsQuarry(),
 				new AWombFillsFromTheGutOnceFertilised(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),
