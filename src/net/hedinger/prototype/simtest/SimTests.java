@@ -3685,7 +3685,7 @@ public class SimTests {
 	 * <p>A held quarry one step into cover is not lost. Sight is tile to tile
 	 * and a body in a thicket is seen only from that tile, so the hunter at its
 	 * heels lost it, and stood within arrival distance of the last-seen spot
-	 * already: of chases that ended with the quarry alive and patience left,
+	 * already: of chases that ended with the quarry alive and not given up,
 	 * 74-96% ended with it under 1.5 tiles away.
 	 */
 	static class TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength extends Scenario {
@@ -3694,7 +3694,6 @@ public class SimTests {
 			hg.size = 8;
 			hg.speed = 0.06;
 			hg.greed = greed;
-			hg.patience = Genome.PATIENCE_MAX;
 			hg.brain = new net.hedinger.prototype.entities.Brain(new int[16][4]); // blank: reflexes only
 			TestNPC h = TestNPC.mindedPredator(x, y, 0, hg).grown().withHunger(0.6).withReproCooldown(100_000_000);
 			w.spawnEntity(h);
@@ -12753,108 +12752,170 @@ public class SimTests {
 	}
 
 	/**
-	 * How long a hunter keeps after a quarry that is not yielding is its
-	 * lineage's intuition, not a constant's -- and before the gene it was not
-	 * even a constant: a commitment held for as long as the quarry stayed edible
-	 * and in sight, which across water is forever. A fat animal on the far bank
-	 * is in plain sight, out of reach, and the best-scoring body in the world,
-	 * so a hunter that never lets go stands at the shore until it starves, with
-	 * a smaller animal grazing behind it the whole time.
+	 * Glycogen says how long a chase lasts. A hunter keeps a quarry it has
+	 * not caught until its store is at the exhaustion floor, where the body
+	 * cannot bite and can only crawl. There it lets the quarry go and takes
+	 * no other living body until its store is back at the growth reserve. It
+	 * still goes to a carcass. A patience gene used to end the chase on a
+	 * clock, 30 to 6,000 ticks; the gene is gone.
 	 *
-	 * <p>Patience is the clock that ends that. A chase that has run the
-	 * lineage's patience with no bite landed is given up, the animal that
-	 * outlasted it is off the menu for as long again, and the next look finds
-	 * the reachable one. Both legs are needed: the patient hunter proves the
-	 * standoff is real (nothing else would have turned it from the far bank),
-	 * and the impatient one proves the clock turns it and the spurning sticks
-	 * long enough to walk to something else and eat it.
+	 * <p>The quarry walks away a little slower than the hunter runs, across
+	 * open ground with nothing in the way, so the chase would end in a bite
+	 * if the hunter had the store for it. It starts just above the floor and
+	 * does not.
+	 *
+	 * <p>The wait is not a second floor. A hunter whose store has stopped
+	 * climbing has nothing to wait for and hunts on what it has.
+	 *
+	 * <p>A mind overrides the reflex: go below 0 stops a hunter with a full
+	 * store and a quarry in sight, and a second write of it changes nothing.
 	 */
-	static class PatienceIsWhenAHunterLetsGo extends Scenario {
-		/** A mind that hunts the biggest thing in sight and walks. */
-		private static Brain fatSeeker() {
-			int[][] p = new int[12][];
-			p[0] = new int[] { Brain.SET, 0, 8, 0 }; // r0 = 0.5 -> SEEK_PREY
-			p[1] = new int[] { Brain.WRITE, AgentIO.A_SEEK, 0, 0 };
-			p[2] = new int[] { Brain.SET, 1, 9, 0 }; // r1 = 1.0
-			p[3] = new int[] { Brain.WRITE, AgentIO.A_THROTTLE, 1, 0 };
-			p[4] = new int[] { Brain.SET, 2, 7, 0 }; // r2 = 0.25 -> BIGGEST
-			p[5] = new int[] { Brain.WRITE, AgentIO.A_PREY, 2, 0 };
-			for (int i = 6; i < p.length; i++) {
-				p[i] = new int[] { Brain.SET, 3, 5, 0 }; // inert padding
-			}
-			return new Brain(p);
+	static class AHunterChasesUntilItIsExhausted extends Scenario {
+		private Genome genome() {
+			Genome hg = new Genome();
+			hg.size = 8;
+			hg.speed = 0.06;
+			hg.losRange = 24;
+			hg.brain = new net.hedinger.prototype.entities.Brain(new int[16][4]); // blank: reflexes only
+			return hg;
 		}
 
-		private static Genome body(double size, double speed, Brain brain) {
-			Genome g = new Genome();
-			g.size = size;
-			g.speed = speed;
-			g.markers = new double[] { 0.5, 0.5, 0.5 };
-			g.brain = brain;
-			return g;
+		private World bare(int cols, int rows) {
+			World w = room(cols, rows);
+			for (int x = 1; x < cols - 1; x++) {
+				for (int y = 1; y < rows - 1; y++) {
+					w.getTile(x, y, 0).setFertility(0.0);
+				}
+			}
+			return w;
 		}
 
-		/**
-		 * Health left in the reachable animal after a hunter of the given patience
-		 * has spent a spell with a fatter one in sight across the water.
-		 *
-		 * <p>The hunter grows up in a walled cell so it is where the geometry
-		 * expects it when the cell is opened; the water is a channel the full
-		 * height of the room, so there is no way round. The far animal is bigger
-		 * and nearer by a clear margin, so under BIGGEST it is the pick by every
-		 * measure; the near one is smaller and further, and the only thing that
-		 * can be eaten.
-		 */
-		private int reachableHealthAfter(int patience) {
-			seed(37);
-			World w = room(30, 26);
-			for (int y = 1; y < 25; y++) {
-				w.setTile(12, y, 0, Tile.TileType.TYPE_WATER);
-				w.setTile(13, y, 0, Tile.TileType.TYPE_WATER);
-			}
-			for (int x = 5; x <= 7; x++) {
-				for (int y = 11; y <= 13; y++) {
-					if (x != 6 || y != 12) {
-						w.setTile(x, y, 0, Tile.TileType.TYPE_WALL); // the cell
-					}
-				}
-			}
-			Genome hg = body(13, 0.04, fatSeeker());
-			hg.patience = patience;
-			hg.determination = 4.0; // dogged, so only the clock can turn it
-			hg.losFov = Math.PI * 2; // all-round sight: the pick is by size and distance, never by facing
-			TestNPC hunter = TestNPC.mindedPredator(6.5, 12.5, 0, hg).grown() // growth is eaten, and there is nothing to eat in a cell
-					.withHunger(0.5); // hungry, so it hunts from the moment the cell opens
-			w.spawnEntity(hunter);
-			tick(w, 200);
-			for (int x = 5; x <= 7; x++) {
-				for (int y = 11; y <= 13; y++) {
-					w.setTile(x, y, 0, Tile.TileType.TYPE_FLOOR); // the cell opens
-				}
-			}
-			// The far animal must be nearer by more than the hunter can drift
-			// inside its cell. A quarry is scored by value over distance, and at
-			// 9 tiles over water against 8.5 on foot the two scored within a
-			// tenth of each other: which won came down to where in its one tile
-			// the hunter stood when the cell opened, which its blind search had
-			// decided, and the standoff held only by the accident of that drift.
-			TestNPC far = TestNPC.grazer(14.5, 12.5, 0, body(16, 0.0005, null)); // 8 tiles, over water
-			TestNPC near = TestNPC.grazer(9.5, 21.5, 0, body(8, 0.0005, null)); // 9.5 tiles, on foot
-			w.spawnEntity(far);
-			w.spawnEntity(near);
-			for (int t = 0; t < 3000 && !near.isDead(); t++) {
+		private TestNPC hunter(World w, double x, double store, double hunger) {
+			TestNPC h = TestNPC.mindedPredator(x, 3.5, 0, genome()).grown().withHunger(hunger)
+					.withReproCooldown(100_000_000).withFat(0);
+			h.withGlycogen(store * h.glycogenCapacity());
+			w.spawnEntity(h);
+			return h;
+		}
+
+		private int running(World w, TestNPC h, int ticks) {
+			int n = 0;
+			for (int t = 0; t < ticks; t++) {
 				tick(w, 1);
+				n += "running".equals(h.currentAction()) ? 1 : 0;
 			}
-			assertEquals("the animal across the water is never touched", 100, far.getHealth());
-			return near.isDead() ? 0 : near.getHealth();
+			return n;
+		}
+
+		private void runsUntilTheStoreIsAtTheFloor() {
+			seed(311);
+			World w = bare(140, 7);
+			TestNPC h = hunter(w, 3.5, NPC.EXHAUSTION + 0.05, 0.6); // a short run's worth
+			TestNPC prey = TestNPC.mover(9.5, 3.5, 0, 0).withSpeed(0.05).withSize(6);
+			w.spawnEntity(prey);
+			assertGreater("no clock ends the chase: the hunter runs its quarry down (ticks of 100)",
+					running(w, h, 100), 95);
+			int t = 0;
+			while (t < 3000 && h.canExert()) {
+				tick(w, 1);
+				t++;
+			}
+			assertLess("the run takes its store to the exhaustion floor", t, 3000);
+			assertEquals("before it reached the quarry", 100, (int) prey.getHealth());
+			tick(w, 5);
+			double x0 = h.getX(), y0 = h.getY();
+			assertEquals("winded, it does not run, though its meal lifts the store off the floor",
+					0, running(w, h, 200));
+			assertTrue("the store is off the floor", h.canExert());
+			assertLess("it has let the quarry go and stays", Math.hypot(h.getX() - x0, h.getY() - y0), 0.5);
+			assertGreater("with the quarry still in sight", h.getLosRange(),
+					Math.hypot(prey.getX() - h.getX(), prey.getY() - h.getY()));
+		}
+
+		private void huntsAgainWhenTheStoreIsBack() {
+			seed(314);
+			World w = bare(30, 7);
+			TestNPC h = hunter(w, 3.5, 0.5 * NPC.EXHAUSTION, 0.2); // below the floor, on a full gut
+			TestNPC prey = TestNPC.inert(9.5, 3.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			int t = 0;
+			while (t < 6000 && !"running".equals(h.currentAction())) {
+				tick(w, 1);
+				t++;
+			}
+			assertLess("the meal brings the store back and the hunter runs again", t, 6000);
+			assertGreater("not before the store is at the growth reserve (share of capacity)",
+					h.getGlycogen() / h.glycogenCapacity(), NPC.GROWTH_RESERVE - 0.01);
+			tick(w, 400);
+			assertLess("and it takes the quarry", prey.getHealth(), 100);
+		}
+
+		private void doesNotWaitForAStoreThatIsNotComing() {
+			seed(315);
+			World w = bare(30, 7);
+			TestNPC h = hunter(w, 3.5, NPC.EXHAUSTION - 0.002, 0.80); // a last mouthful in the gut
+			TestNPC prey = TestNPC.inert(5.5, 3.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			int t = 0;
+			while (t < 3000 && prey.getHealth() >= 100) {
+				tick(w, 1);
+				t++;
+			}
+			assertLess("a hunter whose store has stopped climbing bites the quarry in reach", t, 3000);
+			assertLess("well below the growth reserve (share of capacity)",
+					h.getGlycogen() / h.glycogenCapacity(), NPC.GROWTH_RESERVE / 2);
+		}
+
+		private void stillGoesToACarcass() {
+			seed(312);
+			World w = bare(16, 7);
+			Genome mg = new Genome();
+			mg.size = 8;
+			mg.speed = 0;
+			TestNPC meal = TestNPC.grazer(5.5, 3.5, 0, mg).grown();
+			w.spawnEntity(meal);
+			tick(w, 1);
+			meal.kill();
+			TestNPC h = hunter(w, 3.5, 0.5 * NPC.EXHAUSTION, 0.6); // below the floor
+			assertTrue("the hunter starts exhausted", !h.canExert());
+			double before = h.totalSwallowed();
+			tick(w, 600);
+			assertGreater("an exhausted hunter crawls to a carcass and eats", h.totalSwallowed(), before);
+		}
+
+		private void aMindStopsTheChase(Mind mind, String who) {
+			seed(313);
+			World w = bare(30, 7);
+			TestNPC h = TestNPC.minded(3.5, 3.5, 0, genome(), mind).withClade(Genome.Clade.PREDATOR)
+					.withMetabolic().grown().withHunger(0.6).withReproCooldown(100_000_000);
+			h.withGlycogen(h.glycogenCapacity()); // a full store: nothing but the mind stops it
+			w.spawnEntity(h);
+			TestNPC prey = TestNPC.inert(9.5, 3.5, 0).withSize(6);
+			w.spawnEntity(prey);
+			tick(w, 300);
+			assertNear(who + ": the hunter has not moved", 0.0, Math.hypot(h.getX() - 3.5, h.getY() - 3.5), 1e-9);
+			assertEquals(who + ": and the quarry is whole", 100, (int) prey.getHealth());
 		}
 
 		@Override
 		public void run() {
-			assertEquals("a hunter of endless patience stands at the shore and eats nothing",
-					100, reachableHealthAfter(Genome.PATIENCE_MAX));
-			assertEquals("one that lets go turns and eats what it can reach",
-					0, reachableHealthAfter(300));
+			boolean was = TestNPC.V2_CLADES.contains(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			try {
+				runsUntilTheStoreIsAtTheFloor();
+				huntsAgainWhenTheStoreIsBack();
+				doesNotWaitForAStoreThatIsNotComing();
+				stillGoesToACarcass();
+				aMindStopsTheChase((sensors, act) -> act[TestNPC.V_GO] = -1, "go below 0");
+				aMindStopsTheChase((sensors, act) -> {
+					act[TestNPC.V_GO] = -1;
+					act[TestNPC.V_GO] = -1;
+				}, "go below 0, written twice");
+			} finally {
+				if (!was) {
+					TestNPC.V2_CLADES.remove(Genome.Clade.PREDATOR);
+				}
+			}
 		}
 	}
 
@@ -13968,6 +14029,10 @@ public class SimTests {
 			Genome g = net.hedinger.prototype.sim.Worlds.founderGenome(Genome.Clade.HERBIVORE);
 			g.mlp = null;
 			g.brain = net.hedinger.prototype.sim.Worlds.starterBrain();
+			// The recipe also draws a life of 10,000 to 100,000 ticks, and the
+			// claim needs a body that old age does not take first: one draw gave
+			// 11,278 and the forager died of old age, fed, before the count ended.
+			g.maxAge = 100000;
 			// Suppress breeding so we test one forager feeding itself, not a cohort:
 			// the starter mates whenever able, which in an unbounded room (no steward
 			// ceiling) would explode and overgraze. The live world's minded cap
@@ -18531,7 +18596,6 @@ public class SimTests {
 			g.boldness = -0.2;
 			g.greed = 1.7;
 			g.determination = 3.25;
-			g.patience = 777;
 			g.brain = new Brain(new int[][] { { 1, 1, 9, 0 }, { 13, 1, 1, 0 }, { 14, 2, 8, 0 },
 					{ 3, 5, 2, 6 } });
 
@@ -18547,7 +18611,6 @@ public class SimTests {
 			assertTrue("xenophobia round-trips exactly", g.xenophobia == back.xenophobia);
 			assertTrue("greed round-trips exactly", g.greed == back.greed);
 			assertTrue("determination round-trips exactly", g.determination == back.determination);
-			assertEquals("patience round-trips", g.patience, back.patience);
 			// Determination shipped under the key "loyal" for its first afternoon.
 			// A recording made in that window must not quietly lose the gene.
 			Genome legacy = net.hedinger.prototype.entities.GenomeCodec.decode(
@@ -25219,7 +25282,7 @@ public class SimTests {
 				new AHunterSeesQuarryLargerThanItselfAsPrey(),
 				new ASmallHunterLivesOnSmallQuarry(),
 				new GreedDecidesHowFarUpAHunterPunches(),
-				new PatienceIsWhenAHunterLetsGo(),
+				new AHunterChasesUntilItIsExhausted(),
 				new AHunterIgnoresRivalsWhenSeekingPrey(),
 				new AHunterPassesAScavengerForTheHerd(),
 				new AHuntersPreferenceDecidesItsQuarry(),

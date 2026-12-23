@@ -1033,7 +1033,6 @@ final class WorldHost {
 					gm.put("boldness", round(g.boldness));
 					gm.put("greed", round(g.greed));
 					gm.put("determination", round(g.determination));
-					gm.put("patience", g.patience);
 					// How it stands the air: its comfort band, how much of its warmth it
 					// makes, how much coat it wears.
 					gm.put("thermalOptimum", round(g.thermalOptimum));

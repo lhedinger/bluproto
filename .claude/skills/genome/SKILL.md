@@ -154,8 +154,8 @@ uses.
   weighs size by it. `det` (determination) is how much better a new goal
   must be before the body gives up the current one.
 - **Hunting:** `pred` (predatory) is the gain on the prey channel; for a
-  parasite it is also how much bigger a host must be. `patience` is how
-  long a chase is held before it is given up.
+  parasite it is also how much bigger a host must be. Glycogen ends a
+  chase; a `patience` key in an old file is ignored.
 - **Fleeing and company:** `xeno` (xenophobia) flees bigger and unlike
   bodies and narrows the mate reach; `greg` (gregariousness) draws the
   body to similar bodies; `bold` (boldness) reduces flight.

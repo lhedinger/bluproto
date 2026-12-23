@@ -353,7 +353,8 @@ life:
   not at all between meals; a carcass is worth the meat the hunter can fit
   above the full line (`PRED_FULL_HUNGER`). The best quarry by the mind's
   standard (`A_PREY`) over distance is the pick, and the hunter keeps it until
-  it eats it, loses it, lets it go on `patience`, or the latch closes. The hunt
+  it eats it, loses it, is exhausted (glycogen at the exhaustion floor), or
+  the latch closes. No gene sets a time for the chase. The hunt
   used to weigh `predatory` sport, `greed` as an exponent, `determination` for
   switching and a `reserve` stamina line as well; the sport kept nearly full
   hunters on the chase, and the stamina line, crossed on an empty gut, never

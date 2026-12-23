@@ -1264,9 +1264,9 @@ public final class Mechanics {
 						+ "held one. Only the scavenger uses it: a hunter keeps its quarry until it "
 						+ "eats, loses or lets go of it, a grazer rescans every "
 						+ num(TestNPC.FORAGE_SCAN_PERIOD) + " ticks, and a parasite holds by grip."),
-				row("patience", num(Genome.PATIENCE_MIN) + " – " + num(Genome.PATIENCE_MAX), "ticks",
-						"How long a hunter chases with no bite before it lets go. It then ignores "
-						+ "that animal for as long again."),
+				row("Chase limit", "glycogen above " + pct(NPC.EXHAUSTION), "of the store",
+						"A hunter keeps its quarry until it is exhausted. Below the floor it wants "
+						+ "no living body, and a carcass still. No gene sets a time."),
 				row("Mate reach", num(Genome.MATE_REACH) + " ÷ (1 + 2 × xenophobia)", "colour distance",
 						"How close a partner's colour must be, both ways, for courtship. Drifted "
 						+ "colours stop clearing it, and that is what makes species."),
@@ -1348,8 +1348,8 @@ public final class Mechanics {
 						item("the hunt", "One quarry, scored value over effort, kept until a "
 								+ "rival beats its score × determination. A chase stuck for "
 								+ num(TestNPC.HUNT_GIVEUP_TICKS)
-								+ " ticks ends, and so does one past the lineage's patience "
-								+ "with no bite."),
+								+ " ticks ends, and so does one when the hunter is "
+								+ "exhausted (glycogen at the floor)."),
 						item("appetite gates", "Hunts above " + num(TestNPC.PRED_HUNT_HUNGER)
 								+ " hunger and stops killing below " + num(TestNPC.PRED_FULL_HUNGER)
 								+ ", since a full gut wastes the prey. Eats its own kind only above "
