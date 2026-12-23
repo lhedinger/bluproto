@@ -2554,11 +2554,19 @@ public class TestNPC extends NPC {
 			// hunter runs on to where it last saw it, and gives it up only on
 			// arriving there with it still unseen. Dropping it at the first
 			// broken sightline let a grazer escape by one step into a thicket.
-			if (len(seenX - X, seenY - Y) <= TRACE_ARRIVE) {
+			double toSpot = len(seenX - X, seenY - Y);
+			if (!tracing) {
+				traceNear = toSpot; // a new run: the nearest it has been is here
+			}
+			// Arrived on the spot, or past it: a body turns in a circle wider
+			// than TRACE_ARRIVE, so one that came in at an angle would circle
+			// the spot and never touch it.
+			if (toSpot <= TRACE_ARRIVE || (traceNear <= TRACE_PASS && toSpot > traceNear + TRACE_ARRIVE)) {
 				preyTarget = null; // at the spot, and it is not here
 				seenQuarry = null;
 				return null;
 			}
+			traceNear = Math.min(traceNear, toSpot);
 			tracing = true;
 		} else if (t.getLvl() != getLvl() || !edibleQuarry(t, cannibal)
 				|| (!t.isDead() && (!seen || appetite(t) <= 0))) {
@@ -2623,9 +2631,21 @@ public class TestNPC extends NPC {
 	/** Whether a hunter that loses sight of its quarry runs on to where it last
 	 *  saw it (-Dbluproto.notrace=true turns it off, for comparison). */
 	private static final boolean TRACE_LAST_SEEN = !Boolean.getBoolean("bluproto.notrace");
-	/** How close to the last-seen spot counts as arriving there. */
+	/**
+	 * How close to the last-seen spot counts as arriving there: on it, to
+	 * within a step or two. It was a whole tile, and the spot is where the
+	 * quarry stood before it went out of sight, which is outside the cover it
+	 * went into: the hunter stopped a tile short of the thicket's edge and
+	 * dropped a quarry that one more tile would have put back in its reach.
+	 */
 	@Unit("tiles")
-	public static final double TRACE_ARRIVE = 1.0;
+	public static final double TRACE_ARRIVE = 0.1;
+	/** Inside this distance of the spot, a distance that grows again means the
+	 *  body has passed it. */
+	@Unit("tiles")
+	public static final double TRACE_PASS = 0.5;
+	/** The nearest this run has come to the last-seen spot. */
+	private double traceNear = Double.MAX_VALUE;
 	/** The quarry last seen, and where; and whether the chase now runs on that
 	 *  spot rather than on the quarry itself (it is out of sight). */
 	private NPC seenQuarry = null;
