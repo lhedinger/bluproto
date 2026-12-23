@@ -21700,7 +21700,9 @@ public class SimTests {
 			java.util.List<TestNPC> herd = living(w, Genome.Clade.HERBIVORE);
 			for (Genome.Clade clade : Genome.Clade.values()) {
 				java.util.List<TestNPC> bodies = living(w, clade);
-				assertEquals(clade + " founds at the warden's floor", steward.floor(clade), bodies.size());
+				int floors = clade == Genome.Clade.PREDATOR ? net.hedinger.prototype.sim.Worlds.HUNTER_FOUNDING : 1;
+				assertEquals(clade + " founds at the warden's floor, the hunters at two",
+						floors * steward.floor(clade), bodies.size());
 				int funded = 0, near = 0;
 				for (TestNPC t : bodies) {
 					Genome g = t.getGenome();

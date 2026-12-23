@@ -539,6 +539,14 @@ public final class Worlds {
 	 */
 	private static final int CLADE_FLOOR = 10;
 	/**
+	 * How many hunters a new world starts with, in floors: 80 on the live map,
+	 * which is also what the warden puts back when the clade falls under its
+	 * floor ({@link WorldSteward#RESEED_BOOST}). The other clades start at one
+	 * floor. The floor itself does not move, so the warden steps in at the
+	 * same count as before.
+	 */
+	public static final int HUNTER_FOUNDING = 2;
+	/**
 	 * The herd's own floor, four times the consumers'. The herd is what the other
 	 * three live on, and every one of them boosts to twice its floor the moment
 	 * it dips: with all four floors at ten, thirty hunters and thirty parasites
@@ -8092,7 +8100,8 @@ public final class Worlds {
 				new int[] { Math.max(6, sc(SCAV_PARA_FLOOR, scale)), Math.max(100, sc(100, scale)) });
 		w.spawnEntity(steward);
 
-		// The founding population: every clade at its floor, through the one
+		// The founding population: every clade at its floor (the hunters at
+		// HUNTER_FOUNDING floors), through the one
 		// recipe the warden restores it with (see foundGroup) -- so the world at
 		// tick zero is what the warden would have put there, kin group by kin
 		// group, each placed by its food. The herd first, since the three clades
@@ -8111,7 +8120,8 @@ public final class Worlds {
 					net.hedinger.prototype.entities.Genome.Clade.PREDATOR,
 					net.hedinger.prototype.entities.Genome.Clade.SCAVENGER,
 					net.hedinger.prototype.entities.Genome.Clade.PARASITE }) {
-				found(w, clade, SURFACE_Z, steward.floor(clade));
+				boolean hunter = clade == net.hedinger.prototype.entities.Genome.Clade.PREDATOR;
+				found(w, clade, SURFACE_Z, (hunter ? HUNTER_FOUNDING : 1) * steward.floor(clade));
 			}
 		}
 
