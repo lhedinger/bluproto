@@ -380,7 +380,7 @@ function paintFall(d: Uint32Array, W: number, tx: number, ty: number, fx: number
 }
 
 /** The face band of a wall tile (Grid.wallDepth): the cornice row, then the face to the tile's foot. */
-const CORNICE = Math.floor(ART * 0.55);
+const CORNICE = Math.floor(ART * 0.35); // Grid.WALL_FACE
 /** Half the width of a fall down a face, in art-px: a spring's brook is one tile of water. */
 const FACE_HALF = 3;
 

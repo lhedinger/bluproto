@@ -216,7 +216,10 @@ One sun, straight overhead-north. The grammar:
 - **Raised things**: screen-**north edge lit** (ramp highlight, or ×1.3
   shade), screen-**south edge sunk** (×0.65), long flanks rimmed slightly dark
   (×0.78). Walls add a face band where mass fronts open ground to the south,
-  and a cornice/base-shadow read (`wallDepth`). Doors, crates and slabs reuse
+  from 0.35 of the tile down (`Grid.WALL_FACE`; at 0.55 it was a sliver and a
+  block read flat), and a cornice/base-shadow read (`wallDepth`). The top is
+  lifted ×1.22 and the face sunk ×0.78 on top of that, so a mass stands off
+  the ground round it. Doors, crates and slabs reuse
   exactly this.
 - **A face needs a drop to front.** The band is drawn where a mass stands
   *above* what is beside it, so a tile that arrives at the mass's own height
