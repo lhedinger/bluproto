@@ -2469,6 +2469,16 @@ public class TestNPC extends NPC {
 		return Math.max(0, atHunger - PRED_FULL_HUNGER) * NPC.GUT_PER_MASS * adultMass();
 	}
 
+	/** Whether the forage seek has brought this hunter to its carcass: the
+	 *  held quarry is dead and in the reach the mouth eats at. */
+	private boolean atHeldCarcass(int seekClass) {
+		NPC q = huntPick;
+		if (seekClass != AgentIO.SEEK_FORAGE || !niche().hunts() || q == null || !q.isDead() || q.isRemoved()) {
+			return false;
+		}
+		return distance(q.getX(), q.getY(), q.getZ()) <= (getSize() + q.getSize()) / 2.0 + CARRION_REACH;
+	}
+
 	/** Whether this hunter takes up living quarry now: a minded one while its
 	 *  appetite latch is open, a scripted one until it is full. */
 	private boolean hunting() {
@@ -2537,7 +2547,7 @@ public class TestNPC extends NPC {
 		if (t == null) {
 			return null;
 		}
-		boolean seen = t.isDead() || isInLOS(t);
+		boolean seen = t.isDead() || isInLOS(t) || feltClose(t);
 		if (!t.isDead() && !seen && t.getLvl() == getLvl() && edibleQuarry(t, cannibal) && appetite(t) > 0
 				&& TRACE_LAST_SEEN && seenQuarry == t) {
 			// Out of sight -- into cover, round a corner -- but not yet lost: the
@@ -2579,6 +2589,33 @@ public class TestNPC extends NPC {
 			return null;
 		}
 		return t;
+	}
+
+	/**
+	 * How near a held quarry stays known with no line of sight: the hunter
+	 * hears and smells what it runs down at arm's length.
+	 *
+	 * <p>Sight is tile to tile, and a body in a cover tile is seen only from
+	 * that tile. So a grazer one step into a thicket was gone to the hunter at
+	 * its heels, and the run to the last-seen spot ended at once, because the
+	 * hunter stood within {@link #TRACE_ARRIVE} of that spot already. Measured
+	 * on seeds 7 and 3 over 40,000 ticks: of the chases that ended with the
+	 * quarry alive and not out of patience, 74-96% ended with it under 1.5
+	 * tiles away, and the hunter then took up another quarry in another
+	 * direction.
+	 *
+	 * <p>It holds a quarry and finds none: the scan for a new one is still by
+	 * sight, so cover hides a grazer from a hunter that is not on it already.
+	 */
+	@Unit("tiles")
+	public static final double HELD_SENSE_R = 1.5;
+
+	/** Whether {@code t}, a held quarry, is near enough to follow unseen, and
+	 *  a straight walk reaches it (a wall between the two is not arm's length). */
+	private boolean feltClose(NPC t) {
+		return !t.isDead() && t.getLvl() == getLvl()
+				&& distance(t.getX(), t.getY(), t.getZ()) <= HELD_SENSE_R
+				&& groundLineTo((int) t.getX(), (int) t.getY());
 	}
 
 	/** The quarry this hunter has committed to; see {@link #heldPrey}. */
@@ -3745,6 +3782,16 @@ public class TestNPC extends NPC {
 	 * the last. Pure tile reads, no allocation.
 	 */
 	private boolean walkableLineTo(int tx, int ty) {
+		return lineTo(tx, ty, false);
+	}
+
+	/** {@link #walkableLineTo} for a body on foot: the line also stops at water,
+	 *  magma and a hole. */
+	private boolean groundLineTo(int tx, int ty) {
+		return lineTo(tx, ty, !isFlying());
+	}
+
+	private boolean lineTo(int tx, int ty, boolean onFoot) {
 		double gx = tx + 0.5, gy = ty + 0.5;
 		double dx = gx - X, dy = gy - Y;
 		double dist = len(dx, dy);
@@ -3757,6 +3804,14 @@ public class TestNPC extends NPC {
 			double f = i / (double) steps;
 			double nx = X + dx * f, ny = Y + dy * f;
 			if (!getWorld().isConnectedSpace(px, py, Z, nx, ny, Z)) {
+				return false;
+			}
+			// Open air is not ground. Water and a hole pass the test above, which
+			// is the flyer's, and a walker stops at the bank: the same two the
+			// unstick reflex counts as terrain in the way (terrainBlockedAhead).
+			net.hedinger.prototype.engine.Tile over = getWorld().getTile(nx, ny, Z);
+			if (onFoot && over != null && (over.blocksWalkers()
+					|| over.getType() == net.hedinger.prototype.engine.Tile.TileType.TYPE_HOLE)) {
 				return false;
 			}
 			px = nx;
@@ -4358,9 +4413,16 @@ public class TestNPC extends NPC {
 			throttle = 0;
 			lastThrottle = 0; // resting, not pinned: the unstick reflex reads this
 		}
-		if (sitting && !mating) {
+		// A body at its meal stands. The steer above aims at the food, and with
+		// the food underfoot that bearing is noise: a hunter on its kill turned
+		// as far as a tick allows, every tick, which read as a spin (on seed 7,
+		// 47% of the ticks an adult hunter spent turning in place). A held
+		// carcass in reach is a sitting too, eating this tick or waiting for
+		// the gut to make room.
+		if ((sitting || atHeldCarcass(seekClass)) && !mating && !away) {
 			throttle = 0;
 			lastThrottle = 0;
+			t = 0;
 		}
 		if (mating && !resting && !Double.isNaN(mateSteer)) {
 			t = clamp(mateSteer / MAX_TURN, -1, 1); // walk to the partner
