@@ -605,6 +605,14 @@ final class SpriteCatalog {
 			beltVariant(out, t, "carries south", Tile.DIR_S);
 			beltVariant(out, t, "carries west", Tile.DIR_W);
 			return;
+		case TYPE_CATWALK:
+			// The axis is stated by the builder, and a deck wider than one
+			// tile keeps its rails on its outer edges only.
+			deckVariant(out, t, "one wide, east-west", 1, Tile.DIR_E);
+			deckVariant(out, t, "one wide, north-south", 1, Tile.DIR_N);
+			deckVariant(out, t, "three wide, east-west", 3, Tile.DIR_E);
+			deckVariant(out, t, "three wide, north-south", 3, Tile.DIR_N);
+			return;
 		case TYPE_DUCT:
 			// A duct stays two: it is a crawl-space, and a crawl-space is the
 			// same passage whichever way you go along it.
@@ -762,6 +770,24 @@ final class SpriteCatalog {
 			int by = vertical ? i : 3;
 			w.setTile(bx, by, 0, t);
 			w.getTile(bx, by, 0).setBeltRun(dir);
+		}
+		bakeVariant(out, w, t, cap);
+	}
+
+	/** A straight catwalk deck, {@code width} lanes wide, laid along
+	 *  {@code dir} and told so: the bridge as its builder lays it. */
+	private void deckVariant(StringBuilder out, Tile.TileType t, String cap, int width, int dir) {
+		World w = stage(8, 8);
+		fill(w, Tile.TileType.TYPE_PLATE);
+		boolean vertical = (dir & 1) == 0;
+		for (int i = 1; i <= 6; i++) {
+			for (int k = 0; k < width; k++) {
+				int lane = 4 - width / 2 + k - (width == 1 ? 1 : 0);
+				int bx = vertical ? lane : i;
+				int by = vertical ? i : lane;
+				w.setTile(bx, by, 0, t);
+				w.getTile(bx, by, 0).setCatwalkRun(dir);
+			}
 		}
 		bakeVariant(out, w, t, cap);
 	}
