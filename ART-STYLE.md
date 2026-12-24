@@ -221,7 +221,9 @@ One sun, straight overhead-north. The grammar:
   lifted ×1.22 and the face sunk ×0.78 on top of that, so a mass stands off
   the ground round it, and one art-pixel of outline runs wherever the mass
   meets anything that is not more of it: its darkest shade ×0.5, a fixed
-  dark, so the lift cannot wash it out (`Grid.WALL_OUTLINE`). Doors, crates and slabs reuse
+  dark, so the lift cannot wash it out (`Grid.WALL_OUTLINE`). Walls take no
+  lit north band: over the lifted top and the outline it read as a second
+  rim on the side away from the face. Doors, crates and slabs reuse
   exactly this.
 - **A face needs a drop to front.** The band is drawn where a mass stands
   *above* what is beside it, so a tile that arrives at the mass's own height
