@@ -646,30 +646,20 @@ public class Grid {
 							// The value split: the top in the light, the face in its
 							// own shade, so a mass stands off the ground round it.
 							// Before the raised read, so its rims keep their weight.
-							col = face ? darken(col, WALL_FACE_SINK) : lighten(col, WALL_TOP_LIFT);
-							col = wallDepth(col, ai, aj, A, wallS, wallE, wallW);
-							// The outline: one art-pixel wherever the mass meets anything
-							// that is not more of it, the pixel's own colour darkened.
-							// Darkened after the lift, so the lift cannot wash it out; a
-							// share of the pixel and not a fixed near-black, so it reads
-							// as a thin edge rather than a drawn line.
-							if ((!wallW && ai == 0) || (!wallE && ai == A - 1)
-									|| (!wallN && aj == 0) || (!wallS && aj == A - 1)) {
-								col = darken(col, WALL_OUTLINE);
-							}
+							col = massRead(col, ai, aj, A, face, wallN, wallS, wallE, wallW);
 						} else if (cl == GroundTextures.CLS_SERVER) {
 							// A rack is a solid and takes the raised read like any
 							// mass, but it is a cabinet rather than a poured wall:
 							// one cross-section face, no separate south face band,
-							// because the thing is the same all the way down.
-							boolean litRack = aj < A * 0.28;
-							col = GroundTextures.serverRack(ai, aj, gx, gy, litRack);
-							col = wallDepth(col, ai, aj, A, wallS, wallE, wallW);
+							// because the thing is the same all the way down. No lit
+							// north band, as the walls have none.
+							col = GroundTextures.serverRack(ai, aj, gx, gy, false);
+							col = massRead(col, ai, aj, A, !wallS && aj >= A * WALL_FACE, wallN, wallS, wallE, wallW);
 						} else if (cl == GroundTextures.CLS_WINDOW) {
 							// Glazing takes the rack's treatment: a solid with the
 							// raised read, the same all the way down.
 							col = GroundTextures.windowWall(ai, aj, gx, gy);
-							col = wallDepth(col, ai, aj, A, wallS, wallE, wallW);
+							col = massRead(col, ai, aj, A, !wallS && aj >= A * WALL_FACE, wallN, wallS, wallE, wallW);
 						} else if (cl == GroundTextures.CLS_DESK) {
 							col = GroundTextures.desk(ai, aj, gx, gy);
 						} else if (cl == GroundTextures.CLS_BUNK) {
@@ -1006,6 +996,27 @@ public class Grid {
 	static final double WALL_TOP_LIFT = 1.22, WALL_FACE_SINK = 0.78;
 	/** The outline round a wall mass: the edge pixel times this. */
 	static final double WALL_OUTLINE = 0.62;
+
+	/**
+	 * What every raised mass gets over its own texture -- walls of every
+	 * material, server racks, glazing: the top lifted and the face sunk (the
+	 * value split that stands it off the ground round it), then the raised
+	 * read ({@link #wallDepth}), then the outline, one art-pixel of the
+	 * pixel's own colour darkened wherever the mass meets anything that is
+	 * not more of it. The outline comes after the lift so the lift cannot
+	 * wash it out, and is a share of the pixel and not a fixed near-black,
+	 * so it reads as a thin edge rather than a drawn line.
+	 */
+	private static int massRead(int col, int ai, int aj, int A, boolean face,
+			boolean wallN, boolean wallS, boolean wallE, boolean wallW) {
+		col = face ? darken(col, WALL_FACE_SINK) : lighten(col, WALL_TOP_LIFT);
+		col = wallDepth(col, ai, aj, A, wallS, wallE, wallW);
+		if ((!wallW && ai == 0) || (!wallE && ai == A - 1)
+				|| (!wallN && aj == 0) || (!wallS && aj == A - 1)) {
+			col = darken(col, WALL_OUTLINE);
+		}
+		return col;
+	}
 
 	private static int wallDepth(int col, int ai, int aj, int A,
 			boolean wallS, boolean wallE, boolean wallW) {
