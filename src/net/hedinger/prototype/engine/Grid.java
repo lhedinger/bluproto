@@ -623,7 +623,10 @@ public class Grid {
 							// open ground to the south; wallDepth then adds the raised
 							// read -- cornice, base shadow, silhouette rims.
 							boolean face = !wallS && aj >= A * WALL_FACE;
-							boolean lit = !wallN && aj < A * 0.28;
+							// No lit band on the north edge: with the top lifted and an
+							// outline round the mass, a bright back edge read as a
+							// second rim, and drew the eye to the side away from the face.
+							boolean lit = false;
 							if (cl == GroundTextures.CLS_WALL) {
 								col = face ? GroundTextures.wallFace(gx, gy)
 										: GroundTextures.wallTop(gx, gy, lit);
