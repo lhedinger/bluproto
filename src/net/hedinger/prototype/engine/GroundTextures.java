@@ -1882,7 +1882,18 @@ public final class GroundTextures {
 	 * grate exactly as it does through a pit.
 	 */
 	public static Integer catwalk(int along, int across, int px, int py) {
-		if (across <= 1 || across >= 10) {
+		return catwalk(along, across, px, py, true, true);
+	}
+
+	/**
+	 * As above, with each side rail drawn only if asked for. A bridge wider
+	 * than one tile is one deck: its rails run along its outer edges, and the
+	 * seams between its lanes are grate like the rest. Drawn per tile, every
+	 * lane had its own pair of rails and the bridge read as planks side by side.
+	 */
+	public static Integer catwalk(int along, int across, int px, int py,
+			boolean railLow, boolean railHigh) {
+		if ((railLow && across <= 1) || (railHigh && across >= 10)) {
 			return across == 0 || across == 11
 					? RAMP[CLS_CATWALK][2] : RAMP[CLS_CATWALK][1]; // rails, lit outer edge
 		}

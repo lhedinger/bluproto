@@ -231,6 +231,38 @@ public class Tile {
 		beltRun = dir & 3;
 	}
 
+	// --- catwalk run --------------------------------------------------------
+	/**
+	 * Which axis a {@code CATWALK} runs along: 0 north-south, 1 east-west, or
+	 * -1 when nobody said, and the art reads it from the neighbours as before.
+	 *
+	 * <p>A one-wide run can work out its axis from the sides it continues
+	 * into. A bridge three tiles wide cannot: every tile in it has catwalk on
+	 * all four sides, so the neighbour test answered "east-west" for all of
+	 * them, and a bridge laid north-south drew as three planks laid across
+	 * its own length. The builder knows which way the bridge goes, so the tile
+	 * carries it, for the reason {@link #beltRun} is stored. An axis and not a
+	 * heading: a walkway is the same walkway either way along it.
+	 */
+	private byte catwalkRun = -1;
+
+	/** Whether a builder stated this catwalk's axis (see {@link #catwalkRun}). */
+	public boolean hasCatwalkRun() {
+		return catwalkRun >= 0;
+	}
+
+	/** True if this catwalk was laid north-south; meaningful only when
+	 *  {@link #hasCatwalkRun()}. */
+	public boolean catwalkRunsNorthSouth() {
+		return catwalkRun == 0;
+	}
+
+	/** Lays this catwalk along {@code dir}; north and south give the same
+	 *  axis, as do east and west. */
+	public void setCatwalkRun(int dir) {
+		catwalkRun = (byte) (dir & 1);
+	}
+
 	// Tall grass is a purely cosmetic overlay: blades drawn on top of the ground
 	// that bend aside as entities pass through. It has NO effect on movement,
 	// perception, vegetation, or anything the simulation reads -- it is only a

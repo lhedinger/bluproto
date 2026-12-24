@@ -18031,6 +18031,63 @@ public class SimTests {
 	 * inside the map, none over another on its level, and none left with the
 	 * generic fallback name.
 	 */
+	/**
+	 * A catwalk runs the way its builder laid it, and a deck wider than one
+	 * tile is one deck. Every lane of a three-wide bridge has catwalk on all
+	 * four sides, so the neighbour test drew every bridge east-west and gave
+	 * each lane its own pair of rails: a bridge laid north-south read as
+	 * planks laid across its own length. So the axis is stored on the tile,
+	 * north and south are one axis, a second write changes nothing, and a
+	 * side with no rail is grate like the deck's middle.
+	 */
+	static class ACatwalkRunsTheWayItWasLaid extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
+		public void run() {
+			Tile t = new Tile(0, 0, 0, Tile.TileType.TYPE_CATWALK);
+			assertTrue("a catwalk nobody laid states no axis", !t.hasCatwalkRun());
+			t.setCatwalkRun(Tile.DIR_S);
+			assertTrue("laid south, it runs north-south", t.hasCatwalkRun() && t.catwalkRunsNorthSouth());
+			t.setCatwalkRun(Tile.DIR_N);
+			assertTrue("north is the same axis as south", t.catwalkRunsNorthSouth());
+			t.setCatwalkRun(Tile.DIR_W);
+			t.setCatwalkRun(Tile.DIR_W);
+			assertTrue("laid west twice, it runs east-west once", !t.catwalkRunsNorthSouth());
+			assertEquals("and east is the same axis", 1, sameAxis(Tile.DIR_E, Tile.DIR_W));
+
+			int rail = GroundTextures.rampColor(GroundTextures.CLS_CATWALK, 2);
+			int railsDrawn = 0, railsOnSeams = 0;
+			for (int along = 0; along < 24; along++) {
+				for (int across : new int[] { 0, 1, 10, 11 }) {
+					Integer edge = GroundTextures.catwalk(along, across, along, across, true, true);
+					Integer seam = GroundTextures.catwalk(along, across, along, across, false, false);
+					Integer middle = GroundTextures.catwalk(along, 5, along, across, true, true);
+					if (edge != null && across != 1 && across != 10 && edge == rail) {
+						railsDrawn++;
+					}
+					if (seam != null && seam == rail) {
+						railsOnSeams++;
+					}
+					assertEquals("a seam is grate exactly where the middle is (along " + along + ")",
+							middle == null ? 1 : 0, seam == null ? 1 : 0);
+				}
+			}
+			assertEquals("the outer edge carries its lit rail", 48, railsDrawn);
+			assertEquals("a seam between lanes carries none", 0, railsOnSeams);
+		}
+
+		private static int sameAxis(int a, int b) {
+			Tile x = new Tile(0, 0, 0, Tile.TileType.TYPE_CATWALK), y = new Tile(0, 0, 0, Tile.TileType.TYPE_CATWALK);
+			x.setCatwalkRun(a);
+			y.setCatwalkRun(b);
+			return x.catwalkRunsNorthSouth() == y.catwalkRunsNorthSouth() ? 1 : 0;
+		}
+	}
+
 	static class EveryBuildingHasAName extends Scenario {
 		@Override
 		public Kind kind() {
@@ -24734,6 +24791,7 @@ public class SimTests {
 				new TheLiveMagmaIsPaintedFromItsRamp(),
 				new TheUnderdarkRunsHot(),
 				new EveryBuildingHasAName(),
+				new ACatwalkRunsTheWayItWasLaid(),
 				new TheDeepGrowsLichenAndDriesToSalt(),
 				new TheRavineIsCutButTheWorldHolds(),
 				new TheSkyIsMostlyEmptyAndNothingFloats(),

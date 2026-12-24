@@ -752,13 +752,18 @@ public class Grid {
 						} else if (cl == GroundTextures.CLS_CATWALK) {
 							// Grated walkway: rails and cross-treads, with the void
 							// (and whatever lies below) showing through the gaps.
-							boolean ns = isType(x, y - 1, Tile.TileType.TYPE_CATWALK)
-									|| isType(x, y + 1, Tile.TileType.TYPE_CATWALK);
-							boolean ew = isType(x - 1, y, Tile.TileType.TYPE_CATWALK)
-									|| isType(x + 1, y, Tile.TileType.TYPE_CATWALK);
-							Integer cw = ns && !ew
-									? GroundTextures.catwalk(gy, ai, gx, gy)
-									: GroundTextures.catwalk(gx, aj, gx, gy);
+							// The axis is the tile's own when its builder stated it
+							// (a bridge wider than one tile cannot be read from its
+							// neighbours: every lane has catwalk on all four sides).
+							// The rails go only where the deck ends: a side whose
+							// neighbour is catwalk running the same way is a seam
+							// between lanes, and is grate.
+							boolean nsRun = catwalkNorthSouth(x, y);
+							Integer cw = nsRun
+									? GroundTextures.catwalk(gy, ai, gx, gy,
+											!sameCatwalk(x - 1, y, true), !sameCatwalk(x + 1, y, true))
+									: GroundTextures.catwalk(gx, aj, gx, gy,
+											!sameCatwalk(x, y - 1, false), !sameCatwalk(x, y + 1, false));
 							// A grate gap is a small pit, and takes a pit's treatment:
 							// the void shade, scattered open onto whatever lies below.
 							if (cw == null) {
@@ -1755,6 +1760,27 @@ public class Grid {
 			return false;
 		}
 		return tiles[nx][ny].getType() == type;
+	}
+
+	/** Whether the catwalk at (x, y) runs north-south: the axis its builder
+	 *  stated, or, where none was, the old reading from the neighbours (a run
+	 *  with catwalk north or south and none east or west). */
+	private boolean catwalkNorthSouth(int x, int y) {
+		Tile t = tiles[x][y];
+		if (t.hasCatwalkRun()) {
+			return t.catwalkRunsNorthSouth();
+		}
+		boolean ns = isType(x, y - 1, Tile.TileType.TYPE_CATWALK)
+				|| isType(x, y + 1, Tile.TileType.TYPE_CATWALK);
+		boolean ew = isType(x - 1, y, Tile.TileType.TYPE_CATWALK)
+				|| isType(x + 1, y, Tile.TileType.TYPE_CATWALK);
+		return ns && !ew;
+	}
+
+	/** Whether (nx, ny) is catwalk running along the given axis: the next lane
+	 *  of the same deck, so the side between them is a seam and takes no rail. */
+	private boolean sameCatwalk(int nx, int ny, boolean northSouth) {
+		return isType(nx, ny, Tile.TileType.TYPE_CATWALK) && catwalkNorthSouth(nx, ny) == northSouth;
 	}
 
 	/** A wall for lighting purposes: natural rock, masonry, concrete, or a
