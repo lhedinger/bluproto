@@ -648,13 +648,14 @@ public class Grid {
 							// Before the raised read, so its rims keep their weight.
 							col = face ? darken(col, WALL_FACE_SINK) : lighten(col, WALL_TOP_LIFT);
 							col = wallDepth(col, ai, aj, A, wallS, wallE, wallW);
-							// The outline: one art-pixel of the material's own deepest
-							// shade, halved, wherever the mass meets anything that is
-							// not more of it. A fixed dark, not a share of the pixel,
-							// so the lift above cannot wash it out.
+							// The outline: one art-pixel wherever the mass meets anything
+							// that is not more of it, the pixel's own colour darkened.
+							// Darkened after the lift, so the lift cannot wash it out; a
+							// share of the pixel and not a fixed near-black, so it reads
+							// as a thin edge rather than a drawn line.
 							if ((!wallW && ai == 0) || (!wallE && ai == A - 1)
 									|| (!wallN && aj == 0) || (!wallS && aj == A - 1)) {
-								col = darken(GroundTextures.rampColor(cl, 0), WALL_OUTLINE);
+								col = darken(col, WALL_OUTLINE);
 							}
 						} else if (cl == GroundTextures.CLS_SERVER) {
 							// A rack is a solid and takes the raised read like any
@@ -1003,8 +1004,8 @@ public class Grid {
 	/** How much a wall's top is lifted and its face sunk on top of their
 	 *  textures: the contrast that stands a mass off the ground round it. */
 	static final double WALL_TOP_LIFT = 1.22, WALL_FACE_SINK = 0.78;
-	/** The outline round a wall mass: its darkest ramp shade times this. */
-	static final double WALL_OUTLINE = 0.5;
+	/** The outline round a wall mass: the edge pixel times this. */
+	static final double WALL_OUTLINE = 0.62;
 
 	private static int wallDepth(int col, int ai, int aj, int A,
 			boolean wallS, boolean wallE, boolean wallW) {

@@ -220,8 +220,9 @@ One sun, straight overhead-north. The grammar:
   block read flat), and a cornice/base-shadow read (`wallDepth`). The top is
   lifted ×1.22 and the face sunk ×0.78 on top of that, so a mass stands off
   the ground round it, and one art-pixel of outline runs wherever the mass
-  meets anything that is not more of it: its darkest shade ×0.5, a fixed
-  dark, so the lift cannot wash it out (`Grid.WALL_OUTLINE`). Walls take no
+  meets anything that is not more of it: the edge pixel ×0.62 after the
+  lift, so the lift cannot wash it out (`Grid.WALL_OUTLINE`). A fixed
+  near-black (the darkest shade ×0.5) read as a drawn line, too heavy. Walls take no
   lit north band: over the lifted top and the outline it read as a second
   rim on the side away from the face. Doors, crates and slabs reuse
   exactly this.
