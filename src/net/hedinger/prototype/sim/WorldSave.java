@@ -261,6 +261,10 @@ public final class WorldSave {
 					h = mix(h, t.hasTallGrass() ? 1 : 0);
 					h = mix(h, t.getRampUphill());
 					h = mix(h, t.getBeltRun());
+					if (t.hasCatwalkRun()) {
+						// Only where stated, so a world with none hashes as before.
+						h = mix(h, t.catwalkRunsNorthSouth() ? 2 : 3);
+					}
 				}
 			}
 		}
