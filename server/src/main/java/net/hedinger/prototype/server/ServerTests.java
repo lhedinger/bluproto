@@ -1361,8 +1361,34 @@ public final class ServerTests {
 	 * invisible to every other test in the suite — the one that shipped was
 	 * caught by eye, months late — and there is no cheaper way to ask.
 	 */
+	/** Turns the first floor tile on the bottom level whose eight neighbours
+	 *  are all dry floor into a pit. */
+	static void cutBottomPit(net.hedinger.prototype.engine.World w) {
+		for (int y = 2; y < w.getRows() - 2; y++) {
+			for (int x = 2; x < w.getColums() - 2; x++) {
+				boolean open = true;
+				for (int dx = -1; dx <= 1 && open; dx++) {
+					for (int dy = -1; dy <= 1 && open; dy++) {
+						net.hedinger.prototype.engine.Tile t = w.getTile(x + dx, y + dy, 0);
+						open = t.isWalkable() && !t.isDrop()
+								&& t.getType() != net.hedinger.prototype.engine.Tile.TileType.TYPE_WATER;
+					}
+				}
+				if (open) {
+					w.setTile(x, y, 0, net.hedinger.prototype.engine.Tile.TileType.TYPE_HOLE);
+					return;
+				}
+			}
+		}
+		throw new IllegalStateException("no open floor on the bottom level");
+	}
+
 	static void theBakeIsOpaqueExceptWhereYouCanSeeDown() {
 		net.hedinger.prototype.engine.World terrain = Worlds.demoTerrain(42);
+		// The bottom floor's only pit was the plant's shaft, and the plant now
+		// stands on the floor under the halls, not on the bottom. A pit over
+		// nothing still has to bake solid, so one is cut here to be looked at.
+		cutBottomPit(terrain);
 		// bakeBandImage through chunkRenderer, because that is the pair WorldHost
 		// serves from. renderLevelImage builds the DESKTOP renderer's layers, which
 		// composite every level into one picture — a pit there is filled in by the

@@ -18489,7 +18489,7 @@ public class SimTests {
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
 				World w = net.hedinger.prototype.sim.Worlds.demoTerrain(s);
-				int deep = w.getSurfaceZ() - 2, open = 0, lichen = 0, salt = 0, above = 0;
+				int deep = 0, open = 0, lichen = 0, salt = 0, above = 0;
 				double lichenCap = 0;
 				for (int z = 0; z < w.getLevels(); z++) {
 					for (int x = 0; x < w.getColums(); x++) {
@@ -18543,7 +18543,7 @@ public class SimTests {
 		public void run() {
 			for (long s : new long[] { 7, 42 }) {
 				World w = sharedTerrain(s);
-				int deep = w.getSurfaceZ() - 2, open = 0, basalt = 0, magma = 0, above = 0;
+				int deep = 0, open = 0, basalt = 0, magma = 0, above = 0;
 				for (int z = 0; z < w.getLevels(); z++) {
 					for (int x = 0; x < w.getColums(); x++) {
 						for (int y = 0; y < w.getRows(); y++) {
@@ -24072,7 +24072,7 @@ public class SimTests {
 		}
 
 		static boolean solid(World w, int x, int y) {
-			Tile t = w.getTile(x, y, 1);
+			Tile t = w.getTile(x, y, w.getSurfaceZ() - 1);
 			return t == null || !t.isWalkable();
 		}
 
@@ -24093,7 +24093,7 @@ public class SimTests {
 			while (!q.isEmpty()) {
 				int[] p = q.poll();
 				n++;
-				Tile t = w.getTile(p[0], p[1], 1);
+				Tile t = w.getTile(p[0], p[1], w.getSurfaceZ() - 1);
 				for (int dx = -1; dx <= 1; dx++) {
 					for (int dy = -1; dy <= 1; dy++) {
 						int nx = p[0] + dx, ny = p[1] + dy;
@@ -24104,9 +24104,9 @@ public class SimTests {
 						if (blocked != null && nx == blocked[0] && ny == blocked[1]) {
 							continue;
 						}
-						Tile o = w.getTile(nx, ny, 1);
+						Tile o = w.getTile(nx, ny, w.getSurfaceZ() - 1);
 						if (o == null || !o.isWalkable()
-								|| !t.isConnected(w, nx, ny, 1, true, false)) {
+								|| !t.isConnected(w, nx, ny, w.getSurfaceZ() - 1, true, false)) {
 							continue;
 						}
 						seen[nx][ny] = true;
@@ -24159,8 +24159,8 @@ public class SimTests {
 				floors++;
 				// Both floors, on the one origin: the halls above are a drawing
 				// too, and the atrium only works if the two stay in register.
-				drawn(w, s, "works", net.hedinger.prototype.sim.Worlds.worksPlan(), at, 0);
-				drawn(w, s, "halls", net.hedinger.prototype.sim.Worlds.hallsPlan(), at, 1);
+				drawn(w, s, "works", net.hedinger.prototype.sim.Worlds.worksPlan(), at, w.getSurfaceZ() - 2);
+				drawn(w, s, "halls", net.hedinger.prototype.sim.Worlds.hallsPlan(), at, w.getSurfaceZ() - 1);
 			}
 			assertLess("some seed actually built the facility", 0, floors);
 		}
@@ -24296,7 +24296,7 @@ public class SimTests {
 			if (x < 0 || y < 0 || x >= w.getColums() || y >= w.getRows()) {
 				return false;
 			}
-			Tile t = w.getTile(x, y, 0);
+			Tile t = w.getTile(x, y, w.getSurfaceZ() - 2);
 			return t != null && t.getType() == Tile.TileType.TYPE_COOLANT;
 		}
 	}
