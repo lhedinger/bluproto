@@ -66,11 +66,14 @@ export interface FullMsg { type: 'full'; tick: number; entities: EntityState[]; 
 export interface DeltaMsg {
   type: 'delta'; tick: number; upsert: EntityState[]; gone: number[]; total?: number;
 }
+/** Vegetation stages that moved on level `z`, packed tile<<3|state: brings any
+ *  grid at seq `from` or later to `seq` (server VegFeed.push). */
+export interface VegMsg { type: 'veg'; z: number; from: number; seq: number; changes: number[]; }
 export interface StatusMsg { type: 'status'; tick: number; paused: boolean; speed: number; }
 export interface AckMsg { type: 'ack'; cmd: string; tick: number; }
 export interface ErrorMsg { type: 'error'; message: string; }
 
-export type ServerMsg = HelloMsg | FullMsg | DeltaMsg | StatusMsg | AckMsg | ErrorMsg;
+export type ServerMsg = HelloMsg | FullMsg | DeltaMsg | VegMsg | StatusMsg | AckMsg | ErrorMsg;
 
 export type Command =
   | { cmd: 'spawnItem'; kind: string; x: number; y: number; z: number }

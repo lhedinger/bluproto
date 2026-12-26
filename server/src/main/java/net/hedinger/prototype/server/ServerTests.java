@@ -89,6 +89,7 @@ public final class ServerTests {
 		fertilityCapsTheGrassSpriteStage();
 		aFungusBedTopsOutAtStageThree();
 		vegetationFeedCarriesTheKind();
+		grazedGrassGoesOutOnTheBroadcast();
 		everyRungOfTheCactusLadderOccurs();
 		theBakeIsOpaqueExceptWhereYouCanSeeDown();
 		theUndergroundIsLitByItsOwnLight();
@@ -1935,6 +1936,51 @@ public final class ServerTests {
 	 * it. This pins both halves.
 	 */
 	/**
+	 * Grass eaten under a body leaves on the very next broadcast, not on the
+	 * level's next refresh; what moves elsewhere waits for that refresh; and a
+	 * push brings any reader from its {@code from} on to the same grid a fresh
+	 * poll gets.
+	 */
+	static void grazedGrassGoesOutOnTheBroadcast() {
+		byte[] raw = { 100, 100, 100, (byte) 255 };
+		int[] reads = { 0 };
+		java.util.function.Supplier<byte[]> level = () -> {
+			reads[0]++;
+			return raw.clone();
+		};
+		java.util.function.IntUnaryOperator tile = i -> raw[i] & 0xFF;
+		VegFeed f = new VegFeed();
+		long t = 10_000;
+		check("a first look has nothing to push", f.push(level, tile, new int[] { 0 }, t) == null);
+		long base = (Long) f.respond(level, () -> null, -1, t, 4, 1).get("seq");
+
+		raw[0] = 50; // eaten, with a body on it
+		raw[1] = 0; // moved with nobody there
+		VegFeed.Push p = f.push(level, tile, new int[] { 0, 3 }, t + 100);
+		check("the grazed tile goes out at once, alone",
+				p != null && p.changes().equals(java.util.List.of(0 << 3 | 3)));
+		check("the push starts where the reader stood", p != null && p.from() == base && p.seq() == base + 1);
+		check("standing on it again says nothing new", f.push(level, tile, new int[] { 0, 3 }, t + 200) == null);
+		check("and none of that read the whole level", reads[0] == 1);
+
+		VegFeed.Push q = f.push(level, tile, new int[0], t + 1000);
+		check("the refresh carries the rest", q != null && q.changes().equals(java.util.List.of(1 << 3 | 1)));
+		f.respond(level, () -> null, base, t + 1100, 4, 1);
+		f.respond(level, () -> null, -1, t + 1200, 4, 1);
+		check("polls between refreshes share one read", reads[0] == 2);
+
+		byte[] held = { 5, 5, 5, 0 };
+		for (VegFeed.Push m : new VegFeed.Push[] { p, q }) {
+			for (int c : m.changes()) {
+				held[c >> 3] = (byte) (c & 7);
+			}
+		}
+		byte[] fresh = java.util.Base64.getDecoder()
+				.decode((String) f.respond(level, () -> null, -1, t + 1300, 4, 1).get("states"));
+		check("pushes and a fresh poll agree", java.util.Arrays.equals(held, fresh));
+	}
+
+	/**
 	 * Every rung of the cactus's ladder actually occurs in the world.
 	 *
 	 * <p>This is the third time this shape of bug has turned up, so it gets its
@@ -1989,7 +2035,6 @@ public final class ServerTests {
 		check("and nothing lands off the ladder " + rungs,
 				rungs.keySet().stream().allMatch(r -> r >= 1 && r <= VegFeed.STAGES));
 	}
-
 	static void vegetationFeedCarriesTheKind() {
 		net.hedinger.prototype.engine.Utils.seed(42);
 		WorldHost host = hostAtTheSizeTheTestsWereWrittenFor(42);

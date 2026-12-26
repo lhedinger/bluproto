@@ -18,6 +18,8 @@ import net.hedinger.prototype.sim.EntityState;
  *   <li>{@code full} — the complete entity list (on connect, and on resync)</li>
  *   <li>{@code delta} — entities changed since the previous broadcast
  *       ({@code upsert}) and ids that vanished ({@code gone})</li>
+ *   <li>{@code veg} — vegetation stages that moved on the viewer's level (see
+ *       {@link VegFeed#push})</li>
  *   <li>{@code status} — pause/speed changes</li>
  *   <li>{@code ack}/{@code error} — response to a client command</li>
  * </ul>
@@ -59,6 +61,14 @@ final class Protocol {
 	record Delta(String type, long tick, List<EntityState> upsert, List<Integer> gone, int total) {
 		static Delta of(long tick, List<EntityState> upsert, List<Integer> gone, int total) {
 			return new Delta("delta", tick, upsert, gone, total);
+		}
+	}
+
+	/** Applies to a viewer of level {@code z} holding any seq from {@code from}
+	 *  on; {@code changes} are {@code tile << 3 | state}. */
+	record Veg(String type, int z, long from, long seq, List<Integer> changes) {
+		static Veg of(int z, VegFeed.Push p) {
+			return new Veg("veg", z, p.from(), p.seq(), p.changes());
 		}
 	}
 

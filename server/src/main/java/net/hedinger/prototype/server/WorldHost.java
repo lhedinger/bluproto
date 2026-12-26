@@ -485,6 +485,8 @@ final class WorldHost {
 			// viewer: the key packs the level with the below flag.
 			java.util.Map<Integer, String> jsonByLevel = new java.util.HashMap<>();
 			java.util.Map<Integer, byte[]> binByLevel = new java.util.HashMap<>();
+			java.util.Map<Integer, String> vegByLevel = new java.util.HashMap<>();
+			WorldSnapshot before, after;
 			synchronized (lock) {
 				WorldSnapshot now = runner.snapshot();
 				if (now.tick() == lastSent.tick() && !forceFull) {
@@ -545,7 +547,16 @@ final class WorldHost {
 						}
 					}
 				}
+				before = lastSent;
+				after = now;
 				lastSent = now;
+			}
+			for (WsContext ctx : sessions) {
+				int z = subKey(ctx) >> 1;
+				if (!vegByLevel.containsKey(z)) {
+					VegFeed.Push p = vegetationPush(z, before, after);
+					vegByLevel.put(z, p == null ? null : Protocol.write(Protocol.Veg.of(z, p)));
+				}
 			}
 			int biggest = 0;
 			for (byte[] m : binByLevel.values()) {
@@ -570,6 +581,10 @@ final class WorldHost {
 					if (msg != null) {
 						ctx.send(msg);
 					}
+				}
+				String veg = vegByLevel.get(key >> 1);
+				if (veg != null) {
+					ctx.send(veg);
 				}
 			}
 		} catch (Exception e) {
@@ -1285,14 +1300,33 @@ final class WorldHost {
 			new java.util.concurrent.ConcurrentHashMap<>();
 
 	java.util.Map<String, Object> vegetationSince(int z, long since) {
-		byte[] raw = vegetation(z);
-		if (raw == null) {
+		var w = runner.world();
+		if (z < 0 || z >= w.getLevels()) {
 			return null;
 		}
-		var w = runner.world();
 		VegFeed f = vegFeeds.computeIfAbsent(z, k -> new VegFeed());
-		return f.respond(raw, vegKinds(z), since, System.currentTimeMillis(),
+		return f.respond(() -> vegetation(z), () -> vegKinds(z), since, System.currentTimeMillis(),
 				w.getColums(), w.getRows());
+	}
+
+	/**
+	 * What the grass of level {@code z} owes its viewers this broadcast, or
+	 * null. Grazing is underfoot ({@code NPC.graze}), so the tiles that can
+	 * have moved fast are the ones under a body now or at the last broadcast;
+	 * anything else waits for the level's one-second refresh.
+	 */
+	VegFeed.Push vegetationPush(int z, WorldSnapshot before, WorldSnapshot now) {
+		var w = runner.world();
+		int cols = w.getColums(), rows = w.getRows();
+		int[] touched = java.util.stream.Stream.of(before, now)
+				.flatMap(s -> s.entities().stream())
+				.filter(e -> (int) Math.round(e.z()) == z && e.x() >= 0 && e.y() >= 0
+						&& e.x() < cols && e.y() < rows)
+				.mapToInt(e -> (int) e.y() * cols + (int) e.x())
+				.distinct().toArray();
+		return vegFeeds.computeIfAbsent(z, k -> new VegFeed()).push(() -> vegetation(z),
+				i -> levelOf(w.getTile(i % cols, i / cols, z), i % cols, i / cols, now.tick()),
+				touched, System.currentTimeMillis());
 	}
 
 	/**
