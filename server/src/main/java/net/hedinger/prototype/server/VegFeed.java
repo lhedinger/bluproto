@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntUnaryOperator;
+import java.util.function.Supplier;
 
 /**
  * The quantised vegetation feed for one level: each tile is served as one of
@@ -23,12 +25,20 @@ import java.util.Map;
  * <p>Change entries are packed {@code tile << 3 | state} ints. The journal
  * keeps the last {@link #JOURNAL} batches; a client whose sequence fell out
  * of the window (or a fresh one, {@code since=-1}) gets the full state grid.
- * The states refresh at most once per {@link #REFRESH_MS} regardless of how
- * many viewers poll.
+ *
+ * <p>Two paths move the states. The whole level is read at most once per
+ * {@link #REFRESH_MS}, however many viewers there are: regrowth is slow, and
+ * that is often enough for it. A grazed tile is not slow -- a body strips one
+ * in about fifteen seconds, a stage every three or four -- so the tiles under
+ * the bodies are read on every broadcast ({@link #push}) and what moved goes
+ * out on the stream at once. The poll stays as the base a push builds on and
+ * the repair when one is missed.
  */
 final class VegFeed {
 
-	private static final int JOURNAL = 64;
+	/** Batches kept. A push makes one per broadcast that moved something, so
+	 *  this is over a minute of them, well past the client's repair poll. */
+	private static final int JOURNAL = 1024;
 	private static final long REFRESH_MS = 1000;
 
 	private record Batch(long seq, int[] packed) {
@@ -37,6 +47,7 @@ final class VegFeed {
 	private byte[] states;
 	private long seq = 0;
 	private long refreshedAt = 0;
+	private long pushed = 0; // the seq the last push brought its readers to
 	private final ArrayDeque<Batch> journal = new ArrayDeque<>();
 
 	/** One raw 0..100/255 grass level quantised to a stage the viewer can
@@ -106,33 +117,23 @@ final class VegFeed {
 	 *  particular rung has to know how many there are to land on one. */
 	static final int STAGES = 5;
 
-	synchronized Map<String, Object> respond(byte[] raw, byte[] kinds, long since, long now,
-			int cols, int rows) {
-		if (states == null || states.length != raw.length || now - refreshedAt >= REFRESH_MS) {
-			refresh(raw);
-			refreshedAt = now;
-		}
+	synchronized Map<String, Object> respond(Supplier<byte[]> raw, Supplier<byte[]> kindsOf,
+			long since, long now, int cols, int rows) {
+		refreshIfDue(raw, now);
 		if (since == seq) {
 			return Map.of("seq", seq, "changes", List.of());
 		}
 		// Delta-able only when the journal still covers everything after `since`.
 		if (since >= 0 && since < seq && !journal.isEmpty()
 				&& journal.peekFirst().seq() <= since + 1) {
-			List<Integer> merged = new ArrayList<>();
-			for (Batch b : journal) {
-				if (b.seq() > since) {
-					for (int p : b.packed()) {
-						merged.add(p);
-					}
-				}
-			}
-			return Map.of("seq", seq, "changes", merged);
+			return Map.of("seq", seq, "changes", after(since));
 		}
 		// The kind is OR-ed in only here, on the way out. The `states` array itself
 		// stays pure density, because it is what deltas are diffed against and what
 		// they are packed from -- a kind bit left in it would ride into the three
 		// state bits of every change entry and corrupt them.
 		byte[] out = states;
+		byte[] kinds = kindsOf.get();
 		if (kinds != null && kinds.length == states.length) {
 			out = new byte[states.length];
 			for (int i = 0; i < out.length; i++) {
@@ -144,6 +145,61 @@ final class VegFeed {
 		}
 		return Map.of("cols", cols, "rows", rows, "seq", seq,
 				"states", Base64.getEncoder().encodeToString(out));
+	}
+
+	/**
+	 * What a broadcast owes the viewers of this level: every change since the
+	 * last push, or null when nothing moved. {@code touched} are the tiles a
+	 * body stands on or has just left -- the only ones grazing can have moved
+	 * -- read through {@code level} on every call; the rest of the level waits
+	 * for its refresh.
+	 */
+	synchronized Push push(Supplier<byte[]> raw, IntUnaryOperator level, int[] touched, long now) {
+		if (!refreshIfDue(raw, now)) {
+			List<Integer> moved = new ArrayList<>();
+			for (int i : touched) {
+				byte s = (byte) stateOf(level.applyAsInt(i));
+				if (s != states[i]) {
+					states[i] = s;
+					moved.add((i << 3) | s);
+				}
+			}
+			record(moved.stream().mapToInt(Integer::intValue).toArray());
+		}
+		if (pushed == seq || journal.isEmpty()) {
+			pushed = seq;
+			return null;
+		}
+		long from = Math.max(pushed, journal.peekFirst().seq() - 1);
+		pushed = seq;
+		return new Push(from, seq, after(from));
+	}
+
+	/** Changes that bring a reader holding any seq from {@code from} on to {@code seq}. */
+	record Push(long from, long seq, List<Integer> changes) {
+	}
+
+	/** The packed changes after {@code since}, oldest first, so the last word
+	 *  on a tile that moved twice is the current one. */
+	private List<Integer> after(long since) {
+		List<Integer> merged = new ArrayList<>();
+		for (Batch b : journal) {
+			if (b.seq() > since) {
+				for (int p : b.packed()) {
+					merged.add(p);
+				}
+			}
+		}
+		return merged;
+	}
+
+	private boolean refreshIfDue(Supplier<byte[]> raw, long now) {
+		if (states != null && now - refreshedAt < REFRESH_MS) {
+			return false;
+		}
+		refresh(raw.get());
+		refreshedAt = now;
+		return true;
 	}
 
 	private void refresh(byte[] raw) {
@@ -174,6 +230,14 @@ final class VegFeed {
 			}
 		}
 		states = fresh;
+		record(packed);
+	}
+
+	/** Enters one batch of changes, already in {@link #states}, in the journal. */
+	private void record(int[] packed) {
+		if (packed.length == 0) {
+			return;
+		}
 		seq++;
 		journal.addLast(new Batch(seq, packed));
 		while (journal.size() > JOURNAL) {

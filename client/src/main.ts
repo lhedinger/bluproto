@@ -28,7 +28,7 @@ import { SCALES, scaleAt, type ScaleRange } from './scales';
 
 /** Every clock the viewer keeps, in ms, in one place. */
 const MS = {
-  vegPoll: 4000,    // vegetation deltas
+  vegPoll: 10000,   // vegetation repair: the changes themselves are pushed
   detailPoll: 1000, // a creature's card: glycogen and state tick live
   tilePoll: 600,    // a tile's food, fast enough to watch grazing happen
   mindPoll: 500,    // a program counter polled at 1 Hz reads as frozen
@@ -381,8 +381,9 @@ const perfOffStr = PERF_FLAGS.filter(([k]) => k !== 'gl' && flagOff(k)).map(([k]
 // 4 bare — see server/VegFeed) with sequence-numbered deltas: the client
 // sends the sequence it holds and receives only the tiles that moved, packed
 // as (tile<<3|state) ints — a handful of numbers per poll instead of a 70KB
-// base64 grid. States change ~4x less often than the old 17 dither buckets,
-// so the poll also relaxes to 4s. vegVersion bumps on every applied change so
+// base64 grid. The poll is the base and the repair; what moves in between
+// arrives on the stream (a `veg` message, up to 10 a second), so a tile drops
+// while it is being eaten. vegVersion bumps on every applied change so
 // the renderer can tell "same array, new content" without an identity swap.
 /** High bit of a vegetation byte: this tile grows fungus, not grass. Set by the
  *  server in the full grid only — see VegFeed.KIND_FUNGUS. */
@@ -391,8 +392,26 @@ let vegGrid: Uint8Array | null = null;
 let vegSeq = -1;
 let vegVersion = 0;
 let vegTimer = 0;
+let vegPolling = false;
+/** Applies packed (tile<<3|state) changes and moves to `seq`. A change carries
+ *  density only -- three bits, no room for anything else -- so the kind already
+ *  held for that tile is kept; terrain never changes, so it cannot be stale. */
+function applyVeg(changes: number[], seq: number): void {
+  if (!vegGrid || seq <= vegSeq) return; // a push got there first
+  for (const p of changes) vegGrid[p >> 3] = (vegGrid[p >> 3] & VEG_KIND_MASK) | (p & 7);
+  if (changes.length > 0) vegVersion++;
+  vegSeq = seq;
+}
+/** A push: good for any grid at `from` or later. Before the first grid there is
+ *  nothing to apply it to; past a gap, the poll fetches what was missed. */
+function onVegPush(m: { z: number; from: number; seq: number; changes: number[] }): void {
+  if (m.z !== currentLevel || !vegGrid || vegSeq < 0) return;
+  if (m.from <= vegSeq) applyVeg(m.changes, m.seq);
+  else if (!vegPolling) void pollVeg();
+}
 async function pollVeg(): Promise<void> {
   const epoch = levelEpoch;
+  vegPolling = true;
   try {
     const r = await fetch(`/api/world/vegetation/${currentLevel}?since=${vegSeq}`);
     if (epoch !== levelEpoch) return; // level changed under us: this answer is stale
@@ -403,18 +422,13 @@ async function pollVeg(): Promise<void> {
       vegGrid = b64ToBytes(j.states);
       vegSeq = j.seq;
       vegVersion++;
-    } else if (j.changes !== undefined && vegGrid) {
-      // A change entry carries density only — three bits, no room for anything
-      // else — so the kind bit already held for that tile is preserved. Terrain
-      // never changes underfoot, so the kind cannot have gone stale.
-      for (const p of j.changes as number[]) {
-        vegGrid[p >> 3] = (vegGrid[p >> 3] & VEG_KIND_MASK) | (p & 7);
-      }
-      if (j.changes.length > 0) vegVersion++;
-      vegSeq = j.seq;
+    } else if (j.changes !== undefined) {
+      applyVeg(j.changes as number[], j.seq);
     }
   } catch {
     /* transient; keep the last grid */
+  } finally {
+    vegPolling = false;
   }
 }
 function startVegPolling(): void {
@@ -821,6 +835,9 @@ function onMsg(m: ServerMsg, receivedAt: number): void {
     case 'delta':
       state.applyDelta(m, receivedAt);
       if (m.total !== undefined) worldTotal = m.total;
+      break;
+    case 'veg':
+      onVegPush(m);
       break;
     case 'status':
       paused = m.paused;
