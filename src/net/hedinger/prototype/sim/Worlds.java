@@ -581,7 +581,20 @@ public final class Worlds {
 	 * already went through these names, so the renumbering is the constants and
 	 * the world's depth, and no coordinate anywhere needed touching.
 	 */
-	static final int DEEP_Z = 0, CAVE_Z = 1, SURFACE_Z = 2;
+	static final int DEEP_Z = 0, CAVE3_Z = 1, CAVE2_Z = 2, CAVE_Z = 3, SURFACE_Z = 4;
+
+	/**
+	 * The plant's floor: the one directly under the halls. The works used to
+	 * sit on the underdark, when the underdark was the floor under the caves;
+	 * with three cave floors between the ground and the underdark, a works on
+	 * the bottom would need a stair through two floors of wild cave. The
+	 * installation's two floors stay adjacent, so every stairwell it cuts
+	 * still joins the two it was written for.
+	 */
+	static final int WORKS_Z = CAVE2_Z;
+
+	/** The cave floors, top down: the three between the ground and the underdark. */
+	static final int[] CAVE_FLOORS = { CAVE_Z, CAVE2_Z, CAVE3_Z };
 
 	/**
 	 * The open air above the ground. Adding it is the first time a floor sits
@@ -603,7 +616,7 @@ public final class Worlds {
 	 * no animal could reach — a level that existed to be looked at. It is a
 	 * place now, thin pasture and all.
 	 */
-	static final int SKY_Z = 3;
+	static final int SKY_Z = SURFACE_Z + 1;
 
 	/**
 	 * Storeys of sky, each a floor of the engine: {@link #SKY_Z} is the first,
@@ -1291,13 +1304,14 @@ public final class Worlds {
 		BiomeMap map = BiomeMap.of(cols, rows);
 		java.util.List<String> names = java.util.Arrays.asList(biomeNames());
 		byte[] out = new byte[cols * rows];
-		if (depth < 0 || depth > 2) {
+		int deepest = SURFACE_Z - DEEP_Z;
+		if (depth < 0 || depth > deepest) {
 			return out;
 		}
 		for (int y = 0; y < rows; y++) {
 			for (int x = 0; x < cols; x++) {
 				String name = depth == 0 ? map.at(x, y).name
-						: depth == 1 ? CaveBiome.under(map.at(x, y)).name
+						: depth < deepest ? CaveBiome.under(map.at(x, y)).name
 						: deepAt(map, cols, rows, x, y).name;
 				out[y * cols + x] = (byte) (names.indexOf(name) + 1);
 			}
@@ -1559,6 +1573,17 @@ public final class Worlds {
 		// into the lakes (WORLDGEN-RESEARCH.md #2) ----
 		carveRivers(w, cols, rows, elevation, regions);
 
+		// ---- the floors under the first cave start as solid rock: the world's
+		// own fill leaves a third of every floor above the bottom as holes,
+		// and only the floors a pass writes in full are rid of them ----
+		for (int z = DEEP_Z + 1; z < CAVE_Z; z++) {
+			for (int x = 0; x < cols; x++) {
+				for (int y = 0; y < rows; y++) {
+					w.setTile(x, y, z, Tile.TileType.TYPE_WALL);
+				}
+			}
+		}
+
 		// ---- cave: underground caverns carved from solid rock ----
 		for (int x = 0; x < cols; x++) {
 			for (int y = 0; y < rows; y++) {
@@ -1625,7 +1650,16 @@ public final class Worlds {
 		// virgin rock (the plant floor and its stairwell are already down
 		// there and are not touched), then tied into the world with cut
 		// stairwells wherever cave floor sits over cavern floor ----
+		// ---- the two cave floors under the first: caves of the same kind as
+		// the one above them (the surface decides what a cave grows), carved
+		// from virgin rock round the plant, which is already down there ----
+		carveMiddleCaves(w, cols, rows, regions, CAVE2_Z);
+		carveMiddleCaves(w, cols, rows, regions, CAVE3_Z);
 		carveDeepCaverns(w, cols, rows, regions);
+		// Top down, so each floor is tied to the one above before the one
+		// below is tied to it.
+		linkCaverns(w, cols, rows, CAVE_Z, CAVE2_Z);
+		linkCaverns(w, cols, rows, CAVE2_Z, CAVE3_Z);
 		linkDeepCaverns(w, cols, rows);
 		if (facility != null) {
 			layDeepLine(w, cols, rows, facility[0], facility[1]);
@@ -1655,7 +1689,7 @@ public final class Worlds {
 		// after the gorge and the links between floors, rather than by the
 		// carver: a brook that was wadeable when the floors were linked moved
 		// the links, and with them everything drawn after ----
-		for (int z = CAVE_Z; z <= SURFACE_Z; z++) {
+		for (int z = CAVE3_Z; z <= SURFACE_Z; z++) {
 			java.util.ArrayList<int[]> shore = new java.util.ArrayList<int[]>();
 			for (int x = 1; x < cols - 1; x++) {
 				for (int y = 1; y < rows - 1; y++) {
@@ -2785,7 +2819,7 @@ public final class Worlds {
 		// The floor below, joined to this one by every stairwell the two plans
 		// can agree on.
 		if (sinkWorks(w, cols, rows, x0, y0, W, H)) {
-			w.addPlace(sectorName(WORKS), DEEP_Z, x0, y0, x0 + W - 1, y0 + H - 1);
+			w.addPlace(sectorName(WORKS), WORKS_Z, x0, y0, x0 + W - 1, y0 + H - 1);
 		}
 
 		// The campus: three sectors packed against the halls and against each
@@ -3793,14 +3827,14 @@ public final class Worlds {
 	 * spends its whole reach on the complex it is for.
 	 */
 	private static void layDeepLine(World w, int cols, int rows, int x0, int y0) {
-		packCampus(w, cols, rows, DEEP_Z, x0, y0, FACILITY_W, FACILITY_H, new Leg[] {
+		packCampus(w, cols, rows, WORKS_Z, x0, y0, FACILITY_W, FACILITY_H, new Leg[] {
 				new Leg(0, 0, MINEHEAD, null) });
 		// Out of a wall the mine head is not against, and turning at the far
 		// end, so Lambda's upper floor comes down somewhere the cave campus
 		// has not already built: an upper floor may not stand on another
 		// building, and sent along one axis it spends its whole reach walking
 		// out from under the sectors above.
-		int d = freeSide(w, cols, rows, DEEP_Z, x0, y0, FACILITY_W, FACILITY_H);
+		int d = freeSide(w, cols, rows, WORKS_Z, x0, y0, FACILITY_W, FACILITY_H);
 		int[] pt = portalOn(d, x0, y0, FACILITY_W, FACILITY_H);
 		// And it turns toward the LARGER half of the map. Lambda wants
 		// LINE_MIN_RUN tiles plus its own twenty-six before it can stand, and
@@ -3811,7 +3845,7 @@ public final class Worlds {
 		int t = d == Tile.DIR_E || d == Tile.DIR_W
 				? (y0 + FACILITY_H / 2 > rows / 2 ? Tile.DIR_N : Tile.DIR_S)
 				: (x0 + FACILITY_W / 2 > cols / 2 ? Tile.DIR_W : Tile.DIR_E);
-		layLine(w, cols, rows, DEEP_Z, pt[0], pt[1], new Leg[] {
+		layLine(w, cols, rows, WORKS_Z, pt[0], pt[1], new Leg[] {
 				new Leg(Tile.dirDx(d), Tile.dirDy(d), null, null),
 				new Leg(Tile.dirDx(t), Tile.dirDy(t), LAMBDA_LOWER, LAMBDA_UPPER) });
 	}
@@ -4119,13 +4153,13 @@ public final class Worlds {
 	 */
 	private static boolean sinkWorks(World w, int cols, int rows, int x0, int y0, int W, int H) {
 		int px0 = x0, py0 = y0; // the same origin as the halls above: see HALLS
-		stampPlan(w, DEEP_Z, px0, py0, WORKS, true);
+		stampPlan(w, WORKS_Z, px0, py0, WORKS, true);
 		if (stairsIntoTheWorks(w, x0, y0, W, H) > 0) {
 			return true;
 		}
 		for (int x = px0; x < px0 + WORKS_W; x++) {
 			for (int y = py0; y < py0 + WORKS_H; y++) {
-				setBare(w, x, y, DEEP_Z, Tile.TileType.TYPE_WALL);
+				setBare(w, x, y, WORKS_Z, Tile.TileType.TYPE_WALL);
 			}
 		}
 		return false;
@@ -4146,7 +4180,7 @@ public final class Worlds {
 	 * move to wherever the buildings still agree.
 	 */
 	private static int stairsIntoTheWorks(World w, int x0, int y0, int W, int H) {
-		return stairsBetween(w, x0, y0, W, H, CAVE_Z, DEEP_Z);
+		return stairsBetween(w, x0, y0, W, H, CAVE_Z, WORKS_Z);
 	}
 
 	/** As above, between any two adjacent floors: {@code upper} is the floor
@@ -4303,7 +4337,7 @@ public final class Worlds {
 	 * enters it.
 	 */
 	private static void sinkStairwell(World w, int hx, int hy, int lanes, int u) {
-		sinkStairwell(w, hx, hy, lanes, CAVE_Z, DEEP_Z, u);
+		sinkStairwell(w, hx, hy, lanes, CAVE_Z, WORKS_Z, u);
 	}
 
 	/** As above, between any two adjacent floors, climbing toward {@code u};
@@ -4961,6 +4995,70 @@ public final class Worlds {
 	/** What a lichen crust can hold: a little over half a fungus bed's. */
 	static final double LICHEN_FERTILITY = 0.35;
 
+	/**
+	 * A cave floor under the first: the first cave's rule (CaveBiome, the
+	 * surface's region deciding what the cave grows), read off fields offset
+	 * by the floor, so each floor's caverns lie somewhere else. Carved only
+	 * from virgin rock, and not within two tiles of anything built, so the
+	 * plant on the floor under the halls keeps its walls.
+	 */
+	private static void carveMiddleCaves(World w, int cols, int rows, BiomeMap regions, int z) {
+		int k = CAVE_Z - z; // 1 for the second floor, 2 for the third
+		int ox = 3700 * k, oy = 2900 * k;
+		for (int x = 1; x < cols - 1; x++) {
+			for (int y = 1; y < rows - 1; y++) {
+				if (w.getTile(x, y, z).getType() != Tile.TileType.TYPE_WALL || builtNear(w, x, y, z, 2)) {
+					continue;
+				}
+				double cave = Utils.noise2(x + 210 + ox, y + 770 + oy, 0.11);
+				double pool = Utils.noise2(x + 1300 + ox, y + 90 + oy, 0.13);
+				CaveBiome cb = CaveBiome.under(regions.at(x, y));
+				if (!cb.hollow(x + ox, y + oy, cave)) {
+					continue;
+				}
+				double deep = Utils.noise2(x + 40 + ox, y + 1500 + oy, 0.3);
+				Tile.TileType t;
+				if (pool > cb.water) {
+					t = Tile.TileType.TYPE_WATER;
+				} else if (pool > cb.fungus) {
+					t = Tile.TileType.TYPE_FUNGUS;
+				} else if (pool < cb.crystal) {
+					t = pool < cb.crystal * 0.39 ? Tile.TileType.TYPE_CRYSTAL
+							: pool < cb.crystal * 0.7 ? Tile.TileType.TYPE_CRYSTAL_BED
+							: Tile.TileType.TYPE_CRYSTAL_SPARSE;
+				} else if (pool < cb.dry) {
+					t = Tile.TileType.TYPE_SAND;
+				} else if (deep > cb.vent) {
+					t = Tile.TileType.TYPE_VENT;
+				} else {
+					t = Tile.TileType.TYPE_STONE;
+				}
+				w.setTile(x, y, z, t);
+				w.getTile(x, y, z).setFertility(t == Tile.TileType.TYPE_FUNGUS ? 0.6 : 0);
+			}
+		}
+		smoothCave(w, cols, rows, z);
+	}
+
+	/** Whether anything other than natural rock and cave ground stands within
+	 *  {@code r} of (x, y) on floor z. */
+	private static boolean builtNear(World w, int x, int y, int z, int r) {
+		for (int dx = -r; dx <= r; dx++) {
+			for (int dy = -r; dy <= r; dy++) {
+				int nx = x + dx, ny = y + dy;
+				if (!w.isValid(nx, ny, z)) {
+					continue;
+				}
+				Tile.TileType t = w.getTile(nx, ny, z).getType();
+				if (!(t == Tile.TileType.TYPE_WALL || t == Tile.TileType.TYPE_WATER || t == Tile.TileType.TYPE_CRYSTAL
+						|| t == Tile.TileType.TYPE_CRYSTAL_BED || t == Tile.TileType.TYPE_VENT || caveFloor(t))) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	private static void carveDeepCaverns(World w, int cols, int rows, BiomeMap regions) {
 		for (int x = 1; x < cols - 1; x++) {
 			for (int y = 1; y < rows - 1; y++) {
@@ -5046,18 +5144,25 @@ public final class Worlds {
 	 * where they are, and the choice is fully determined by them.
 	 */
 	private static void linkDeepCaverns(World w, int cols, int rows) {
+		linkCaverns(w, cols, rows, CAVE3_Z, DEEP_Z);
+	}
+
+	/** As {@link #linkDeepCaverns}, between any floor and the one under it:
+	 *  every cavern of {@code lower} big enough for a stair gets its share of
+	 *  stairwells up into cave floor on {@code upper}. */
+	private static void linkCaverns(World w, int cols, int rows, int upper, int lower) {
 		boolean[][] seen = new boolean[cols][rows];
 		for (int sx = 0; sx < cols; sx++) {
 			for (int sy = 0; sy < rows; sy++) {
-				if (seen[sx][sy] || !w.getTile(sx, sy, DEEP_Z).isWalkable()) {
+				if (seen[sx][sy] || !w.getTile(sx, sy, lower).isWalkable()) {
 					continue;
 				}
 				java.util.ArrayList<int[]> cavern = new java.util.ArrayList<int[]>();
-				boolean alreadyLinked = floodCavern(w, seen, cols, rows, sx, sy, cavern);
+				boolean alreadyLinked = floodCavern(w, seen, cols, rows, sx, sy, cavern, lower);
 				if (alreadyLinked || cavern.size() < MIN_CAVERN_FOR_STAIRS) {
 					continue;
 				}
-				stairCavern(w, cols, rows, cavern);
+				stairCavern(w, cols, rows, cavern, upper, lower);
 			}
 		}
 	}
@@ -5081,7 +5186,7 @@ public final class Worlds {
 	 * long cavern where the farthest free site happens to be next door.
 	 */
 	private static void stairCavern(World w, int cols, int rows,
-			java.util.List<int[]> cavern) {
+			java.util.List<int[]> cavern, int upper, int lower) {
 		long cx = 0, cy = 0;
 		for (int[] p : cavern) {
 			cx += p[0];
@@ -5105,7 +5210,7 @@ public final class Worlds {
 			int bestX = -1, bestY = -1;
 			long best = cut.isEmpty() ? Long.MAX_VALUE : Long.MIN_VALUE;
 			for (int[] p : cavern) {
-				if (!stairwellFits(w, cols, rows, p[0], p[1], u)) {
+				if (!stairwellFits(w, cols, rows, p[0], p[1], u, upper, lower)) {
 					continue;
 				}
 				if (cut.isEmpty()) {
@@ -5139,8 +5244,8 @@ public final class Worlds {
 			// going up. This is the common case in a roomy cavern and the
 			// reason the old one-lane-everywhere stairs felt like bottlenecks.
 			int lanes = stairwellFits(w, cols, rows, bestX + Tile.dirDx((u + 1) & 3),
-					bestY + Tile.dirDy((u + 1) & 3), u) ? 2 : 1;
-			sinkStairwell(w, bestX, bestY, lanes, u);
+					bestY + Tile.dirDy((u + 1) & 3), u, upper, lower) ? 2 : 1;
+			sinkStairwell(w, bestX, bestY, lanes, upper, lower, u);
 			cut.add(new int[] { bestX, bestY });
 		}
 	}
@@ -5178,7 +5283,7 @@ public final class Worlds {
 	 * second one into the same space would be a stair to nowhere new.
 	 */
 	private static boolean floodCavern(World w, boolean[][] seen, int cols, int rows,
-			int sx, int sy, java.util.ArrayList<int[]> out) {
+			int sx, int sy, java.util.ArrayList<int[]> out, int lower) {
 		boolean linked = false;
 		java.util.Deque<int[]> q = new java.util.ArrayDeque<int[]>();
 		q.add(new int[] { sx, sy });
@@ -5186,7 +5291,7 @@ public final class Worlds {
 		while (!q.isEmpty()) {
 			int[] p = q.poll();
 			out.add(p);
-			Tile.TileType t = w.getTile(p[0], p[1], DEEP_Z).getType();
+			Tile.TileType t = w.getTile(p[0], p[1], lower).getType();
 			if (t == Tile.TileType.TYPE_RAMPUP || t == Tile.TileType.TYPE_RAMPDOWN) {
 				linked = true;
 			}
@@ -5195,7 +5300,7 @@ public final class Worlds {
 			for (int[] n : card) {
 				if (n[0] >= 0 && n[1] >= 0 && n[0] < cols && n[1] < rows
 						&& !seen[n[0]][n[1]]
-						&& w.getTile(n[0], n[1], DEEP_Z).isWalkable()) {
+						&& w.getTile(n[0], n[1], lower).isWalkable()) {
 					seen[n[0]][n[1]] = true;
 					q.add(n);
 				}
@@ -5212,7 +5317,8 @@ public final class Worlds {
 	 * Measured in the slope's own frame -- {@code t} up it, {@code r} across
 	 * -- so the same footprint is asked for whichever way the stair faces.
 	 */
-	private static boolean stairwellFits(World w, int cols, int rows, int bx, int by, int u) {
+	private static boolean stairwellFits(World w, int cols, int rows, int bx, int by, int u,
+			int upper, int lower) {
 		int ax = Tile.dirDx(u), ay = Tile.dirDy(u);
 		int cx = Tile.dirDx((u + 1) & 3), cy = Tile.dirDy((u + 1) & 3);
 		for (int t = -1; t <= 3; t++) {
@@ -5224,13 +5330,13 @@ public final class Worlds {
 				if (x < 4 || y < 4 || x >= cols - 4 || y >= rows - 4) {
 					return false;
 				}
-				if (w.getTile(x, y, CAVE_Z).getType() != Tile.TileType.TYPE_STONE) {
+				if (w.getTile(x, y, upper).getType() != Tile.TileType.TYPE_STONE) {
 					return false;
 				}
 			}
 		}
 		for (int t = 0; t <= 2; t++) {
-			Tile.TileType d = w.getTile(bx + t * ax, by + t * ay, DEEP_Z).getType();
+			Tile.TileType d = w.getTile(bx + t * ax, by + t * ay, lower).getType();
 			if (d != Tile.TileType.TYPE_STONE && d != Tile.TileType.TYPE_CRYSTAL_SPARSE
 					&& d != Tile.TileType.TYPE_FUNGUS) {
 				return false;
@@ -7076,17 +7182,26 @@ public final class Worlds {
 	 * else as open), so the pass only rounds edges, never rewrites features.
 	 */
 	private static void smoothCave(World w, int cols, int rows) {
+		smoothCave(w, cols, rows, CAVE_Z);
+	}
+
+	/** As above on any floor. A tile within two of anything built is left as
+	 *  it is, so the polish never opens a cave into the plant's walls. */
+	private static void smoothCave(World w, int cols, int rows, int z) {
 		for (int round = 0; round < 2; round++) {
 			Tile.TileType[][] snap = new Tile.TileType[cols][rows];
 			for (int x = 0; x < cols; x++) {
 				for (int y = 0; y < rows; y++) {
-					snap[x][y] = w.getTile(x, y, CAVE_Z).getType();
+					snap[x][y] = w.getTile(x, y, z).getType();
 				}
 			}
 			for (int x = 1; x < cols - 1; x++) {
 				for (int y = 1; y < rows - 1; y++) {
 					Tile.TileType t = snap[x][y];
 					if (t != Tile.TileType.TYPE_WALL && t != Tile.TileType.TYPE_STONE) {
+						continue;
+					}
+					if (z != CAVE_Z && builtNear(w, x, y, z, 2)) {
 						continue;
 					}
 					int rock = 0;
@@ -7103,11 +7218,11 @@ public final class Worlds {
 						}
 					}
 					if (t == Tile.TileType.TYPE_WALL && rock <= 3) {
-						w.setTile(x, y, CAVE_Z, Tile.TileType.TYPE_STONE);
-						w.getTile(x, y, CAVE_Z).setFertility(0);
+						w.setTile(x, y, z, Tile.TileType.TYPE_STONE);
+						w.getTile(x, y, z).setFertility(0);
 					} else if (t == Tile.TileType.TYPE_STONE && rock >= 6) {
-						w.setTile(x, y, CAVE_Z, Tile.TileType.TYPE_WALL);
-						w.getTile(x, y, CAVE_Z).setFertility(0);
+						w.setTile(x, y, z, Tile.TileType.TYPE_WALL);
+						w.getTile(x, y, z).setFertility(0);
 					}
 				}
 			}
@@ -7402,21 +7517,26 @@ public final class Worlds {
 			}
 		}
 		// Chasms: the caves' deepest floors over a reachable cavern below.
-		java.util.List<int[]> chasms = sites(cols, rows, (int) Math.max(1, Math.round(CHASMS * scale)), 23000,
-				(x, y) -> {
-					Biome b = biomes.at(x, y);
-					return (b == UPLAND || b == WETLAND) && reach[CAVE_Z][x][y]
-							&& w.getTile(x, y, CAVE_Z).isWalkable()
-							&& chamber(w, reach, x, y, DEEP_Z, 1) >= 6;
-				});
-		for (int[] c : chasms) {
-			for (int dy = -1; dy <= 1; dy++) {
-				for (int dx = -1; dx <= 1; dx++) {
-					int x = c[0] + dx, y = c[1] + dy;
-					Tile.TileType t = w.getTile(x, y, CAVE_Z).getType();
-					if (reach[CAVE_Z][x][y] && reach[DEEP_Z][x][y] && w.getTile(x, y, DEEP_Z).isWalkable()
-							&& caveFloor(t) && caveFloor(w.getTile(x, y, DEEP_Z).getType())) {
-						setBare(w, x, y, CAVE_Z, Tile.TileType.TYPE_HOLE);
+		// One set per cave floor, each over the floor under it.
+		for (int up : CAVE_FLOORS) {
+			int down = up - 1;
+			java.util.List<int[]> chasms = sites(cols, rows, (int) Math.max(1, Math.round(CHASMS * scale)),
+					23000 + 1000 * (CAVE_Z - up),
+					(x, y) -> {
+						Biome b = biomes.at(x, y);
+						return (b == UPLAND || b == WETLAND) && reach[up][x][y]
+								&& w.getTile(x, y, up).isWalkable()
+								&& chamber(w, reach, x, y, down, 1) >= 6;
+					});
+			for (int[] c : chasms) {
+				for (int dy = -1; dy <= 1; dy++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						int x = c[0] + dx, y = c[1] + dy;
+						Tile.TileType t = w.getTile(x, y, up).getType();
+						if (reach[up][x][y] && reach[down][x][y] && w.getTile(x, y, down).isWalkable()
+								&& caveFloor(t) && caveFloor(w.getTile(x, y, down).getType())) {
+							setBare(w, x, y, up, Tile.TileType.TYPE_HOLE);
+						}
 					}
 				}
 			}

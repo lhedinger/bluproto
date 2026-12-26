@@ -593,8 +593,9 @@ function biomeInView(): string {
  *  inspector keep the numbers (levelName). */
 function levelWord(z: number): string {
   const depth = z - surfaceZ();
-  return depth === 0 ? 'surface' : depth === -1 ? 'caves' : depth === -2 ? 'underdark'
-      : depth > 0 ? 'high ground' : 'the deep';
+  // Every floor between the ground and the bottom is cave; the bottom floor
+  // is the underdark, however many caves lie over it.
+  return depth === 0 ? 'surface' : depth > 0 ? 'high ground' : z === 0 ? 'underdark' : 'caves';
 }
 
 async function fetchFlow(): Promise<void> {
