@@ -1643,7 +1643,7 @@ public final class Worlds {
 		connectLevels(w, cols, rows);
 
 		// ---- a buried installation: someone built down here, once ----
-		int[] facility = buryInstallation(w, cols, rows);
+		int[] facility = buryInstallation(w, cols, rows, regions);
 
 		// ---- the underdark: natural caverns on the bottom level, so the rock
 		// under the caves is a place and not a backstop. Carved only from
@@ -1662,7 +1662,7 @@ public final class Worlds {
 		linkCaverns(w, cols, rows, CAVE2_Z, CAVE3_Z);
 		linkDeepCaverns(w, cols, rows);
 		if (facility != null) {
-			layDeepLine(w, cols, rows, facility[0], facility[1]);
+			layDeepLine(w, cols, rows, facility[0], facility[1], regions);
 		}
 
 		// ---- the ravine: a gorge torn through the surface, with the caves
@@ -2785,8 +2785,8 @@ public final class Worlds {
 	 * {@link #connectLevels}, so the entrance gallery attaches to ground that
 	 * is already part of the connected world.
 	 */
-	private static int[] buryInstallation(World w, int cols, int rows) {
-		int[] site = findFacilitySite(w, cols, rows);
+	private static int[] buryInstallation(World w, int cols, int rows, BiomeMap regions) {
+		int[] site = findFacilitySite(w, cols, rows, regions);
 		if (site == null) {
 			return null;
 		}
@@ -2822,26 +2822,453 @@ public final class Worlds {
 			w.addPlace(sectorName(WORKS), WORKS_Z, x0, y0, x0 + W - 1, y0 + H - 1);
 		}
 
-		// The campus: three sectors packed against the halls and against each
-		// other, sharing walls where they can and standing off a corridor's
-		// width where they cannot. A site plan of a real complex of this kind
-		// is a cluster of boxes with a ragged outline -- administration hard
-		// up against the test labs, storage tucked under both, the whole
-		// thing one continuous built thing that the labels are drawn ON --
-		// not four rooms strung thirty tiles apart down a rail.
+		// The campus: the two sectors that belong to the halls themselves,
+		// packed against them and against each other, sharing walls where
+		// they can and standing off a corridor's width where they cannot. A
+		// site plan of a real complex of this kind is a cluster of boxes with
+		// a ragged outline, administration hard up against the labs and the
+		// stores tucked beside both.
 		Leg[] spilt = packCampus(w, cols, rows, CAVE_Z, x0, y0, W, H, new Leg[] {
-				new Leg(0, 0, COOLANT, null), new Leg(0, 0, ADMIN, null),
-				new Leg(0, 0, WAREHOUSE, null) });
+				new Leg(0, 0, ADMIN, null), new Leg(0, 0, WAREHOUSE, null) });
 
-		// And one outlier, out where the rail has to go to reach it. A campus
-		// with nothing outside it is a blob; what makes a site plan read is
-		// the near cluster AND the far annex, and the track between them.
-		int d = freeSide(w, cols, rows, CAVE_Z, x0, y0, W, H);
-		int[] pt = portalOn(d, x0, y0, W, H);
-		layLine(w, cols, rows, CAVE_Z, pt[0], pt[1], outliers(
-				new Leg(Tile.dirDx(d), Tile.dirDy(d), BIODOME, null), spilt));
+		// And the sectors that serve the plant go where the ground serves
+		// them, out on track: the coolant reserve by standing water, the
+		// biodome under the wetland. See siteSector.
+		int[] core = { x0, y0, W, H };
+		siteSector(w, cols, rows, CAVE_Z, regions, COOLANT, core);
+		siteSector(w, cols, rows, CAVE_Z, regions, BIODOME, core);
+		for (Leg a : spilt) {
+			siteSector(w, cols, rows, CAVE_Z, regions, a.stop, core);
+		}
 		return site;
 	}
+
+	/** What heat is worth to the plant's site: a footprint whose whole
+	 *  surround stands over the fire deep scores this much less, about the
+	 *  cost of burying a third of its area in cavern. So the reactor goes to
+	 *  the heat unless the heat is under a lake of caves. */
+	static final double HEAT_PULL = 420;
+
+	/** How far round its footprint the plant looks for heat below it. */
+	static final int HEAT_REACH = 12;
+
+	/** A summed-area table of the tiles that stand over the fire deep, the
+	 *  one underdark with magma in it, so the plant's site search can ask
+	 *  how much heat lies under any window in four reads. Read off the
+	 *  regions, not the tiles: the underdark is carved after the plant. */
+	private static int[][] heatTable(BiomeMap regions, int cols, int rows) {
+		int[][] t = new int[cols + 1][rows + 1];
+		for (int x = 0; x < cols; x++) {
+			for (int y = 0; y < rows; y++) {
+				int f = deepAt(regions, cols, rows, x, y) == DeepBiome.FIRE_DEEP ? 1 : 0;
+				t[x + 1][y + 1] = f + t[x][y + 1] + t[x + 1][y] - t[x][y];
+			}
+		}
+		return t;
+	}
+
+	/** The share, 0 to 1, of the ground round a footprint that lies over the
+	 *  fire deep. */
+	static double heatNear(int[][] t, int cols, int rows, int x0, int y0, int W, int H) {
+		int ax = Math.max(0, x0 - HEAT_REACH), ay = Math.max(0, y0 - HEAT_REACH);
+		int bx = Math.min(cols, x0 + W + HEAT_REACH), by = Math.min(rows, y0 + H + HEAT_REACH);
+		int n = t[bx][by] - t[ax][by] - t[bx][ay] + t[ax][ay];
+		return n / (double) ((bx - ax) * (by - ay));
+	}
+
+	/**
+	 * A sector sent out to the ground that suits it, and joined to the
+	 * network on its floor by track that finds its own way there.
+	 *
+	 * <p>The old lines walked straight out of a portal and dropped each stop
+	 * at the first place it fitted past thirty tiles. That put every sector a
+	 * fixed distance down one heading from the core, so the layout was the
+	 * same drawing on every seed and the land had no say in it: a coolant
+	 * reserve in dry rock, a biodome under the badlands. The biomes already
+	 * say where water stands and where the wet ground is; the buildings
+	 * that need those things should stand there.
+	 *
+	 * <p>So the site is scored first and the track found second. Every
+	 * window on the floor where the plan fits clear of other buildings is
+	 * scored by what the sector wants nearby ({@link #sectorPull}), less
+	 * the cavern it would bury and the distance from the core; then, from
+	 * the best site down, the first one track can reach is built, and the
+	 * track is laid along the cheapest way to whatever track the floor
+	 * already has. Joined to the nearest track and not to the core, the
+	 * lines on a floor come out a tree, which is the shortest set of tunnels
+	 * that links them all.
+	 *
+	 * <p>Returns whether it was built. A sector with nowhere to stand is left
+	 * out, as a line that ran out of map always left it out.
+	 */
+	private static boolean siteSector(World w, int cols, int rows, int z, BiomeMap regions,
+			String[] plan, int[] core) {
+		double ccx = core[0] + core[2] * 0.5, ccy = core[1] + core[3] * 0.5;
+		java.util.List<double[]> cands = new java.util.ArrayList<double[]>();
+		for (int o = 0; o < 2; o++) {
+			Leg leg = o == 0 ? new Leg(1, 0, plan, null) : new Leg(0, 1, plan, null);
+			String[] or = oriented(plan, leg);
+			int sw = or[0].length() + 2, sh = or.length + 2;
+			int t = trackAt(or, o == 1);
+			for (int x0 = SITE_MARGIN; x0 + sw <= cols - SITE_MARGIN; x0 += 3) {
+				for (int y0 = SITE_MARGIN; y0 + sh <= rows - SITE_MARGIN; y0 += 3) {
+					int gap = Math.max(Math.max(core[0] - (x0 + sw), x0 - (core[0] + core[2])),
+							Math.max(core[1] - (y0 + sh), y0 - (core[1] + core[3])));
+					if (gap < SITE_MIN_GAP || crowded(w, z, x0, y0, sw, sh)) {
+						continue;
+					}
+					int ex = o == 0 ? x0 - 1 : x0 + 1 + t, ey = o == 0 ? y0 + 1 + t : y0 - 1;
+					if (!stopFits(w, cols, rows, z, ex, ey, leg, null)
+							|| !upperFits(w, z, x0, y0, sw, sh)) {
+						continue;
+					}
+					int buried = 0;
+					for (int x = x0; x < x0 + sw; x++) {
+						for (int y = y0; y < y0 + sh; y++) {
+							if (w.getTile(x, y, z).getType() != Tile.TileType.TYPE_WALL) {
+								buried++;
+							}
+						}
+					}
+					double d = Math.hypot(x0 + sw * 0.5 - ccx, y0 + sh * 0.5 - ccy);
+					double score = buried + d * SITE_DISTANCE
+							- sectorPull(w, cols, rows, z, regions, plan, x0, y0, sw, sh)
+							+ Utils.noise2(x0 * 5 + 300, y0 * 3 + 800, 0.37) * 10.0;
+					cands.add(new double[] { score, o, x0, y0 });
+				}
+			}
+		}
+		cands.sort((p, q) -> Double.compare(p[0], q[0]));
+		for (int i = 0; i < Math.min(SITE_TRIES, cands.size()); i++) {
+			double[] c = cands.get(i);
+			int o = (int) c[1], x0 = (int) c[2], y0 = (int) c[3];
+			if (buildSited(w, cols, rows, z, plan, core, o, x0, y0)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether a window comes within {@link #SITE_SPACING} of a building
+	 *  already standing on its floor. */
+	private static boolean crowded(World w, int z, int x0, int y0, int sw, int sh) {
+		for (World.Place p : w.places()) {
+			if (p.z() == z && x0 - SITE_SPACING <= p.x1() && p.x0() <= x0 + sw - 1 + SITE_SPACING
+					&& y0 - SITE_SPACING <= p.y1() && p.y0() <= y0 + sh - 1 + SITE_SPACING) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * What a sector wants round it, in the same units as cavern buried:
+	 * standing water for the coolant reserve, wet ground overhead for the
+	 * biodome, crystal for the mine head. Anything else wants nothing and so
+	 * stands where it is cheapest and nearest.
+	 */
+	private static double sectorPull(World w, int cols, int rows, int z, BiomeMap regions,
+			String[] plan, int x0, int y0, int sw, int sh) {
+		int r = PULL_REACH;
+		int ax = Math.max(0, x0 - r), ay = Math.max(0, y0 - r);
+		int bx = Math.min(cols, x0 + sw + r), by = Math.min(rows, y0 + sh + r);
+		int n = 0, area = (bx - ax) * (by - ay);
+		for (int x = ax; x < bx; x++) {
+			for (int y = ay; y < by; y++) {
+				if (plan == COOLANT) {
+					if (w.getTile(x, y, z).getType() == Tile.TileType.TYPE_WATER) {
+						n++;
+					}
+				} else if (plan == BIODOME) {
+					if (regions.at(x, y) == WETLAND) {
+						n++;
+					}
+				} else if (plan == MINEHEAD) {
+					Tile.TileType t = w.getTile(x, y, z).getType();
+					if (t == Tile.TileType.TYPE_CRYSTAL || t == Tile.TileType.TYPE_CRYSTAL_BED
+							|| t == Tile.TileType.TYPE_CRYSTAL_SPARSE) {
+						n++;
+					}
+				} else {
+					return 0;
+				}
+			}
+		}
+		// Water and crystal are sparse, the wetland broad: each is scored by
+		// its share of the surround against the share it reaches where it is
+		// rich, so one weight serves all three.
+		double rich = plan == BIODOME ? 1.0 : plan == COOLANT ? 0.25 : 0.12;
+		return SITE_PULL * Math.min(1.0, n / (area * rich));
+	}
+
+	/**
+	 * Builds a sector on a scored window if track can reach it: the cheapest
+	 * route from either end of its own track to the floor's network is found
+	 * with the window held as built, then the stop is stamped and the route
+	 * laid. False, and nothing touched, where no route exists.
+	 */
+	private static boolean buildSited(World w, int cols, int rows, int z, String[] plan, int[] core,
+			int o, int x0, int y0) {
+		Leg east = o == 0 ? new Leg(1, 0, plan, null) : new Leg(0, 1, plan, null);
+		String[] or = oriented(plan, east);
+		int sw = or[0].length() + 2, sh = or.length + 2;
+		int t = trackAt(or, o == 1);
+		// The two approaches: the tile outside each portal, and the way the
+		// line runs INTO the stop from there.
+		int[][] ends = o == 0
+				? new int[][] { { x0 - 1, y0 + 1 + t, 1, 0 }, { x0 + sw, y0 + 1 + t, -1, 0 } }
+				: new int[][] { { x0 + 1 + t, y0 - 1, 0, 1 }, { x0 + 1 + t, y0 + sh, 0, -1 } };
+
+		// The network: track already laid on this floor outside every
+		// building, and the tile outside each of the core's portals.
+		boolean[][] net = new boolean[cols][rows];
+		java.util.Map<Integer, int[]> portals = new java.util.HashMap<Integer, int[]>();
+		for (int x = 0; x < cols; x++) {
+			for (int y = 0; y < rows; y++) {
+				Tile.TileType ty = w.getTile(x, y, z).getType();
+				if ((ty == Tile.TileType.TYPE_RAIL || ty == Tile.TileType.TYPE_CATWALK) && !inPlace(w, z, x, y, 0)
+						&& railNear(w, z, x, y)) {
+					net[x][y] = true;
+				}
+			}
+		}
+		for (int d = 0; d < 4; d++) {
+			int[] pt = portalOn(d, core[0], core[1], core[2], core[3]);
+			int ox = pt[0] + Tile.dirDx(d), oy = pt[1] + Tile.dirDy(d);
+			if (inPlace(w, z, ox, oy, 0) || !railOk(w, cols, rows, z, ox, oy)) {
+				continue; // that wall has an annex against it, or a stair
+			}
+			net[ox][oy] = true;
+			portals.put(ox * rows + oy, pt);
+		}
+
+		java.util.List<int[]> path = null;
+		int[] from = null;
+		for (int[] e : ends) {
+			if (net[e[0]][e[1]]) {
+				path = new java.util.ArrayList<int[]>();
+				from = e;
+				break;
+			}
+		}
+		if (path == null) {
+			path = routeRail(w, cols, rows, z, ends, net, x0, y0, sw, sh);
+			if (path == null) {
+				return false;
+			}
+			from = ends[path.get(0)[2]];
+		}
+		Leg leg = new Leg(from[2], from[3], plan, null);
+		stampStop(w, z, from[0], from[1], leg, null);
+		// The route, from the stop out to the network, and a stub out of the
+		// far portal so the line reads as running through.
+		int px = from[0], py = from[1];
+		layRail(w, z, px, py);
+		for (int i = 0; i < path.size(); i++) {
+			int[] s0 = i == 0 ? new int[] { from[0], from[1] } : path.get(i - 1);
+			int[] s1 = path.get(i);
+			int dx = Integer.signum(s1[0] - s0[0]), dy = Integer.signum(s1[1] - s0[1]);
+			Leg step = new Leg(dx, dy, null, null);
+			shoulder(w, z, s0[0], s0[1], step);
+			int[] pt = portals.get(s1[0] * rows + s1[1]);
+			if (i == path.size() - 1 && pt != null) {
+				layRail(w, z, s1[0], s1[1]);
+				shoulder(w, z, s1[0], s1[1], step);
+				setBare(w, pt[0], pt[1], z, Tile.TileType.TYPE_RAIL);
+			} else if (i < path.size() - 1) {
+				layRail(w, z, s1[0], s1[1]);
+			}
+		}
+		int[] far = from == ends[0] ? ends[1] : ends[0];
+		for (int k = 0, fx = far[0], fy = far[1]; k < TURN_CLEARANCE; k++) {
+			if (fx < SITE_MARGIN || fy < SITE_MARGIN || fx >= cols - SITE_MARGIN || fy >= rows - SITE_MARGIN
+					|| !layRail(w, z, fx, fy)) {
+				break;
+			}
+			shoulder(w, z, fx, fy, new Leg(-far[2], -far[3], null, null));
+			fx -= far[2];
+			fy -= far[3];
+		}
+		return true;
+	}
+
+	/** Whether a tile of track has another beside it: a line, not a lone
+	 *  portal tile or a catwalk across a pool. */
+	private static boolean railNear(World w, int z, int x, int y) {
+		for (int d = 0; d < 4; d++) {
+			if (w.getTile(x + Tile.dirDx(d), y + Tile.dirDy(d), z).getType() == Tile.TileType.TYPE_RAIL) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether a tile lies inside a building on its floor, or within
+	 *  {@code pad} of one. */
+	private static boolean inPlace(World w, int z, int x, int y, int pad) {
+		for (World.Place p : w.places()) {
+			if (p.z() == z && x >= p.x0() - pad && x <= p.x1() + pad && y >= p.y0() - pad && y <= p.y1() + pad) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The cheapest track from either end of a stop to the network: a
+	 * Dijkstra over tile and heading, where open cave is cheapest, rock is
+	 * tunnelled at a little more, water is crossed on trestle at a good deal
+	 * more, and each turn costs as much as a few tiles, so the line runs
+	 * straight unless the ground gives it a reason not to. Never through a
+	 * building, a link between floors, or magma. Returns the tiles from the
+	 * first step out of the stop to the network tile it meets, the first
+	 * entry's third value naming which end it left from; or null.
+	 */
+	private static java.util.List<int[]> routeRail(World w, int cols, int rows, int z, int[][] ends,
+			boolean[][] net, int bx0, int by0, int bw, int bh) {
+		boolean[][] blocked = new boolean[cols][rows];
+		for (World.Place p : w.places()) {
+			if (p.z() != z) {
+				continue;
+			}
+			for (int x = Math.max(0, p.x0() - 1); x <= Math.min(cols - 1, p.x1() + 1); x++) {
+				for (int y = Math.max(0, p.y0() - 1); y <= Math.min(rows - 1, p.y1() + 1); y++) {
+					blocked[x][y] = true;
+				}
+			}
+		}
+		for (int x = Math.max(0, bx0 - 1); x <= Math.min(cols - 1, bx0 + bw); x++) {
+			for (int y = Math.max(0, by0 - 1); y <= Math.min(rows - 1, by0 + bh); y++) {
+				blocked[x][y] = true;
+			}
+		}
+		int n = cols * rows * 4;
+		double[] dist = new double[n];
+		int[] prev = new int[n];
+		java.util.Arrays.fill(dist, Double.MAX_VALUE);
+		java.util.Arrays.fill(prev, -1);
+		java.util.PriorityQueue<double[]> q = new java.util.PriorityQueue<double[]>(
+				(p, r) -> Double.compare(p[0], r[0]));
+		int[] startOf = new int[n];
+		for (int e = 0; e < ends.length; e++) {
+			int[] s = ends[e];
+			// Leaving the stop: the heading is away from it.
+			int d = dirOf(-s[2], -s[3]);
+			int id = (s[0] * rows + s[1]) * 4 + d;
+			if (!railOk(w, cols, rows, z, s[0], s[1])) {
+				continue;
+			}
+			dist[id] = 0;
+			startOf[id] = e;
+			q.add(new double[] { 0, id });
+		}
+		int goal = -1;
+		while (!q.isEmpty()) {
+			double[] top = q.poll();
+			int id = (int) top[1];
+			if (top[0] > dist[id]) {
+				continue;
+			}
+			int cell = id / 4, d = id % 4, x = cell / rows, y = cell % rows;
+			for (int nd = 0; nd < 4; nd++) {
+				if (nd == ((d + 2) & 3)) {
+					continue;
+				}
+				int nx = x + Tile.dirDx(nd), ny = y + Tile.dirDy(nd);
+				if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) {
+					continue;
+				}
+				int nid = (nx * rows + ny) * 4 + nd;
+				if (net[nx][ny]) {
+					prev[nid] = id;
+					startOf[nid] = startOf[id];
+					goal = nid;
+					break;
+				}
+				if (blocked[nx][ny] || !railOk(w, cols, rows, z, nx, ny)) {
+					continue;
+				}
+				double c = top[0] + railCost(w.getTile(nx, ny, z).getType()) + (nd == d ? 0 : RAIL_TURN);
+				if (c < dist[nid]) {
+					dist[nid] = c;
+					prev[nid] = id;
+					startOf[nid] = startOf[id];
+					q.add(new double[] { c, nid });
+				}
+			}
+			if (goal >= 0) {
+				break;
+			}
+		}
+		if (goal < 0) {
+			return null;
+		}
+		java.util.ArrayList<int[]> out = new java.util.ArrayList<int[]>();
+		int e = startOf[goal];
+		for (int id = goal; prev[id] >= 0; id = prev[id]) {
+			int cell = id / 4;
+			out.add(new int[] { cell / rows, cell % rows, e });
+		}
+		java.util.Collections.reverse(out);
+		out.get(0)[2] = e;
+		return out;
+	}
+
+	private static int dirOf(int dx, int dy) {
+		for (int d = 0; d < 4; d++) {
+			if (Tile.dirDx(d) == dx && Tile.dirDy(d) == dy) {
+				return d;
+			}
+		}
+		throw new IllegalArgumentException();
+	}
+
+	/** Whether track may be laid on a tile at all. */
+	private static boolean railOk(World w, int cols, int rows, int z, int x, int y) {
+		if (x < SITE_MARGIN || y < SITE_MARGIN || x >= cols - SITE_MARGIN || y >= rows - SITE_MARGIN) {
+			return false;
+		}
+		Tile.TileType ty = w.getTile(x, y, z).getType();
+		return ty != Tile.TileType.TYPE_WALL_CONCRETE && ty != Tile.TileType.TYPE_WALL_STEEL
+				&& ty != Tile.TileType.TYPE_MAGMA && ty != Tile.TileType.TYPE_POOL
+				&& ty != Tile.TileType.TYPE_DUCT && !isRampOrDrop(ty) && !mustStay(w, z, x, y);
+	}
+
+	/** What a tile of track costs on this ground. */
+	private static double railCost(Tile.TileType ty) {
+		return ty == Tile.TileType.TYPE_WATER ? 5.0
+				: ty == Tile.TileType.TYPE_WALL || ty == Tile.TileType.TYPE_CRYSTAL ? 2.0
+				: ty == Tile.TileType.TYPE_RAIL ? 0.5
+				: 1.0;
+	}
+
+	/** How far in from the map's edge a sited sector and its track keep. */
+	private static final int SITE_MARGIN = 4;
+
+	/** The least a sited sector stands off the core: further than the
+	 *  campus's corridor, so it reads as out on the line, not one more box
+	 *  on the cluster. */
+	private static final int SITE_MIN_GAP = 16;
+
+	/** The least clear rock between a sited sector and any other building. */
+	private static final int SITE_SPACING = 6;
+
+	/** What a tile of distance from the core costs a site, in cavern buried.
+	 *  Enough that a sector does not cross the map for a little more water,
+	 *  small enough that it will cross a good part of it for a lot more. */
+	private static final double SITE_DISTANCE = 1.2;
+
+	/** What a sector's ideal surround is worth, in cavern buried. */
+	private static final double SITE_PULL = 260;
+
+	/** How far round a sector it looks for what it wants. */
+	private static final int PULL_REACH = 10;
+
+	/** How many of the best sites are tried for a route before giving up. */
+	private static final int SITE_TRIES = 16;
+
+	/** What a turn costs track, in tiles of open cave. */
+	private static final double RAIL_TURN = 4.0;
 
 	/** What the viewer calls a building, by the plan it was stamped from. */
 	static String sectorName(String[] plan) {
@@ -2871,7 +3298,7 @@ public final class Worlds {
 	 * round rather than refused -- see
 	 * {@link #stampPlan(World, int, int, int, String[], boolean)}.
 	 */
-	private static int[] findFacilitySite(World w, int cols, int rows) {
+	private static int[] findFacilitySite(World w, int cols, int rows, BiomeMap regions) {
 		int W = FACILITY_W, H = FACILITY_H;
 		if (cols < W + 6 || rows < H + 6) {
 			return null;
@@ -2883,11 +3310,12 @@ public final class Worlds {
 		// site out at the edge: measured, the band alone left half the small
 		// maps with no facility at all, which is not a building on the rim, it
 		// is no building.
+		int[][] heat = heatTable(regions, cols, rows);
 		int[] best = siteIn(w, cols, rows, W, H,
 				Math.max(3, cols / 6), Math.min(cols - 3 - W, cols * 5 / 6 - W),
-				Math.max(3, rows / 6), Math.min(rows - 3 - H, rows * 5 / 6 - H));
+				Math.max(3, rows / 6), Math.min(rows - 3 - H, rows * 5 / 6 - H), heat);
 		return best != null ? best
-				: siteIn(w, cols, rows, W, H, 3, cols - 3 - W, 3, rows - 3 - H);
+				: siteIn(w, cols, rows, W, H, 3, cols - 3 - W, 3, rows - 3 - H, heat);
 	}
 
 	/** The cheapest site in a window, or null if nothing in it can hold the
@@ -2895,7 +3323,7 @@ public final class Worlds {
 	 *  half a tile each, so a site has to save a good deal of cavern to be
 	 *  worth being far out. */
 	private static int[] siteIn(World w, int cols, int rows, int W, int H,
-			int xLo, int xHi, int yLo, int yHi) {
+			int xLo, int xHi, int yLo, int yHi, int[][] heat) {
 		int[] best = null;
 		double bestScore = Double.MAX_VALUE;
 		for (int x0 = Math.max(3, xLo); x0 <= xHi; x0 += 2) {
@@ -2917,8 +3345,14 @@ public final class Worlds {
 					}
 				}
 				double d = Math.hypot(x0 + W * 0.5 - cols * 0.5, y0 + H * 0.5 - rows * 0.5);
-				double score = cost + d * 0.5;
-				if (score < bestScore) {
+				double score = cost + d * 0.5 - HEAT_PULL * heatNear(heat, cols, rows, x0, y0, W, H);
+				// The entrance gallery has to find open cave from the west
+				// wall's mouth. The old centre-most site nearly always could;
+				// a site chosen for the heat under it is sometimes walled in
+				// by water or the map's rim, and a facility with no way out is
+				// thrown away whole. So it is asked here, of the best only.
+				if (score < bestScore && carveGallery(w, cols, rows, x0 - 1, y0 + 3,
+						new int[][] { { x0, y0 + 3 }, { x0, y0 + 4 } }, new int[] { x0, y0, W, H }) != null) {
 					bestScore = score;
 					best = new int[] { x0, y0 };
 				}
@@ -3199,26 +3633,6 @@ public final class Worlds {
 		Leg[] out = new Leg[ns];
 		System.arraycopy(spilt, 0, out, 0, ns);
 		return out;
-	}
-
-	/**
-	 * A route out to the outliers: the sectors that are meant to be off on
-	 * their own, followed by any the campus had no room for.
-	 *
-	 * <p>The second kind is why this exists. A cluster is bounded by the
-	 * cavern around it, and on a map whose caves come in close there is a
-	 * seed or two where the third annex simply has nowhere to stand -- and a
-	 * sector that does not exist is much worse than a sector further out than
-	 * intended. Each one past the first turns, alternately north and south,
-	 * so the overflow spreads instead of queueing down one heading.
-	 */
-	private static Leg[] outliers(Leg first, Leg[] spilt) {
-		Leg[] route = new Leg[spilt.length + 1];
-		route[0] = first;
-		for (int i = 0; i < spilt.length; i++) {
-			route[i + 1] = new Leg(0, i % 2 == 0 ? -1 : 1, spilt[i].stop, spilt[i].above);
-		}
-		return route;
 	}
 
 	/**
@@ -3826,9 +4240,7 @@ public final class Worlds {
 	 * without a word. The mine head packs into the campus now, so the line
 	 * spends its whole reach on the complex it is for.
 	 */
-	private static void layDeepLine(World w, int cols, int rows, int x0, int y0) {
-		packCampus(w, cols, rows, WORKS_Z, x0, y0, FACILITY_W, FACILITY_H, new Leg[] {
-				new Leg(0, 0, MINEHEAD, null) });
+	private static void layDeepLine(World w, int cols, int rows, int x0, int y0, BiomeMap regions) {
 		// Out of a wall the mine head is not against, and turning at the far
 		// end, so Lambda's upper floor comes down somewhere the cave campus
 		// has not already built: an upper floor may not stand on another
@@ -3848,6 +4260,10 @@ public final class Worlds {
 		layLine(w, cols, rows, WORKS_Z, pt[0], pt[1], new Leg[] {
 				new Leg(Tile.dirDx(d), Tile.dirDy(d), null, null),
 				new Leg(Tile.dirDx(t), Tile.dirDy(t), LAMBDA_LOWER, LAMBDA_UPPER) });
+		// The mine head goes to the crystal, after Lambda has its line, so
+		// it cannot stand in the line's way; its track joins whichever is
+		// nearer, the works or Lambda's line.
+		siteSector(w, cols, rows, WORKS_Z, regions, MINEHEAD, new int[] { x0, y0, FACILITY_W, FACILITY_H });
 	}
 
 	/**
@@ -4492,6 +4908,14 @@ public final class Worlds {
 	 */
 	private static java.util.List<int[]> carveGallery(World w, int cols, int rows,
 			int startX, int startY, int[][] mouths) {
+		return carveGallery(w, cols, rows, startX, startY, mouths, null);
+	}
+
+	/** As above; with {@code dryBox} given ({x0, y0, w, h}), only asks
+	 *  whether a gallery could be dug from outside that box, digging nothing
+	 *  and never through the box, and returns an empty list for yes. */
+	private static java.util.List<int[]> carveGallery(World w, int cols, int rows,
+			int startX, int startY, int[][] mouths, int[] dryBox) {
 		if (startX < 1 || startY < 1 || startX >= cols - 1 || startY >= rows - 1) {
 			return null;
 		}
@@ -4520,7 +4944,14 @@ public final class Worlds {
 						|| prev[nx][ny] != -1) {
 					continue;
 				}
+				if (dryBox != null && nx >= dryBox[0] && ny >= dryBox[1] && nx < dryBox[0] + dryBox[2]
+						&& ny < dryBox[1] + dryBox[3]) {
+					continue;
+				}
 				Tile t = w.getTile(nx, ny, CAVE_Z);
+				if (t.isWalkable() && dryBox != null) {
+					return new java.util.ArrayList<int[]>();
+				}
 				if (t.isWalkable()) {
 					// Found daylight: pave the path back to the mouth, and
 					// hand the caller the mouth-first path (real paved tiles,
