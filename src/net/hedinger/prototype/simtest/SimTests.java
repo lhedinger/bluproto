@@ -19073,6 +19073,58 @@ public class SimTests {
 	}
 
 	/**
+	 * The pace gene drifts in proportion to itself. A child of a slow walker is
+	 * a slow walker, a little slower or a little faster: mutation does not put
+	 * it on the gene's floor, where a body does not walk at all.
+	 *
+	 * <p>The gene drifted additively, by a step as large as the mutation rate,
+	 * and on the demo world (seeds 7, 3 and 11, 30 minutes each) 6 to 7% of
+	 * born grazers, up to 11% of born hunters and up to 36% of born scavengers
+	 * were born at the floor of 0.02. None of them grew up.
+	 */
+	static class ASlowWalkersChildStillWalks extends Scenario {
+		@Override
+		public Kind kind() {
+			return Kind.RULE;
+		}
+
+		@Override
+		public void run() {
+			seed(145);
+			var pace = net.hedinger.prototype.entities.GeneSchema.genes().stream()
+					.filter(g -> g.key.equals("pace")).findFirst().orElseThrow();
+			double rate = 0.3, parent = 0.15;
+			int floored = 0;
+			double lo = Double.MAX_VALUE, hi = 0;
+			for (int i = 0; i < 2000; i++) {
+				Genome kid = new Genome();
+				kid.pace = parent;
+				net.hedinger.prototype.entities.GeneSchema.mutate(kid, rate);
+				floored += kid.pace <= pace.lo ? 1 : 0;
+				lo = Math.min(lo, kid.pace);
+				hi = Math.max(hi, kid.pace);
+			}
+			assertEquals("no child of a slow walker is born at the floor", 0, floored);
+			assertGreater("the slowest child is a step under its parent, in proportion", lo, parent * (1 - rate) - 1e-9);
+			assertLess("and the fastest a step over it", hi, parent * (1 + rate) + 1e-9);
+			assertLess("the gene does drift down", lo, parent * 0.75);
+			assertGreater("and up", hi, parent * 1.25);
+
+			// A long walk of the gene stays inside its bounds and off neither end
+			// for good: a line that reaches the floor can leave it.
+			Genome g = new Genome();
+			g.pace = pace.lo;
+			boolean left = false;
+			for (int i = 0; i < 200; i++) {
+				net.hedinger.prototype.entities.GeneSchema.mutate(g, rate);
+				left |= g.pace > pace.lo * 1.5;
+				assertTrue("pace stays in its legal range (was " + g.pace + ")", g.pace >= pace.lo && g.pace <= pace.hi);
+			}
+			assertTrue("a line at the floor can drift off it", left);
+		}
+	}
+
+	/**
 	 * Expression is now the one place a clade's physics is imposed, and it is
 	 * imposed every generation rather than stamped onto a founder. This pins the
 	 * two leaks the unification closed: a scavenger's ranging stride is inherited
@@ -25319,6 +25371,7 @@ public class SimTests {
 				new TheDroneKillsAQuarryThatKeepsWalking(),
 				new GenomeSavefileRoundTrips(),
 				new GeneSchemaOwnsHeredity(),
+				new ASlowWalkersChildStillWalks(),
 				new ExpressionImposesTheCladeEveryGeneration(),
 				new TheNicheCardIsTheCladesData(),
 				new DispositionsScaleWhatTheMindHears(),
