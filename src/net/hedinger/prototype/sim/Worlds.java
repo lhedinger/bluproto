@@ -8220,6 +8220,44 @@ public final class Worlds {
 				new int[] { Math.max(6, sc(SCAV_PARA_FLOOR, scale)), Math.max(100, sc(100, scale)) });
 		w.spawnEntity(steward);
 
+		// The warden's one machine, berthed in the buried base. It takes its
+		// orders from the steward and does the killing the steward used to do
+		// by deletion -- so a world with no base carved into it (a map too
+		// small for either plan) simply has no drone, and the steward's own
+		// backstop keeps the ceilings on its own, exactly as before.
+		// One drone per pad, all reading the same standing order. They do not
+		// divide the cohorts between them and do not need to: the steward keeps
+		// the only scoreboard, recounts every tick and drops the order the
+		// moment the target is met, so a rank of four converges on it faster
+		// and stops together. The drone was always written not to count.
+		for (int[] dock : findDocks(w)) {
+			w.spawnEntity(new StewardDrone(dock[0] + 0.5, dock[1] + 0.5, CAVE_Z, steward));
+		}
+
+		// The building's other machine. It marshals loose crates back onto the
+		// stack on the marshalling deck -- which is where the stack already is, so
+		// the drop point locates itself the way the dock does: by looking at
+		// what is on the map rather than by threading a coordinate out of
+		// whichever base plan ran. A world with nothing stacked in it has
+		// nothing to marshal and simply gets no loader.
+		w.admitSpawns(); // the crates below must be findable
+
+		// Sited once the building's own spawns are in: a spawn is pending
+		// until the world admits it, so a stack looked for before that is a
+		// stack of nothing -- which once read as the loader simply not
+		// existing rather than as an ordering bug.
+		double[] stack = findStack(w);
+		if (stack != null) {
+			w.spawnEntity(new FacilityLoader(stack[0], stack[1], CAVE_Z,
+					stack[0], stack[1], CAVE_Z));
+		}
+
+		// The founders after the building's machines, so every machine has the
+		// same id whether or not founders were spawned at all. A restore
+		// builds its ground unpeopled; with the machines spawned after the
+		// founders, the ground's drones took ids that saved creatures held, and
+		// the restore had to rename those creatures and every birth that
+		// named them.
 		// The founding population: every clade at its floor (the hunters at
 		// HUNTER_FOUNDING floors), through the one
 		// recipe the warden restores it with (see foundGroup) -- so the world at
@@ -8245,37 +8283,11 @@ public final class Worlds {
 			}
 		}
 
-		// The warden's one machine, berthed in the buried base. It takes its
-		// orders from the steward and does the killing the steward used to do
-		// by deletion -- so a world with no base carved into it (a map too
-		// small for either plan) simply has no drone, and the steward's own
-		// backstop keeps the ceilings on its own, exactly as before.
-		// One drone per pad, all reading the same standing order. They do not
-		// divide the cohorts between them and do not need to: the steward keeps
-		// the only scoreboard, recounts every tick and drops the order the
-		// moment the target is met, so a rank of four converges on it faster
-		// and stops together. The drone was always written not to count.
-		for (int[] dock : findDocks(w)) {
-			w.spawnEntity(new StewardDrone(dock[0] + 0.5, dock[1] + 0.5, CAVE_Z, steward));
-		}
-
-		// The building's other machine. It marshals loose crates back onto the
-		// stack on the marshalling deck -- which is where the stack already is, so
-		// the drop point locates itself the way the dock does: by looking at
-		// what is on the map rather than by threading a coordinate out of
-		// whichever base plan ran. A world with nothing stacked in it has
-		// nothing to marshal and simply gets no loader.
-		w.think(); // admit every spawn: the crates below must be findable
-
-		// Sited after the first tick on purpose. A spawn is pending until the
-		// world admits it, so a stack looked for before that tick is a stack of
-		// nothing -- which is precisely what happened, and it reads as the
-		// loader simply not existing rather than as an ordering bug.
-		double[] stack = findStack(w);
-		if (stack != null) {
-			w.spawnEntity(new FacilityLoader(stack[0], stack[1], CAVE_Z,
-					stack[0], stack[1], CAVE_Z));
-		}
+		// In before the first tick: the steward is already in the world, and a
+		// steward that runs while the founders are still queued counts nobody
+		// and founds every clade a second time.
+		w.admitSpawns();
+		w.think();
 
 		w.think(); // and admit the loader
 		return w;
