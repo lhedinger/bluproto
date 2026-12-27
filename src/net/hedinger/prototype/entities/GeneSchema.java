@@ -253,7 +253,15 @@ public final class GeneSchema {
 		add("litter", "young", Drift.ADD, Genome.LITTER_MIN, Genome.LITTER_MAX, false,
 				g -> g.litter, (g, v) -> g.litter = v);
 		// How hard it walks, as a share of top speed (Genome.pace). Appended.
-		add("pace", "of top speed", Drift.ADD, 0.02, 1, false,
+		// A magnitude, so it drifts multiplicatively. It drifted additively:
+		// a step was as large as the mutation rate itself (0.17 to 0.33 in
+		// the born bodies of the demo world) against a founder pace of 0.1 to
+		// 0.5, so a slow line threw a share of each litter onto the floor --
+		// and a body at the floor does not walk at all (the walk asks for a
+		// pace above 0.02). On seeds 7, 3 and 11, 30 minutes each, 6 to 7% of
+		// born grazers, up to 11% of born hunters and up to 36% of born
+		// scavengers sat at the floor, and none of them grew up.
+		add("pace", "of top speed", Drift.MULT, 0.02, 1, false,
 				g -> g.pace, (g, v) -> g.pace = v);
 	}
 
