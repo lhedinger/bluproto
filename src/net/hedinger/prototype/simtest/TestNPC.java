@@ -559,7 +559,8 @@ public class TestNPC extends NPC {
 	private boolean v2NoEat = false, v2NoBite = false;
 
 	/** How far a reflex reaches: the body walks by itself only to what is this
-	 *  close. Past it, finding the thing is the mind's work (a go target). */
+	 *  close. Past it, finding the thing is the mind's work (a go target). A
+	 *  dry body with no water sensed at all is another case: it searches. */
 	@Unit("tiles")
 	public static final double V2_REFLEX_REACH = Double.parseDouble(System.getProperty("bluproto.v2reach", "1e9"));
 	/** How close a threat must be, at boldness 0, for the flinch reflex to run
@@ -569,6 +570,11 @@ public class TestNPC extends NPC {
 
 	private boolean near(int proxSlot) {
 		return sensors[proxSlot] >= 1.0 / (1.0 + V2_REFLEX_REACH);
+	}
+
+	/** Whether the thirst reflex is up: dry past the drink onset, or mid-drink. */
+	private boolean dry() {
+		return thirst >= DRINK_ONSET || drinkingNow();
 	}
 
 	/** Whether this body runs the v2 trial interface. */
@@ -617,10 +623,24 @@ public class TestNPC extends NPC {
 			a[AgentIO.A_SEEK] = -1; // flinch: away from a threat that hurt or is close, over the mind's go
 		} else if (go > 0) {
 			a[AgentIO.A_SEEK] = go;
-		} else if ((thirst >= DRINK_ONSET || drinkingNow()) && near(AgentIO.S_WATER_PROX)) {
+		} else if (dry() && near(AgentIO.S_WATER_PROX)) {
 			a[AgentIO.A_SEEK] = AgentIO.WATER_INTENT; // reflex go: thirst first, water close
 		} else if (appetiteOpen() && near(AgentIO.S_FORAGE_PROX)) {
 			a[AgentIO.A_SEEK] = INSTINCT_FORAGE; // then hunger, food close
+		} else if (dry() && sensors[AgentIO.S_WATER_PROX] <= 0) {
+			// Dry, and no water in sense: go and look. The seek names water, the
+			// body senses none, and actFrom walks the lineage's search (explore,
+			// Genome.searchCast). The reflex used to fire only at water it
+			// sensed, and a founder has no mind to send it anywhere else: on the
+			// demo world (seeds 7, 3 and 11, 30 minutes each) every adult hunter
+			// that died of thirst stood 21 to 30 steps from water, one to ten
+			// steps past the water sense, for its last 90 seconds.
+			//
+			// Hunger does not search. That was measured too: with a search for
+			// food the scavengers found the carrion (62 and 75 at the end of an hour
+			// went to 229 and 304 on seeds 3 and 11) and a born hunter left 0.17
+			// children where it had left 0.36.
+			a[AgentIO.A_SEEK] = AgentIO.WATER_INTENT;
 		}
 		double eat = acts2[V_EAT];
 		v2NoEat = eat < 0;

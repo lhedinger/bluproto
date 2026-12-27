@@ -4090,6 +4090,67 @@ public class SimTests {
 	}
 
 	/**
+	 * A dry body with no water in sense goes and looks. The thirst reflex
+	 * walks a body to water it senses, and the sense reaches 20 steps; past
+	 * that the body searches, on its lineage's search walk. Hunger does not
+	 * search: a hungry body with no food in sense stands.
+	 *
+	 * <p>Before this the reflex fired only at water the body sensed, and a
+	 * founder has a blank mind. On the demo world (seeds 7, 3 and 11, 30
+	 * minutes each) each adult hunter that died of thirst stood 21 to 30 steps
+	 * from water for its last 90 seconds.
+	 */
+	static class ADryBodyWithNoWaterInSenseGoesLooking extends ATargetNoWalkReachesIsDropped {
+		private void aDryBodyPastTheWaterSenseFindsWater() {
+			seed(322);
+			World w = bare(40, 9);
+			for (int y = 1; y < 8; y++) {
+				w.setTile(37, y, 0, Tile.TileType.TYPE_WATER);
+				w.setTile(38, y, 0, Tile.TileType.TYPE_WATER);
+			}
+			TestNPC g = grazer(w, 5.5, 4.5).withHunger(0.0).withHydration(0.7);
+			tick(w, 2);
+			assertGreater("the body is dry enough to drink", g.getThirst(), NPC.DRINK_ONSET);
+			assertNear("and the water is past its water sense", 0.0, g.sensorSnapshot()[AgentIO.S_WATER_PROX], 0.0);
+			boolean drank = false;
+			for (int t = 0; t < 5000 && !drank; t++) {
+				tick(w, 1);
+				drank = g.getThirst() < NPC.DRINK_ONSET / 2;
+			}
+			assertTrue("it searches, comes into sense of the water and drinks", drank);
+			assertTrue("and it lives", !g.isDead());
+		}
+
+		private void aWateredBodyStands() {
+			seed(321);
+			World w = bare(40, 13);
+			TestNPC h = hunter(w, 5.5, 6.5, 0.5).withHydration(1.0);
+			tick(w, 2);
+			assertTrue("the hunter is hungry", h.appetiteOpen());
+			assertNear("and senses no food", 0.0, h.sensorSnapshot()[AgentIO.S_FORAGE_PROX], 0.0);
+			double x0 = h.getX(), y0 = h.getY(), far = 0;
+			for (int t = 0; t < 300; t++) {
+				tick(w, 1);
+				far = Math.max(far, Math.hypot(h.getX() - x0, h.getY() - y0));
+			}
+			assertLess("hunger does not search: a watered body stands where it is (tiles)", far, 0.5);
+		}
+
+		@Override
+		public void run() {
+			java.util.Set<Genome.Clade> was = java.util.EnumSet.copyOf(TestNPC.V2_CLADES);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.HERBIVORE);
+			try {
+				aDryBodyPastTheWaterSenseFindsWater();
+				aWateredBodyStands();
+			} finally {
+				TestNPC.V2_CLADES.retainAll(was);
+			}
+		}
+	}
+
+	/**
 	 * What a lineage eats is inherited. A scavenger's child is a scavenger, budded
 	 * or crossed — without which the niche cannot grow whatever else is true of it,
 	 * because every scavenger that ever managed to breed produced a grazer and the
@@ -25349,6 +25410,7 @@ public class SimTests {
 				new TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength(),
 				new AHunterRunsToThePointWhereItLastSawItsQuarry(),
 				new ATargetNoWalkReachesIsDropped(),
+				new ADryBodyWithNoWaterInSenseGoesLooking(),
 				new AWombFillsFromTheGutOnceFertilised(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),
