@@ -4151,6 +4151,176 @@ public class SimTests {
 	}
 
 	/**
+	 * What one young costs a hunter: a newly pregnant hunter hunts a small herd
+	 * until it gives birth or dies, and the scenario counts its kills and its
+	 * energy.
+	 *
+	 * <p>The room is open ground with no grass and no cover. The hunter is a
+	 * founder of middle build (size 12, birth size 0.35) with a blank mind, so
+	 * only its reflexes act. The herd is {@link #HERD} grazers of middle size
+	 * (12, of a legal 4 to 20), blank-minded too: they flee by reflex and do
+	 * nothing else. They do not eat, drink, breed or grow thin; a new one walks
+	 * in when one is killed. Thirst and age are held off the hunter, so food is
+	 * the only limit.
+	 *
+	 * <p>Measured over eight seeds (401 to 408). A hunter that starts with fat
+	 * (a quarter of its lean mass) gives birth on all eight: 3.9 kills from
+	 * 6.3 hunts in 19,800 ticks (10.0 min). It absorbs 37.7 energy, the womb
+	 * takes 26.6 and the body burns 30.7, of that 14.1 on the run and 13.8 at
+	 * rest; the fat pays the difference. One kill is one gut: 9.7 energy of
+	 * the 20.2 in the fresh meat, and the remainder turns before the gut has
+	 * room again.
+	 *
+	 * <p>A hunter with no fat gives birth on none of the eight. It makes 1.9
+	 * kills from 3.5 hunts and starves after 16,300 ticks (8.2 min) with the
+	 * womb 64% full. The womb took as much as the 16.9 energy it absorbed; a
+	 * kill cost 2.6 energy on the run, more than a quarter of its glycogen
+	 * store of 9.0; and the next hunt ended with the store empty. An exhausted
+	 * hunter does not hunt, so it stands until it starves.
+	 */
+	static class APregnantHunterHuntsUntilItGivesBirth extends Scenario {
+		static final int ROOM = 30, HERD = 6, LIMIT = 60 * NPC.DAY;
+		/** Middle of the legal size range (4 to 20). */
+		static final double MEDIUM = 12;
+
+		@Override
+		public Kind kind() {
+			return Kind.ECONOMY;
+		}
+
+		/** One pregnancy, from conception to the birth or the death. Energy in
+		 *  the units of the books; stores are glycogen, gut and fat. */
+		record Term(boolean born, String death, int ticks, int kills, int hunts, double womb, double wombFilled,
+				double absorbed, double burned, double atRest, double onTheMove, double onTheRun, int runTicks,
+				double glycogenStore, double glycogenAtStart, double glycogenAtEnd, double freshOffered) {
+		}
+
+		private static Genome build(double size) {
+			Genome g = new Genome();
+			g.size = size;
+			g.speed = 0.055; // middle of what a founder draws
+			g.sexuality = 0.0; // buds: no partner in the question
+			g.maxAge = 100_000_000;
+			g.brain = new net.hedinger.prototype.entities.Brain(new int[16][4]); // blank: reflexes only
+			return g;
+		}
+
+		private static TestNPC quarry(World w, double size) {
+			Genome g = build(size);
+			g.losRange = 12;
+			// Reflexes only, but for one line: this body does not breed.
+			TestNPC n = TestNPC.minded(2.5 + net.hedinger.prototype.engine.Utils.random() * (ROOM - 5),
+					2.5 + net.hedinger.prototype.engine.Utils.random() * (ROOM - 5), 0, g,
+					(sn, act) -> act[TestNPC.V_MATE] = -1);
+			n.grown().withFat(0);
+			n.withGlycogen(n.glycogenCapacity());
+			w.spawnEntity(n);
+			return n;
+		}
+
+		private static double stores(TestNPC h) {
+			return h.getGlycogen() + h.gutEnergy() + h.fat() * NPC.FAT_DENSITY;
+		}
+
+		/** @param preySize the herd's size; @param birthSize the hunter's birth size gene;
+		 *  @param fat the fat the hunter starts with, as a share of its lean mass */
+		Term term(long seed, double preySize, double birthSize, double fat) {
+			seed(seed);
+			World w = room(ROOM, ROOM);
+			for (int x = 1; x < ROOM - 1; x++) {
+				for (int y = 1; y < ROOM - 1; y++) {
+					w.getTile(x, y, 0).setFertility(0.0);
+				}
+			}
+			Genome hg = build(MEDIUM);
+			hg.losRange = 20;
+			hg.birthSize = birthSize;
+			TestNPC h = TestNPC.mindedPredator(ROOM / 2.0, ROOM / 2.0, 0, hg).grown().withHunger(0.5);
+			h.withFat(fat * h.leanMass());
+			h.withGlycogen(0.8 * h.glycogenCapacity()); // at its breeding line: the reflex fertilises the womb
+			w.spawnEntity(h);
+			java.util.List<TestNPC> herd = new java.util.ArrayList<>();
+			while (herd.size() < HERD) {
+				herd.add(quarry(w, preySize));
+			}
+			tick(w, 3);
+			assertTrue("the hunter is pregnant from the start", h.pregnant());
+			double womb = h.wombCapacity(), filled = 0, fresh = 0, gly0 = h.getGlycogen(), gly = gly0;
+			double burned = 0, rest = 0, move = 0, run = 0, was = stores(h) + h.womb(), sw = h.totalSwallowed();
+			double sw0 = sw;
+			int runTicks = 0, hunts = 0, t = 0, lastRun = -1000;
+			while (t < LIMIT) {
+				h.withHydration(1.0);
+				for (int i = 0; i < herd.size(); i++) {
+					TestNPC q = herd.get(i);
+					if (q.isDead()) {
+						if ("predation".equals(q.getDeathCause())) {
+							fresh += NPC.FRESH_SHARE * q.leanMass() * NPC.LEAN_DENSITY * NPC.FLESH_ASSIMILATION;
+						}
+						herd.set(i, quarry(w, preySize));
+					} else {
+						q.holdHunger(0.5);
+						q.withHydration(1.0);
+					}
+				}
+				tick(w, 1);
+				t++;
+				if (h.stats().children() > 0 || h.isDead()) {
+					break; // the birth empties the womb: the books stop the tick before
+				}
+				double now = stores(h) + h.womb(), ate = h.totalSwallowed() - sw;
+				double step = h.lastStep();
+				double travel = NPC.TRANSPORT_COST * h.travelEfficiency() * h.bodyMass() * step * step;
+				burned += ate - (now - was);
+				rest += NPC.restingBurn(h.getGenome(), h.leanMass());
+				move += travel;
+				if ("running".equals(h.currentAction())) {
+					run += travel;
+					runTicks++;
+					hunts += t - lastRun > 100 ? 1 : 0; // a run after 100 ticks of none is a new hunt
+					lastRun = t;
+				}
+				was = now;
+				sw = h.totalSwallowed();
+				filled = h.womb();
+				gly = h.getGlycogen();
+			}
+			boolean born = h.stats().children() > 0;
+			return new Term(born, h.isDead() ? String.valueOf(h.getDeathCause()) : null, t, h.stats().kills(), hunts,
+					womb, born ? womb : filled, sw - sw0, burned, rest, move, run, runTicks, h.glycogenCapacity(),
+					gly0, gly, fresh);
+		}
+
+		@Override
+		public void run() {
+			java.util.Set<Genome.Clade> was = java.util.EnumSet.copyOf(TestNPC.V2_CLADES);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.HERBIVORE);
+			try {
+				Term fat = term(402, MEDIUM, NPC.BIRTH_SIZE_FRACTION, 0.25);
+				assertTrue("a hunter with fat to spend gives birth (" + fat + ")", fat.born());
+				assertTrue("on three to five kills (" + fat.kills() + ")", fat.kills() >= 3 && fat.kills() <= 5);
+				assertLess("the womb takes less than it absorbs", fat.womb(), fat.absorbed());
+				assertGreater("and the body burns more than the absorbed energy that is left: the fat pays",
+						fat.burned(), fat.absorbed() - fat.womb());
+				assertLess("one kill is one gut: under two thirds of the fresh meat is absorbed", fat.absorbed(),
+						fat.freshOffered() * 2 / 3);
+
+				Term lean = term(401, MEDIUM, NPC.BIRTH_SIZE_FRACTION, 0);
+				assertTrue("a hunter with no fat does not (" + lean + ")", !lean.born());
+				assertTrue("it starves", "starvation".equals(lean.death()));
+				assertLess("on fewer kills than the birth took", lean.kills(), fat.kills());
+				assertGreater("with a womb more than a third full, which gives nothing back",
+						lean.wombFilled() / lean.womb(), 1.0 / 3);
+				assertLess("and its glycogen gone (share of the store)", lean.glycogenAtEnd() / lean.glycogenStore(),
+						0.05);
+			} finally {
+				TestNPC.V2_CLADES.retainAll(was);
+			}
+		}
+	}
+
+	/**
 	 * What a lineage eats is inherited. A scavenger's child is a scavenger, budded
 	 * or crossed — without which the niche cannot grow whatever else is true of it,
 	 * because every scavenger that ever managed to breed produced a grazer and the
@@ -25523,6 +25693,7 @@ public class SimTests {
 				new ATargetNoWalkReachesIsDropped(),
 				new ADryBodyWithNoWaterInSenseGoesLooking(),
 				new AWombFillsFromTheGutOnceFertilised(),
+				new APregnantHunterHuntsUntilItGivesBirth(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),
 				new ScavengerHoldsTheCarcassItChose(),
