@@ -3779,8 +3779,8 @@ public class SimTests {
 	 *
 	 * <p>The quarry here walks on through the cover and is far away by the
 	 * time the hunter arrives, so nothing but the point draws the hunter. It
-	 * goes to the point, and it stands there: it does not circle a point that
-	 * its turn is too wide to touch.
+	 * goes to the point and lets it go: it does not circle a point that its
+	 * turn is too wide to touch, it goes looking for its next quarry.
 	 */
 	static class AHunterRunsToThePointWhereItLastSawItsQuarry extends TheHuntReflexDoesNotSpinOrGiveUpAtArmsLength {
 		@Override
@@ -3816,15 +3816,13 @@ public class SimTests {
 				}
 				assertLess("the hunter ran to the point where it last saw the quarry (tiles)", nearest, 0.3);
 				assertEquals("the quarry was never reached", 100, (int) prey.getHealth());
-				double turned = 0, x0 = h.getX(), y0 = h.getY(), d = h.getDirection();
-				for (t = 0; t < 200; t++) {
+				double farthest = 0;
+				for (t = 0; t < 900; t++) {
 					tick(w, 1);
-					turned += Math.abs(Math.atan2(Math.sin(h.getDirection() - d), Math.cos(h.getDirection() - d)));
-					d = h.getDirection();
+					farthest = Math.max(farthest, Math.hypot(h.getX() - spotX, h.getY() - spotY));
 				}
-				assertLess("there it lets the quarry go and does not circle the point (radians in 200 ticks)",
-						turned, 1.0);
-				assertLess("and it stays", Math.hypot(h.getX() - x0, h.getY() - y0), 0.5);
+				assertGreater("there it lets the quarry go and searches on, it does not circle the point (tiles)",
+						farthest, 3.0);
 			} finally {
 				if (!was) {
 					TestNPC.V2_CLADES.remove(Genome.Clade.PREDATOR);
@@ -4092,8 +4090,9 @@ public class SimTests {
 	/**
 	 * A dry body with no water in sense goes and looks. The thirst reflex
 	 * walks a body to water it senses, and the sense reaches 20 steps; past
-	 * that the body searches, on its lineage's search walk. Hunger does not
-	 * search: a hungry body with no food in sense stands.
+	 * that the body searches, on its lineage's search walk. A grazer's hunger
+	 * does not search: with no food in sense it stands (a hunter's does, see
+	 * {@link AHungryHunterWithNoFoodInSenseGoesLooking}).
 	 *
 	 * <p>Before this the reflex fired only at water the body sensed, and a
 	 * founder has a blank mind. On the demo world (seeds 7, 3 and 11, 30
@@ -4124,16 +4123,17 @@ public class SimTests {
 		private void aWateredBodyStands() {
 			seed(321);
 			World w = bare(40, 13);
-			TestNPC h = hunter(w, 5.5, 6.5, 0.5).withHydration(1.0);
+			TestNPC h = grazer(w, 5.5, 6.5);
 			tick(w, 2);
-			assertTrue("the hunter is hungry", h.appetiteOpen());
+			assertTrue("the grazer is hungry", h.appetiteOpen());
 			assertNear("and senses no food", 0.0, h.sensorSnapshot()[AgentIO.S_FORAGE_PROX], 0.0);
 			double x0 = h.getX(), y0 = h.getY(), far = 0;
 			for (int t = 0; t < 300; t++) {
 				tick(w, 1);
 				far = Math.max(far, Math.hypot(h.getX() - x0, h.getY() - y0));
 			}
-			assertLess("hunger does not search: a watered body stands where it is (tiles)", far, 0.5);
+			assertLess("a grazer's hunger does not search: it stands where it is (tiles)", far, 0.5);
+			assertTrue("and it is idle: nothing asked it to rest", "idle".equals(h.currentAction()));
 		}
 
 		@Override
@@ -4144,6 +4144,84 @@ public class SimTests {
 			try {
 				aDryBodyPastTheWaterSenseFindsWater();
 				aWateredBodyStands();
+			} finally {
+				TestNPC.V2_CLADES.retainAll(was);
+			}
+		}
+	}
+
+	/**
+	 * A hungry hunter with no food in sense goes and looks. It stands at a
+	 * corpse whose fresh meat is gone, which is no food to it, with the next
+	 * quarry past its sight: it leaves the corpse, finds the quarry and kills.
+	 *
+	 * <p>Before this the hunger reflex fired only at food the body sensed, and a
+	 * founder has a blank mind, so a hunter stood where it had last eaten or
+	 * drunk until it starved: 69 of the 112 hunters on the live world stood
+	 * hungry with no goal.
+	 */
+	static class AHungryHunterWithNoFoodInSenseGoesLooking extends ATargetNoWalkReachesIsDropped {
+		private void itLeavesTheEatenCorpseAndKills() {
+			seed(323);
+			World w = bare(40, 9);
+			TestNPC corpse = grazer(w, 5.5, 4.5);
+			TestNPC h = hunter(w, 6.3, 4.5, 0.5).withHydration(1.0);
+			tick(w, 1);
+			corpse.kill();
+			corpse.eatCarrion(corpse.freshMeat(), true);
+			TestNPC next = grazer(w, 34.5, 4.5);
+			tick(w, 2 * TestNPC.SENSE_EVERY);
+			assertNear("no fresh meat is left on the corpse", 0.0, corpse.freshMeat(), 0.0);
+			assertGreater("but there is meat on it", corpse.decayedMeat(), 0);
+			assertTrue("the hunter is hungry", h.appetiteOpen());
+			assertNear("and senses no food", 0.0, h.sensorSnapshot()[AgentIO.S_FORAGE_PROX], 0.0);
+			for (int t = 0; t < 9000 && !next.isDead(); t++) {
+				h.withHydration(1.0); // thirst has a search of its own: this one is hunger's
+				next.withHydration(1.0); // and the quarry does not come to it for water
+				tick(w, 1);
+			}
+			assertTrue("the hunter lives", !h.isDead());
+			assertGreater("far from the corpse, not come to it (column)", next.getX(), 25);
+			assertTrue("it went looking, found the next quarry and killed it", next.isDead());
+			assertEquals("by a bite", 1, h.stats().kills());
+		}
+
+		/** Below the exhaustion floor, a meal in the gut is worth standing for
+		 *  and an empty gut is not. */
+		private double strays(double hunger) {
+			seed(325);
+			World w = bare(40, 9);
+			TestNPC h = hunter(w, 6.5, 4.5, 0.5).withHydration(1.0).withHunger(hunger).withFat(0);
+			h.withGlycogen(0.5 * NPC.EXHAUSTION * h.glycogenCapacity());
+			double x0 = h.getX(), y0 = h.getY(), far = 0;
+			for (int t = 0; t < 400; t++) {
+				tick(w, 1);
+				far = Math.max(far, Math.hypot(h.getX() - x0, h.getY() - y0));
+			}
+			assertTrue("the hunter is hungry", h.appetiteOpen());
+			return far;
+		}
+
+		private void aFullOneStays() {
+			seed(324);
+			World w = bare(40, 9);
+			TestNPC h = hunter(w, 6.5, 4.5, 0.5).withHunger(0.0).withHydration(1.0);
+			double x0 = h.getX(), y0 = h.getY();
+			tick(w, 100);
+			assertTrue("the hunter is between meals", !h.appetiteOpen());
+			assertLess("and looks for nothing (tiles)", Math.hypot(h.getX() - x0, h.getY() - y0), 0.5);
+		}
+
+		@Override
+		public void run() {
+			java.util.Set<Genome.Clade> was = java.util.EnumSet.copyOf(TestNPC.V2_CLADES);
+			TestNPC.V2_CLADES.add(Genome.Clade.PREDATOR);
+			TestNPC.V2_CLADES.add(Genome.Clade.HERBIVORE);
+			try {
+				itLeavesTheEatenCorpseAndKills();
+				aFullOneStays();
+				assertLess("a winded hunter with a meal in it waits for its store (tiles)", strays(0.6), 0.5);
+				assertGreater("a winded one on an empty gut goes looking, at a crawl (tiles)", strays(0.99), 1.0);
 			} finally {
 				TestNPC.V2_CLADES.retainAll(was);
 			}
@@ -9586,6 +9664,8 @@ public class SimTests {
 			double[] once = walk(new long[] { 0 }, 0.05, (int) tenth + 60, status, b, false, 0);
 			assertNear("a tenth of the longest rest holds it still", 0, once[(int) tenth - 5], 1e-9);
 			assertGreater("and then it walks on", once[(int) tenth + 50], 0.5);
+			walk(new long[] { 0 }, 0.05, (int) tenth - 5, null, b, false, 0);
+			assertTrue("a body its mind put to rest says so", "resting".equals(b[0].currentAction()));
 			double[] fed = walk(new long[] { 0 }, 0.05, (int) tenth - 5, null, b, true, 0);
 			assertNear("an eater resting stays put", 0, fed[fed.length - 1], 1e-9);
 			assertGreater("and eats where it stands", b[0].totalIntake(), 0);
@@ -25522,6 +25602,7 @@ public class SimTests {
 				new AHunterRunsToThePointWhereItLastSawItsQuarry(),
 				new ATargetNoWalkReachesIsDropped(),
 				new ADryBodyWithNoWaterInSenseGoesLooking(),
+				new AHungryHunterWithNoFoodInSenseGoesLooking(),
 				new AWombFillsFromTheGutOnceFertilised(),
 				new ALitterIsBornWholeAndPaidInFull(),
 				new ScavengersDoNotBreedWithGrazers(),

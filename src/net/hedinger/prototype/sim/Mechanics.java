@@ -1355,6 +1355,8 @@ public final class Mechanics {
 								+ num(TestNPC.HUNT_GIVEUP_TICKS)
 								+ " ticks ends, and so does one when the hunter is "
 								+ "exhausted (glycogen at the floor)."),
+						item("the search", "Hungry with no food in sense, it goes and looks. A hunter "
+								+ "is the only clade whose hunger does; thirst searches in all four."),
 						item("appetite gates", "Hunts above " + num(TestNPC.PRED_HUNT_HUNGER)
 								+ " hunger and stops killing below " + num(TestNPC.PRED_FULL_HUNGER)
 								+ ", since a full gut wastes the prey. Eats its own kind only above "

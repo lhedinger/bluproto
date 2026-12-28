@@ -560,7 +560,8 @@ public class TestNPC extends NPC {
 
 	/** How far a reflex reaches: the body walks by itself only to what is this
 	 *  close. Past it, finding the thing is the mind's work (a go target). A
-	 *  dry body with no water sensed at all is another case: it searches. */
+	 *  dry body with no water sensed at all is another case, and so is a
+	 *  hungry hunter with no food sensed: they search. */
 	@Unit("tiles")
 	public static final double V2_REFLEX_REACH = Double.parseDouble(System.getProperty("bluproto.v2reach", "1e9"));
 	/** How close a threat must be, at boldness 0, for the flinch reflex to run
@@ -636,11 +637,22 @@ public class TestNPC extends NPC {
 			// that died of thirst stood 21 to 30 steps from water, one to ten
 			// steps past the water sense, for its last 90 seconds.
 			//
-			// Hunger does not search. That was measured too: with a search for
-			// food the scavengers found the carrion (62 and 75 at the end of an hour
-			// went to 229 and 304 on seeds 3 and 11) and a born hunter left 0.17
-			// children where it had left 0.36.
 			a[AgentIO.A_SEEK] = AgentIO.WATER_INTENT;
+		} else if (niche().hunts() && appetiteOpen() && !recovering()) {
+			// A hungry hunter with no food in sense goes and looks, the same way.
+			// It used to stand where it last ate or drank until it starved: on
+			// the live world 69 of 112 hunters stood hungry with no goal, and on
+			// the demo world (seeds 7, 3 and 11, 30 minutes each) a hungry hunter
+			// stood 81% of its time. With the search it stands 18% of it, kills
+			// rose by a third (1402 to 1905) and the scavengers did not move.
+			//
+			// A winded one waits first, while its meal can bring its store back.
+			//
+			// Hunters only. With every clade searching, the scavengers found the
+			// carrion (62 and 75 at the end of an hour went to 229 and 304 on
+			// seeds 3 and 11) and a born hunter left 0.17 children where it had
+			// left 0.36.
+			a[AgentIO.A_SEEK] = INSTINCT_FORAGE;
 		}
 		double eat = acts2[V_EAT];
 		v2NoEat = eat < 0;
@@ -2504,6 +2516,15 @@ public class TestNPC extends NPC {
 		}
 		windedStore = glycogen;
 		return winded;
+	}
+
+	/** Whether standing still does this hunter good: it is {@link #winded} and
+	 *  its gut holds enough to bring the store back to the line. One with less
+	 *  than that in it has nothing to wait for, and looks for food at a crawl
+	 *  rather than starve where it stands. */
+	private boolean recovering() {
+		return winded() && (1 - hunger) * NPC.GUT_PER_MASS * adultMass()
+				>= NPC.GROWTH_RESERVE * glycogenCapacity() - glycogen;
 	}
 
 	/** The meat energy this hunter's gut can take at the given hunger, above
@@ -4898,7 +4919,8 @@ public class TestNPC extends NPC {
 		} else if (throttle > 0.02) {
 			setAction(throttle > 0.7 ? "running" : "wandering", false);
 		} else {
-			setAction("resting", false);
+			// Rest is an act the mind asked for; a body with no goal only stands.
+			setAction(resting ? "resting" : "idle", false);
 		}
 		// Grab: seize and carry a smaller neighbour while the actuator is high,
 		// release the moment it drops (or the captive is gone).
